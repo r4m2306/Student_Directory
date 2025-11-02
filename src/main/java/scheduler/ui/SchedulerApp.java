@@ -30,12 +30,16 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.animation.RotateTransition;
+import javafx.util.Duration;
 import scheduler.Role;
 import scheduler.model.Booking;
 import scheduler.model.Room;
@@ -77,22 +81,273 @@ public final class SchedulerApp extends Application {
 	}
 
 	private void showLoginScene() {
-		VBox container = new VBox(12);
-		container.setPadding(new Insets(24));
-
-		Label heading = new Label("Sign in");
-		heading.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
-
+		// Main container with gradient background and image overlay
+		BorderPane root = new BorderPane();
+		
+		// Use the correct approach for JavaFX CSS background images
+		root.setStyle(
+			"-fx-background-color: linear-gradient(to bottom, #f2f3f4, #f2f3f4);" +
+			"-fx-background-image: url('/images/background.png');" +
+			"-fx-background-size: cover;" +
+			"-fx-background-position: center;" +
+			"-fx-background-repeat: no-repeat;"
+		);
+		
+		System.out.println("Applied background style with image: /images/background.png");
+		
+		// Option 2: If you want to use the image as a full background cover instead:
+		// root.setStyle("-fx-background-image: url('/images/background.jpg');" +
+		//               "-fx-background-size: cover;" +
+		//               "-fx-background-position: center;");
+		
+		// Left side - Inspiration and tips panel
+		VBox leftPanel = createLeftPanel();
+		
+		// Right side - Login form panel
+		VBox rightPanel = createLoginPanel();
+		
+		root.setLeft(leftPanel);
+		root.setRight(rightPanel);
+		
+		// Header with app title
+		HBox header = createHeader();
+		root.setTop(header);
+		
+		Scene scene = new Scene(root, 1400, 800);
+		primaryStage.setScene(scene);
+		primaryStage.setMinWidth(1400);
+		primaryStage.setMinHeight(800);
+	}
+	
+	private HBox createHeader() {
+		HBox header = new HBox(10);
+		header.setPadding(new Insets(20));
+		header.setStyle("-fx-background-color: rgba(255, 255, 255, 0.9);");
+		
+		// App calendar icon
+		ImageView icon = new ImageView();
+		try {
+			icon.setImage(new Image(getClass().getResourceAsStream("/images/icons/calendar.png")));
+			icon.setFitWidth(24);
+			icon.setFitHeight(24);
+			icon.setPreserveRatio(true);
+			
+			// Add swing animation
+			RotateTransition swingAnimation = new RotateTransition(Duration.seconds(2), icon);
+			swingAnimation.setFromAngle(-15);  // Swing left 15 degrees
+			swingAnimation.setToAngle(15);     // Swing right 15 degrees
+			swingAnimation.setAutoReverse(true);  // Swing back
+			swingAnimation.setCycleCount(RotateTransition.INDEFINITE);  // Loop forever
+			swingAnimation.play();  // Start the animation
+			
+		} catch (Exception e) {
+			System.out.println("Could not load calendar icon: " + e.getMessage());
+			// Fallback to text if image fails to load
+			Label fallback = new Label("📅");
+			fallback.setStyle("-fx-font-size: 24px;");
+			header.getChildren().add(fallback);
+		}
+		
+		// App title
+		Label title = new Label("Scheduler System");
+		title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #1976d2;");
+		
+		// Student Edition subtitle
+		Label subtitle = new Label("Student Edition");
+		subtitle.setStyle("-fx-font-size: 14px; -fx-text-fill: #666;");
+		
+		header.getChildren().addAll(icon, title, subtitle);
+		return header;
+	}
+	
+	private VBox createLeftPanel() {
+		VBox leftPanel = new VBox(30);
+		leftPanel.setPadding(new Insets(50, 40, 50, 50));
+		leftPanel.setPrefWidth(500);
+		
+		// Add decorative background elements from image file
+		// leftPanel.setStyle("-fx-background-image: url('/images/notes-bg.png');" +
+		//                    "-fx-background-repeat: repeat;" +
+		//                    "-fx-background-size: auto;");
+		
+		// Temporary: Use a simple background color until you add notes-bg.png
+		leftPanel.setStyle("-fx-background-color: rgba(255, 255, 255, 0.1);");
+		
+		// Daily Inspiration section
+		VBox inspirationBox = new VBox(15);
+		inspirationBox.setStyle("-fx-background-color: rgba(255, 255, 255, 0.95); " +
+		                       "-fx-background-radius: 15; -fx-padding: 25;" +
+		                       "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 2);" +
+		                       "-fx-border-color: rgba(25, 118, 210, 0.1);" +
+		                       "-fx-border-width: 1; -fx-border-radius: 15;");
+		
+		HBox inspirationHeader = new HBox(10);
+		ImageView inspirationIcon = new ImageView();
+		try {
+			inspirationIcon.setImage(new Image(getClass().getResourceAsStream("/images/icons/lightbulb.png")));
+			inspirationIcon.setFitWidth(20);
+			inspirationIcon.setFitHeight(20);
+			inspirationIcon.setPreserveRatio(true);
+		} catch (Exception e) {
+			System.out.println("Could not load lightbulb icon: " + e.getMessage());
+		}
+		Label inspirationTitle = new Label("Daily Inspiration");
+		inspirationTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #1976d2;");
+		inspirationHeader.getChildren().addAll(inspirationIcon, inspirationTitle);
+		
+		Label quote = new Label("\"Success is the sum of small efforts repeated day in and day out.\"");
+		quote.setStyle("-fx-font-size: 14px; -fx-text-fill: #333; -fx-wrap-text: true;");
+		quote.setWrapText(true);
+		
+		Label author = new Label("— Robert Collier");
+		author.setStyle("-fx-font-size: 12px; -fx-text-fill: #666; -fx-font-style: italic;");
+		
+		inspirationBox.getChildren().addAll(inspirationHeader, quote, author);
+		
+		// Study Smart section
+		VBox studyBox = new VBox(15);
+		studyBox.setStyle("-fx-background-color: rgba(100, 181, 246, 0.25); " +
+		                  "-fx-background-radius: 15; -fx-padding: 25;" +
+		                  "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 2);" +
+		                  "-fx-border-color: rgba(100, 181, 246, 0.3);" +
+		                  "-fx-border-width: 1; -fx-border-radius: 15;");
+		
+		HBox studyHeader = new HBox(10);
+		ImageView studyIcon = new ImageView();
+		try {
+			studyIcon.setImage(new Image(getClass().getResourceAsStream("/images/icons/brainstorm.png")));
+			studyIcon.setFitWidth(20);
+			studyIcon.setFitHeight(20);
+			studyIcon.setPreserveRatio(true);
+		} catch (Exception e) {
+			System.out.println("Could not load brainstorm icon: " + e.getMessage());
+		}
+		Label studyTitle = new Label("Study Smart");
+		studyTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #1976d2;");
+		studyHeader.getChildren().addAll(studyIcon, studyTitle);
+		
+		VBox tipsList = new VBox(8);
+		String[] tips = {
+			"• Plan your week every Sunday",
+			"• Take breaks every 25 minutes", 
+			"• Review notes within 24 hours"
+		};
+		
+		for (String tip : tips) {
+			Label tipLabel = new Label(tip);
+			tipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #444;");
+			tipsList.getChildren().add(tipLabel);
+		}
+		
+		studyBox.getChildren().addAll(studyHeader, tipsList);
+		
+		leftPanel.getChildren().addAll(inspirationBox, studyBox);
+		return leftPanel;
+	}
+	
+	private VBox createLoginPanel() {
+		VBox rightPanel = new VBox();
+		rightPanel.setPadding(new Insets(30));
+		rightPanel.setPrefWidth(600);
+		rightPanel.setMinWidth(500);
+		rightPanel.setMaxWidth(700);
+		rightPanel.setAlignment(javafx.geometry.Pos.CENTER);
+		
+		// Login form container
+		VBox loginForm = new VBox(30);
+		loginForm.setStyle("-fx-background-color: white; -fx-background-radius: 20; " +
+		                   "-fx-padding: 50; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 10, 0, 0, 5);");
+		loginForm.setMaxWidth(500);
+		loginForm.setMinWidth(400);
+		loginForm.setPrefWidth(450);
+		loginForm.setAlignment(javafx.geometry.Pos.CENTER);
+		
+		// User icon and title
+		VBox headerSection = new VBox(15);
+		headerSection.setAlignment(javafx.geometry.Pos.CENTER);
+		
+		// Create container for profile icon with blue background
+		VBox userIconContainer = new VBox();
+		userIconContainer.setStyle("-fx-background-color: #4285f4; " +
+		                          "-fx-background-radius: 50px; " +
+		                          "-fx-min-width: 80px; -fx-min-height: 80px; " +
+		                          "-fx-max-width: 80px; -fx-max-height: 80px; " +
+		                          "-fx-alignment: center;");
+		userIconContainer.setAlignment(javafx.geometry.Pos.CENTER);
+		
+		ImageView userIcon = new ImageView();
+		try {
+			userIcon.setImage(new Image(getClass().getResourceAsStream("/images/icons/profile.png")));
+			userIcon.setFitWidth(40);
+			userIcon.setFitHeight(40);
+			userIcon.setPreserveRatio(true);
+			userIconContainer.getChildren().add(userIcon);
+		} catch (Exception e) {
+			System.out.println("Could not load profile icon: " + e.getMessage());
+			// Fallback to emoji if image fails
+			Label fallback = new Label("👤");
+			fallback.setStyle("-fx-font-size: 36px; -fx-text-fill: white;");
+			userIconContainer.getChildren().add(fallback);
+		}
+		
+		Label signInTitle = new Label("Sign in");
+		signInTitle.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #333;");
+		
+		Label welcomeText = new Label("Welcome to your creative study space");
+		welcomeText.setStyle("-fx-font-size: 14px; -fx-text-fill: #666;");
+		
+		headerSection.getChildren().addAll(userIconContainer, signInTitle, welcomeText);
+		
+		// Input fields section
+		VBox inputSection = new VBox(20);
+		
+		VBox usernameGroup = new VBox(8);
+		Label usernameLabel = new Label("Username or Email");
+		usernameLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;");
+		
 		TextField usernameField = new TextField();
-		usernameField.setPromptText("Username");
+		usernameField.setPromptText("Enter your username or email");
+		usernameField.setStyle("-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
+		                       "-fx-border-radius: 8; -fx-background-radius: 8;");
+		usernameField.setPrefHeight(55);
+		usernameField.setMaxWidth(Double.MAX_VALUE);
+		
+		usernameGroup.getChildren().addAll(usernameLabel, usernameField);
+		
+		VBox passwordGroup = new VBox(8);
+		Label passwordLabel = new Label("Password");
+		passwordLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;");
+		
 		PasswordField passwordField = new PasswordField();
-		passwordField.setPromptText("Password");
-
-		Label feedback = new Label();
-		feedback.setStyle("-fx-text-fill: red;");
-
-		Button loginButton = new Button("Login");
+		passwordField.setPromptText("Enter your password");
+		passwordField.setStyle("-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
+		                       "-fx-border-radius: 8; -fx-background-radius: 8;");
+		passwordField.setPrefHeight(55);
+		passwordField.setMaxWidth(Double.MAX_VALUE);
+		
+		passwordGroup.getChildren().addAll(passwordLabel, passwordField);
+		
+		inputSection.getChildren().addAll(usernameGroup, passwordGroup);
+		
+		// Login button
+		Button loginButton = new Button("Login to Your Study Hub");
 		loginButton.setDefaultButton(true);
+		loginButton.setStyle("-fx-background-color: #4285f4; -fx-text-fill: white; " +
+		                     "-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 18; " +
+		                     "-fx-background-radius: 8; -fx-cursor: hand;");
+		loginButton.setMaxWidth(Double.MAX_VALUE);
+		loginButton.setPrefHeight(60);
+		
+		// Feedback label
+		Label feedback = new Label();
+		feedback.setStyle("-fx-text-fill: #d32f2f; -fx-font-size: 12px;");
+		
+		// Bottom text
+		Label bottomText = new Label("Ready to organize your academic journey?");
+		bottomText.setStyle("-fx-font-size: 12px; -fx-text-fill: #888;");
+		bottomText.setAlignment(javafx.geometry.Pos.CENTER);
+		
+		// Login button action
 		loginButton.setOnAction(event -> {
 			String username = usernameField.getText().trim();
 			String password = passwordField.getText();
@@ -102,14 +357,34 @@ public final class SchedulerApp extends Application {
 				showDashboard();
 				setStatus("Logged in as " + currentUser.getUsername());
 			} else {
-				feedback.setText("Invalid credentials. Try again.");
+				feedback.setText("Invalid credentials. Please try again.");
+				// Add shake animation effect (optional)
+				usernameField.setStyle(usernameField.getStyle() + "; -fx-border-color: #d32f2f;");
+				passwordField.setStyle(passwordField.getStyle() + "; -fx-border-color: #d32f2f;");
 			}
 		});
-
-		container.getChildren().addAll(heading, usernameField, passwordField, loginButton, feedback);
-
-		Scene scene = new Scene(container, 360, 240);
-		primaryStage.setScene(scene);
+		
+		// Reset field styles on focus
+		usernameField.focusedProperty().addListener((obs, oldVal, newVal) -> {
+			if (newVal) {
+				usernameField.setStyle("-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
+				                       "-fx-border-radius: 8; -fx-background-radius: 8;");
+				feedback.setText("");
+			}
+		});
+		
+		passwordField.focusedProperty().addListener((obs, oldVal, newVal) -> {
+			if (newVal) {
+				passwordField.setStyle("-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
+				                       "-fx-border-radius: 8; -fx-background-radius: 8;");
+				feedback.setText("");
+			}
+		});
+		
+		loginForm.getChildren().addAll(headerSection, inputSection, loginButton, feedback, bottomText);
+		rightPanel.getChildren().add(loginForm);
+		
+		return rightPanel;
 	}
 
 	private void showDashboard() {

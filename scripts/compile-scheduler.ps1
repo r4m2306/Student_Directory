@@ -41,3 +41,11 @@ $modulePath = $javafxLocations -join ';'
 $modules = "javafx.controls,javafx.fxml"
 
 javac --release 21 -d (Join-Path $repoRoot "out") --module-path $modulePath --add-modules $modules @($sources.FullName)
+
+# Copy resources if they exist
+$resourcesPath = Join-Path $repoRoot "src/main/resources"
+if (Test-Path $resourcesPath) {
+    Write-Host "Copying resources..."
+    $outPath = Join-Path $repoRoot "out"
+    xcopy /E /I /Y $resourcesPath $outPath | Out-Null
+}

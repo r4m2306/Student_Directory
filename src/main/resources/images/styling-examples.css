@@ -1,0 +1,27 @@
+/* CSS Background Image Options for JavaFX */
+
+/* Option 1: Repeating Pattern (good for small textures) */
+-fx-background-image: url('/images/pattern.png');
+-fx-background-repeat: repeat;
+-fx-background-size: auto;
+
+/* Option 2: Full Cover Background (good for large photos) */
+-fx-background-image: url('/images/background.jpg');
+-fx-background-size: cover;
+-fx-background-position: center;
+-fx-background-repeat: no-repeat;
+
+/* Option 3: Stretched to Fit */
+-fx-background-image: url('/images/background.png');
+-fx-background-size: 100% 100%;
+-fx-background-repeat: no-repeat;
+
+/* Option 4: Multiple Backgrounds (layered) */
+-fx-background-image: url('/images/overlay.png'), url('/images/base.jpg');
+-fx-background-size: auto, cover;
+-fx-background-repeat: repeat, no-repeat;
+
+/* Option 5: With Gradient Overlay */
+-fx-background-color: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.1));
+-fx-background-image: url('/images/background.jpg');
+-fx-background-size: cover;
