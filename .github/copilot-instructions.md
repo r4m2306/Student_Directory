@@ -1,31 +1,43 @@
 # Scheduler Copilot Instructions
-## Architecture
-- Console entry point `src/main/java/scheduler/Main.java` hosts the CLI loop, routing menu choices into service calls.
-- Core business logic lives in `src/main/java/scheduler/service/SchedulerSystem.java`; treat it as the facade for users, rooms, and bookings.
-- Domain models under `src/main/java/scheduler/model/` (`Room`, `Booking`) stay lightweight and serializable; prefer enriching logic in the service layer instead of the models.
-## Persistence & Data
-- Persistence is handled by `src/main/java/scheduler/persistence/FileManager.java`, which reads/writes serialized lists to `data/users.dat`, `data/rooms.dat`, and `data/bookings.dat`.
-- Every mutating method in `SchedulerSystem` ends with `persist()`; call it (or reuse existing helpers) whenever you add new stateful operations.
-- `FileManager` assumes the working directory root; keep relative paths stable or update the constructor in tandem with CLI changes.
-## Roles & Permissions
-- `src/main/java/scheduler/Role.java` defines permission flags (`canManageUsers`, `canManageRooms`, etc.) consumed by `SchedulerSystem.requirePermission` helpers.
-- Enforce permissions via the existing predicates instead of manual role checks, so new roles only require flag updates.
-- `SchedulerSystem.ensureDefaultAdmin()` guarantees at least one admin; keep that invariant when altering user deletion or seeding logic.
-## Booking Logic
-- Detect scheduling collisions with `scheduler.util.ConflictChecker.findConflict(...)`; it compares bookings for the same room and overlapping time windows.
-- `scheduler.model.Booking` enforces `start.isBefore(end)` at construction; uphold the invariant when adding factories or deserializing custom data.
-- Booking ownership is determined by `Booking.isOwnedBy(username)`; reuse it when authorizing updates or cancellations.
-## Console Workflow
-- `Main.sessionLoop` drives the menu; add new options by updating `printMenu` and the `switch` in `sessionLoop` (and any nested management menus).
-- Input parsing already centralizes date handling in `promptDateTime` (expects `yyyy-MM-dd HH:mm`); reuse this or provide equivalent validation for new commands.
-- Keep menu text aligned with role capabilities so the CLI reflects permission constraints (e.g., mirror `Role` flags when showing options).
+
+## System Overview
+
+-   `scheduler.service.SchedulerSystem` is the shared backbone for CLI (`scheduler.Main`) and JavaFX (`scheduler.ui.SchedulerApp` via `GuiLauncher`). Put new business logic here so both fronts stay in sync.
+-   `SchedulerSystem` caches `users/rooms/bookings` loaded from `FileManager`; mutations tweak the in-memory lists then call the private `persist()` helper to flush.
+-   `SchedulerSystem.ensureDefaultAdmin()` seeds `admin/admin` if no admin exists—respect this when touching user lifecycle code.
+
+## Persistence
+
+-   `scheduler.persistence.FileManager` targets SQLite at `data/scheduler.db`, recreating `users/rooms/bookings` tables on every `persistAll` (it wipes tables then bulk-inserts). Always give it the full current lists.
+-   `FileManager` constructs JDBC URLs lazily and throws a descriptive error if `sqlite-jdbc.jar` is missing; keep the jar under `lib/sqlite-jdbc.jar` or adjust the classpath.
+-   Passwords stay encapsulated on `scheduler.user.User`; `FileManager` reaches the private `password` via reflection. Avoid renaming the field unless you update both extractor and model.
+
+## Roles & Access
+
+-   `scheduler.Role` exposes booleans that gate features. Use `SchedulerSystem.requirePermission`, `requireBookingCreationPermission`, and `ensureBookingAccess` instead of ad-hoc checks.
+-   `SchedulerSystem.instantiateUser` and the mirror method in `FileManager` create concrete subclasses (`Admin`, `Scheduler`, `RegularUser`, `Guest`). Extend both switches if you add a role.
+-   `SchedulerSystem.listBookings` returns all bookings only for roles with `canManageAllBookings()` or guests; others get per-user filtering.
+
+## Booking Flow
+
+-   Use `scheduler.util.ConflictChecker.findConflicts` (or the wrapper `SchedulerSystem.findConflicts`) before creating/updating bookings; pass the booking ID to exclude self-overlaps when editing.
+-   `scheduler.model.Booking` enforces immutable `room/id` and `start.isBefore(end)`; setters only touch times. Reuse `SchedulerSystem.createBookings` and `generateRecurringSlots` when adding series logic.
+-   Recurring slot helpers demand ordered input: `generateRecurringSlots` validates date ranges, day-of-week sets, and default-expands indefinite ranges to 26 weeks (see CLI `collectRecurringSlots`).
+
+## UI Patterns
+
+-   CLI prompts live in `scheduler.Main`; reuse `promptDateTime`, `promptTime`, etc., to keep validation consistent.
+-   `SchedulerApp` builds `ObservableList`-backed tables; always call `refreshRooms/refreshBookings/refreshUsers` (on the FX thread) after service mutations so views update.
+-   JavaFX assets under `src/main/resources/images` are referenced with `/images/...`; the compile script copies them into `out/`.
+
 ## Build & Run
-- Use the VS Code task `Compile Scheduler` to compile with `javac --release 21`; it populates the `out/` directory.
-- Run the console app via `java -cp out scheduler.Main` from the repo root (PowerShell compatible).
-- Reset persisted state by deleting the `data/` directory; the next launch reseeds the default `admin/admin` credentials.
-## Development Practices
-- After mutating `users`, `rooms`, or `bookings`, call the existing `persist()` hook before returning to ensure data consistency.
-- Instantiate users through `SchedulerSystem.instantiateUser` so role wiring and subclasses (`Admin`, `Scheduler`, `RegularUser`, `Guest`) stay aligned.
-- Preserve declared `serialVersionUID` values when modifying serializable classes to avoid breaking existing save files.
-- Reuse `ConflictChecker` for any new booking validation flows to keep overlap rules consistent across the codebase.
-- No automated tests exist; validate changes manually through the CLI, ideally using the seeded admin account to exercise privileged flows.
+
+-   Use the VS Code task **Compile Scheduler** (`scripts/compile-scheduler.ps1`). It locates JavaFX (`$env:JAVAFX_HOME/lib`, `lib/javafx`, or `src/main/java/lib/javafx`), compiles with `--add-modules javafx.controls,javafx.fxml`, and syncs resources.
+-   Run the CLI with `java -cp "out;lib/sqlite-jdbc.jar" scheduler.Main`. Launch the GUI by adding `--module-path <javafx-lib> --add-modules javafx.controls,javafx.fxml scheduler.ui.GuiLauncher`.
+-   Delete `data/scheduler.db` to wipe state; the next boot recreates tables and reseeds the default admin.
+
+## Working Conventions
+
+-   Follow the existing pattern: every mutating `SchedulerSystem` method calls `persist()` before returning. If you add new mutations, do the same or you will desync memory vs. DB.
+-   Keep `serialVersionUID` constants in `scheduler.model` and `scheduler.user` classes untouched to preserve serialized compatibility.
+-   When altering persistence locations, prefer instantiating `new FileManager(Path customDir)` rather than hardcoding paths elsewhere.
