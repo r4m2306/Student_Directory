@@ -76,6 +76,15 @@ public final class SchedulerApp extends Application {
 		schedulerSystem = new SchedulerSystem(new FileManager());
 		primaryStage = stage;
 		primaryStage.setTitle("Scheduler System");
+		
+		// Set window icon to calendar
+		try {
+			Image windowIcon = new Image(getClass().getResourceAsStream("/images/icons/calendar.png"));
+			primaryStage.getIcons().add(windowIcon);
+		} catch (Exception e) {
+			System.out.println("Could not load window icon: " + e.getMessage());
+		}
+		
 		showLoginScene();
 		primaryStage.show();
 	}
