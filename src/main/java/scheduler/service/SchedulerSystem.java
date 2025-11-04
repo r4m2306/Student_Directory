@@ -19,7 +19,7 @@ import scheduler.model.TimeSlot;
 import scheduler.persistence.FileManager;
 import scheduler.user.Admin;
 import scheduler.user.Guest;
-import scheduler.user.RegularUser;
+import scheduler.user.Member;
 import scheduler.user.Scheduler;
 import scheduler.user.User;
 import scheduler.util.ConflictChecker;
@@ -162,7 +162,9 @@ public final class SchedulerSystem {
 		requireBookingCreationPermission(actingUser);
 		Objects.requireNonNull(slots, "slots");
 		if (slots.isEmpty()) {
-			throw new IllegalArgumentException("At least one time slot is required");
+			throw new IllegalArgumentException(
+				"At least one time slot is required"
+			);
 		}
 		Room room = getRoomByName(roomName);
 		List<Booking> newBookings = new ArrayList<>();
@@ -232,13 +234,19 @@ public final class SchedulerSystem {
 		Objects.requireNonNull(endTime, "endTime");
 		Objects.requireNonNull(daysOfWeek, "daysOfWeek");
 		if (!startTime.isBefore(endTime)) {
-			throw new IllegalArgumentException("Start time must be before end time");
+			throw new IllegalArgumentException(
+				"Start time must be before end time"
+			);
 		}
 		if (endDate.isBefore(startDate)) {
-			throw new IllegalArgumentException("End date cannot be before start date");
+			throw new IllegalArgumentException(
+				"End date cannot be before start date"
+			);
 		}
 		if (daysOfWeek.isEmpty()) {
-			throw new IllegalArgumentException("At least one day of week must be selected");
+			throw new IllegalArgumentException(
+				"At least one day of week must be selected"
+			);
 		}
 		List<TimeSlot> slots = new ArrayList<>();
 		LocalDate cursor = startDate;
@@ -351,13 +359,17 @@ public final class SchedulerSystem {
 		LocalDateTime end,
 		UUID excludeId
 	) {
-		ConflictChecker
-			.findConflict(bookings, room, start, end, excludeId)
-			.ifPresent(conflict -> {
-				throw new IllegalStateException(
-					"Requested slot conflicts with booking " + conflict.getId()
-				);
-			});
+		ConflictChecker.findConflict(
+			bookings,
+			room,
+			start,
+			end,
+			excludeId
+		).ifPresent(conflict -> {
+			throw new IllegalStateException(
+				"Requested slot conflicts with booking " + conflict.getId()
+			);
+		});
 	}
 
 	private Booking createBookingInternal(
@@ -406,7 +418,7 @@ public final class SchedulerSystem {
 		return switch (role) {
 			case ADMIN -> new Admin(username, password);
 			case SCHEDULER -> new Scheduler(username, password);
-			case USER -> new RegularUser(username, password);
+			case MEMBER -> new Member(username, password);
 			case GUEST -> new Guest(username, password);
 		};
 	}

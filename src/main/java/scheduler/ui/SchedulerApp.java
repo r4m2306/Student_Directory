@@ -5,8 +5,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.List;
 import java.util.Optional;
+import javafx.animation.RotateTransition;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -38,7 +38,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-import javafx.animation.RotateTransition;
 import javafx.util.Duration;
 import scheduler.Role;
 import scheduler.model.Booking;
@@ -65,9 +64,12 @@ public final class SchedulerApp extends Application {
 	private TableView<Booking> bookingTable;
 	private TableView<User> userTable;
 
-	private final ObservableList<Room> roomItems = FXCollections.observableArrayList();
-	private final ObservableList<Booking> bookingItems = FXCollections.observableArrayList();
-	private final ObservableList<User> userItems = FXCollections.observableArrayList();
+	private final ObservableList<Room> roomItems =
+		FXCollections.observableArrayList();
+	private final ObservableList<Booking> bookingItems =
+		FXCollections.observableArrayList();
+	private final ObservableList<User> userItems =
+		FXCollections.observableArrayList();
 
 	private Label statusLabel;
 
@@ -76,15 +78,17 @@ public final class SchedulerApp extends Application {
 		schedulerSystem = new SchedulerSystem(new FileManager());
 		primaryStage = stage;
 		primaryStage.setTitle("Scheduler System");
-		
+
 		// Set window icon to calendar
 		try {
-			Image windowIcon = new Image(getClass().getResourceAsStream("/images/icons/calendar.png"));
+			Image windowIcon = new Image(
+				getClass().getResourceAsStream("/images/icons/calendar.png")
+			);
 			primaryStage.getIcons().add(windowIcon);
 		} catch (Exception e) {
 			System.out.println("Could not load window icon: " + e.getMessage());
 		}
-		
+
 		showLoginScene();
 		primaryStage.show();
 	}
@@ -92,7 +96,7 @@ public final class SchedulerApp extends Application {
 	private void showLoginScene() {
 		// Main container with gradient background and image overlay
 		BorderPane root = new BorderPane();
-		
+
 		// Use the correct approach for JavaFX CSS background images
 		root.setStyle(
 			"-fx-background-color: linear-gradient(to bottom, #f2f3f4, #f2f3f4);" +
@@ -101,159 +105,201 @@ public final class SchedulerApp extends Application {
 			"-fx-background-position: center;" +
 			"-fx-background-repeat: no-repeat;"
 		);
-		
-		System.out.println("Applied background style with image: /images/background.png");
-		
+
+		System.out.println(
+			"Applied background style with image: /images/background.png"
+		);
+
 		// Option 2: If you want to use the image as a full background cover instead:
 		// root.setStyle("-fx-background-image: url('/images/background.jpg');" +
 		//               "-fx-background-size: cover;" +
 		//               "-fx-background-position: center;");
-		
+
 		// Left side - Inspiration and tips panel
 		VBox leftPanel = createLeftPanel();
-		
+
 		// Right side - Login form panel
 		VBox rightPanel = createLoginPanel();
-		
+
 		root.setLeft(leftPanel);
 		root.setRight(rightPanel);
-		
+
 		// Header with app title
 		HBox header = createHeader();
 		root.setTop(header);
-		
+
 		Scene scene = new Scene(root, 1400, 800);
 		primaryStage.setScene(scene);
 		primaryStage.setMinWidth(1400);
 		primaryStage.setMinHeight(800);
 	}
-	
+
 	private HBox createHeader() {
 		HBox header = new HBox(10);
 		header.setPadding(new Insets(20));
 		header.setStyle("-fx-background-color: rgba(255, 255, 255, 0.9);");
-		
+
 		// App calendar icon
 		ImageView icon = new ImageView();
 		try {
-			icon.setImage(new Image(getClass().getResourceAsStream("/images/icons/calendar.png")));
+			icon.setImage(
+				new Image(
+					getClass().getResourceAsStream("/images/icons/calendar.png")
+				)
+			);
 			icon.setFitWidth(24);
 			icon.setFitHeight(24);
 			icon.setPreserveRatio(true);
-			
+
 			// Add swing animation
-			RotateTransition swingAnimation = new RotateTransition(Duration.seconds(2), icon);
-			swingAnimation.setFromAngle(-15);  // Swing left 15 degrees
-			swingAnimation.setToAngle(15);     // Swing right 15 degrees
-			swingAnimation.setAutoReverse(true);  // Swing back
-			swingAnimation.setCycleCount(RotateTransition.INDEFINITE);  // Loop forever
-			swingAnimation.play();  // Start the animation
-			
+			RotateTransition swingAnimation = new RotateTransition(
+				Duration.seconds(2),
+				icon
+			);
+			swingAnimation.setFromAngle(-15); // Swing left 15 degrees
+			swingAnimation.setToAngle(15); // Swing right 15 degrees
+			swingAnimation.setAutoReverse(true); // Swing back
+			swingAnimation.setCycleCount(RotateTransition.INDEFINITE); // Loop forever
+			swingAnimation.play(); // Start the animation
 		} catch (Exception e) {
-			System.out.println("Could not load calendar icon: " + e.getMessage());
+			System.out.println(
+				"Could not load calendar icon: " + e.getMessage()
+			);
 			// Fallback to text if image fails to load
 			Label fallback = new Label("📅");
 			fallback.setStyle("-fx-font-size: 24px;");
 			header.getChildren().add(fallback);
 		}
-		
+
 		// App title
 		Label title = new Label("Scheduler System");
-		title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #1976d2;");
-		
+		title.setStyle(
+			"-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #1976d2;"
+		);
+
 		// Student Edition subtitle
 		Label subtitle = new Label("Student Edition");
 		subtitle.setStyle("-fx-font-size: 14px; -fx-text-fill: #666;");
-		
+
 		header.getChildren().addAll(icon, title, subtitle);
 		return header;
 	}
-	
+
 	private VBox createLeftPanel() {
 		VBox leftPanel = new VBox(30);
 		leftPanel.setPadding(new Insets(50, 40, 50, 50));
 		leftPanel.setPrefWidth(500);
-		
+
 		// Add decorative background elements from image file
 		// leftPanel.setStyle("-fx-background-image: url('/images/notes-bg.png');" +
 		//                    "-fx-background-repeat: repeat;" +
 		//                    "-fx-background-size: auto;");
-		
+
 		// Temporary: Use a simple background color until you add notes-bg.png
 		leftPanel.setStyle("-fx-background-color: rgba(255, 255, 255, 0.1);");
-		
+
 		// Daily Inspiration section
 		VBox inspirationBox = new VBox(15);
-		inspirationBox.setStyle("-fx-background-color: rgba(255, 255, 255, 0.95); " +
-		                       "-fx-background-radius: 15; -fx-padding: 25;" +
-		                       "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 2);" +
-		                       "-fx-border-color: rgba(25, 118, 210, 0.1);" +
-		                       "-fx-border-width: 1; -fx-border-radius: 15;");
-		
+		inspirationBox.setStyle(
+			"-fx-background-color: rgba(255, 255, 255, 0.95); " +
+			"-fx-background-radius: 15; -fx-padding: 25;" +
+			"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 2);" +
+			"-fx-border-color: rgba(25, 118, 210, 0.1);" +
+			"-fx-border-width: 1; -fx-border-radius: 15;"
+		);
+
 		HBox inspirationHeader = new HBox(10);
 		ImageView inspirationIcon = new ImageView();
 		try {
-			inspirationIcon.setImage(new Image(getClass().getResourceAsStream("/images/icons/lightbulb.png")));
+			inspirationIcon.setImage(
+				new Image(
+					getClass()
+						.getResourceAsStream("/images/icons/lightbulb.png")
+				)
+			);
 			inspirationIcon.setFitWidth(20);
 			inspirationIcon.setFitHeight(20);
 			inspirationIcon.setPreserveRatio(true);
 		} catch (Exception e) {
-			System.out.println("Could not load lightbulb icon: " + e.getMessage());
+			System.out.println(
+				"Could not load lightbulb icon: " + e.getMessage()
+			);
 		}
 		Label inspirationTitle = new Label("Daily Inspiration");
-		inspirationTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #1976d2;");
-		inspirationHeader.getChildren().addAll(inspirationIcon, inspirationTitle);
-		
-		Label quote = new Label("\"Success is the sum of small efforts repeated day in and day out.\"");
-		quote.setStyle("-fx-font-size: 14px; -fx-text-fill: #333; -fx-wrap-text: true;");
+		inspirationTitle.setStyle(
+			"-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #1976d2;"
+		);
+		inspirationHeader
+			.getChildren()
+			.addAll(inspirationIcon, inspirationTitle);
+
+		Label quote = new Label(
+			"\"Success is the sum of small efforts repeated day in and day out.\""
+		);
+		quote.setStyle(
+			"-fx-font-size: 14px; -fx-text-fill: #333; -fx-wrap-text: true;"
+		);
 		quote.setWrapText(true);
-		
+
 		Label author = new Label("— Robert Collier");
-		author.setStyle("-fx-font-size: 12px; -fx-text-fill: #666; -fx-font-style: italic;");
-		
+		author.setStyle(
+			"-fx-font-size: 12px; -fx-text-fill: #666; -fx-font-style: italic;"
+		);
+
 		inspirationBox.getChildren().addAll(inspirationHeader, quote, author);
-		
+
 		// Study Smart section
 		VBox studyBox = new VBox(15);
-		studyBox.setStyle("-fx-background-color: rgba(100, 181, 246, 0.25); " +
-		                  "-fx-background-radius: 15; -fx-padding: 25;" +
-		                  "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 2);" +
-		                  "-fx-border-color: rgba(100, 181, 246, 0.3);" +
-		                  "-fx-border-width: 1; -fx-border-radius: 15;");
-		
+		studyBox.setStyle(
+			"-fx-background-color: rgba(100, 181, 246, 0.25); " +
+			"-fx-background-radius: 15; -fx-padding: 25;" +
+			"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 2);" +
+			"-fx-border-color: rgba(100, 181, 246, 0.3);" +
+			"-fx-border-width: 1; -fx-border-radius: 15;"
+		);
+
 		HBox studyHeader = new HBox(10);
 		ImageView studyIcon = new ImageView();
 		try {
-			studyIcon.setImage(new Image(getClass().getResourceAsStream("/images/icons/brainstorm.png")));
+			studyIcon.setImage(
+				new Image(
+					getClass()
+						.getResourceAsStream("/images/icons/brainstorm.png")
+				)
+			);
 			studyIcon.setFitWidth(20);
 			studyIcon.setFitHeight(20);
 			studyIcon.setPreserveRatio(true);
 		} catch (Exception e) {
-			System.out.println("Could not load brainstorm icon: " + e.getMessage());
+			System.out.println(
+				"Could not load brainstorm icon: " + e.getMessage()
+			);
 		}
 		Label studyTitle = new Label("Study Smart");
-		studyTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #1976d2;");
+		studyTitle.setStyle(
+			"-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #1976d2;"
+		);
 		studyHeader.getChildren().addAll(studyIcon, studyTitle);
-		
+
 		VBox tipsList = new VBox(8);
 		String[] tips = {
 			"• Plan your week every Sunday",
-			"• Take breaks every 25 minutes", 
-			"• Review notes within 24 hours"
+			"• Take breaks every 25 minutes",
+			"• Review notes within 24 hours",
 		};
-		
+
 		for (String tip : tips) {
 			Label tipLabel = new Label(tip);
 			tipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #444;");
 			tipsList.getChildren().add(tipLabel);
 		}
-		
+
 		studyBox.getChildren().addAll(studyHeader, tipsList);
-		
+
 		leftPanel.getChildren().addAll(inspirationBox, studyBox);
 		return leftPanel;
 	}
-	
+
 	private VBox createLoginPanel() {
 		VBox rightPanel = new VBox();
 		rightPanel.setPadding(new Insets(30));
@@ -261,106 +307,135 @@ public final class SchedulerApp extends Application {
 		rightPanel.setMinWidth(500);
 		rightPanel.setMaxWidth(700);
 		rightPanel.setAlignment(javafx.geometry.Pos.CENTER);
-		
+
 		// Login form container
 		VBox loginForm = new VBox(30);
-		loginForm.setStyle("-fx-background-color: white; -fx-background-radius: 20; " +
-		                   "-fx-padding: 50; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 10, 0, 0, 5);");
+		loginForm.setStyle(
+			"-fx-background-color: white; -fx-background-radius: 20; " +
+			"-fx-padding: 50; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 10, 0, 0, 5);"
+		);
 		loginForm.setMaxWidth(500);
 		loginForm.setMinWidth(400);
 		loginForm.setPrefWidth(450);
 		loginForm.setAlignment(javafx.geometry.Pos.CENTER);
-		
+
 		// User icon and title
 		VBox headerSection = new VBox(15);
 		headerSection.setAlignment(javafx.geometry.Pos.CENTER);
-		
+
 		// Create container for profile icon with blue background
 		VBox userIconContainer = new VBox();
-		userIconContainer.setStyle("-fx-background-color: #4285f4; " +
-		                          "-fx-background-radius: 50px; " +
-		                          "-fx-min-width: 80px; -fx-min-height: 80px; " +
-		                          "-fx-max-width: 80px; -fx-max-height: 80px; " +
-		                          "-fx-alignment: center;");
+		userIconContainer.setStyle(
+			"-fx-background-color: #4285f4; " +
+			"-fx-background-radius: 50px; " +
+			"-fx-min-width: 80px; -fx-min-height: 80px; " +
+			"-fx-max-width: 80px; -fx-max-height: 80px; " +
+			"-fx-alignment: center;"
+		);
 		userIconContainer.setAlignment(javafx.geometry.Pos.CENTER);
-		
+
 		ImageView userIcon = new ImageView();
 		try {
-			userIcon.setImage(new Image(getClass().getResourceAsStream("/images/icons/profile.png")));
+			userIcon.setImage(
+				new Image(
+					getClass().getResourceAsStream("/images/icons/profile.png")
+				)
+			);
 			userIcon.setFitWidth(40);
 			userIcon.setFitHeight(40);
 			userIcon.setPreserveRatio(true);
 			userIconContainer.getChildren().add(userIcon);
 		} catch (Exception e) {
-			System.out.println("Could not load profile icon: " + e.getMessage());
+			System.out.println(
+				"Could not load profile icon: " + e.getMessage()
+			);
 			// Fallback to emoji if image fails
 			Label fallback = new Label("👤");
 			fallback.setStyle("-fx-font-size: 36px; -fx-text-fill: white;");
 			userIconContainer.getChildren().add(fallback);
 		}
-		
+
 		Label signInTitle = new Label("Sign in");
-		signInTitle.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #333;");
-		
+		signInTitle.setStyle(
+			"-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #333;"
+		);
+
 		Label welcomeText = new Label("Welcome to your creative study space");
 		welcomeText.setStyle("-fx-font-size: 14px; -fx-text-fill: #666;");
-		
-		headerSection.getChildren().addAll(userIconContainer, signInTitle, welcomeText);
-		
+
+		headerSection
+			.getChildren()
+			.addAll(userIconContainer, signInTitle, welcomeText);
+
 		// Input fields section
 		VBox inputSection = new VBox(20);
-		
+
 		VBox usernameGroup = new VBox(8);
 		Label usernameLabel = new Label("Username or Email");
-		usernameLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;");
-		
+		usernameLabel.setStyle(
+			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+		);
+
 		TextField usernameField = new TextField();
 		usernameField.setPromptText("Enter your username or email");
-		usernameField.setStyle("-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
-		                       "-fx-border-radius: 8; -fx-background-radius: 8;");
+		usernameField.setStyle(
+			"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
+			"-fx-border-radius: 8; -fx-background-radius: 8;"
+		);
 		usernameField.setPrefHeight(55);
 		usernameField.setMaxWidth(Double.MAX_VALUE);
-		
+
 		usernameGroup.getChildren().addAll(usernameLabel, usernameField);
-		
+
 		VBox passwordGroup = new VBox(8);
 		Label passwordLabel = new Label("Password");
-		passwordLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;");
-		
+		passwordLabel.setStyle(
+			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+		);
+
 		PasswordField passwordField = new PasswordField();
 		passwordField.setPromptText("Enter your password");
-		passwordField.setStyle("-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
-		                       "-fx-border-radius: 8; -fx-background-radius: 8;");
+		passwordField.setStyle(
+			"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
+			"-fx-border-radius: 8; -fx-background-radius: 8;"
+		);
 		passwordField.setPrefHeight(55);
 		passwordField.setMaxWidth(Double.MAX_VALUE);
-		
+
 		passwordGroup.getChildren().addAll(passwordLabel, passwordField);
-		
+
 		inputSection.getChildren().addAll(usernameGroup, passwordGroup);
-		
+
 		// Login button
 		Button loginButton = new Button("Login to Your Study Hub");
 		loginButton.setDefaultButton(true);
-		loginButton.setStyle("-fx-background-color: #4285f4; -fx-text-fill: white; " +
-		                     "-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 18; " +
-		                     "-fx-background-radius: 8; -fx-cursor: hand;");
+		loginButton.setStyle(
+			"-fx-background-color: #4285f4; -fx-text-fill: white; " +
+			"-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 18; " +
+			"-fx-background-radius: 8; -fx-cursor: hand;"
+		);
 		loginButton.setMaxWidth(Double.MAX_VALUE);
 		loginButton.setPrefHeight(60);
-		
+
 		// Feedback label
 		Label feedback = new Label();
 		feedback.setStyle("-fx-text-fill: #d32f2f; -fx-font-size: 12px;");
-		
+
 		// Bottom text
-		Label bottomText = new Label("Ready to organize your academic journey?");
+		Label bottomText = new Label(
+			"Ready to organize your academic journey?"
+		);
 		bottomText.setStyle("-fx-font-size: 12px; -fx-text-fill: #888;");
 		bottomText.setAlignment(javafx.geometry.Pos.CENTER);
-		
+
 		// Login button action
 		loginButton.setOnAction(event -> {
 			String username = usernameField.getText().trim();
 			String password = passwordField.getText();
-			Optional<User> authenticated = schedulerSystem.authenticate(username, password);
+			Optional<User> authenticated = schedulerSystem.authenticate(
+				username,
+				password
+			);
 			if (authenticated.isPresent()) {
 				currentUser = authenticated.get();
 				showDashboard();
@@ -368,31 +443,51 @@ public final class SchedulerApp extends Application {
 			} else {
 				feedback.setText("Invalid credentials. Please try again.");
 				// Add shake animation effect (optional)
-				usernameField.setStyle(usernameField.getStyle() + "; -fx-border-color: #d32f2f;");
-				passwordField.setStyle(passwordField.getStyle() + "; -fx-border-color: #d32f2f;");
+				usernameField.setStyle(
+					usernameField.getStyle() + "; -fx-border-color: #d32f2f;"
+				);
+				passwordField.setStyle(
+					passwordField.getStyle() + "; -fx-border-color: #d32f2f;"
+				);
 			}
 		});
-		
+
 		// Reset field styles on focus
-		usernameField.focusedProperty().addListener((obs, oldVal, newVal) -> {
-			if (newVal) {
-				usernameField.setStyle("-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
-				                       "-fx-border-radius: 8; -fx-background-radius: 8;");
-				feedback.setText("");
-			}
-		});
-		
-		passwordField.focusedProperty().addListener((obs, oldVal, newVal) -> {
-			if (newVal) {
-				passwordField.setStyle("-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
-				                       "-fx-border-radius: 8; -fx-background-radius: 8;");
-				feedback.setText("");
-			}
-		});
-		
-		loginForm.getChildren().addAll(headerSection, inputSection, loginButton, feedback, bottomText);
+		usernameField
+			.focusedProperty()
+			.addListener((obs, oldVal, newVal) -> {
+				if (newVal) {
+					usernameField.setStyle(
+						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
+						"-fx-border-radius: 8; -fx-background-radius: 8;"
+					);
+					feedback.setText("");
+				}
+			});
+
+		passwordField
+			.focusedProperty()
+			.addListener((obs, oldVal, newVal) -> {
+				if (newVal) {
+					passwordField.setStyle(
+						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
+						"-fx-border-radius: 8; -fx-background-radius: 8;"
+					);
+					feedback.setText("");
+				}
+			});
+
+		loginForm
+			.getChildren()
+			.addAll(
+				headerSection,
+				inputSection,
+				loginButton,
+				feedback,
+				bottomText
+			);
 		rightPanel.getChildren().add(loginForm);
-		
+
 		return rightPanel;
 	}
 
@@ -454,13 +549,21 @@ public final class SchedulerApp extends Application {
 		roomTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
 		TableColumn<Room, String> nameCol = new TableColumn<>("Name");
-		nameCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getName()));
+		nameCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getName()
+			)
+		);
 
 		TableColumn<Room, Integer> capacityCol = new TableColumn<>("Capacity");
 		capacityCol.setCellValueFactory(new PropertyValueFactory<>("capacity"));
 
 		TableColumn<Room, String> descCol = new TableColumn<>("Description");
-		descCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getDescription()));
+		descCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getDescription()
+			)
+		);
 
 		roomTable.getColumns().addAll(nameCol, capacityCol, descCol);
 
@@ -489,12 +592,22 @@ public final class SchedulerApp extends Application {
 		boolean canManageRooms = currentUser.getRole().canManageRooms();
 		add.setDisable(!canManageRooms);
 		if (canManageRooms) {
-			edit.disableProperty().bind(
-				roomTable.getSelectionModel().selectedItemProperty().isNull()
-			);
-			delete.disableProperty().bind(
-				roomTable.getSelectionModel().selectedItemProperty().isNull()
-			);
+			edit
+				.disableProperty()
+				.bind(
+					roomTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
+			delete
+				.disableProperty()
+				.bind(
+					roomTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
 		} else {
 			edit.setDisable(true);
 			delete.setDisable(true);
@@ -516,21 +629,43 @@ public final class SchedulerApp extends Application {
 		bookingTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
 		TableColumn<Booking, String> idCol = new TableColumn<>("ID");
-		idCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getId().toString()));
+		idCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getId().toString()
+			)
+		);
 
 		TableColumn<Booking, String> roomCol = new TableColumn<>("Room");
-		roomCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getRoom().getName()));
+		roomCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getRoom().getName()
+			)
+		);
 
 		TableColumn<Booking, String> startCol = new TableColumn<>("Start");
-		startCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getStart().format(DATE_TIME_FORMAT)));
+		startCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getStart().format(DATE_TIME_FORMAT)
+			)
+		);
 
 		TableColumn<Booking, String> endCol = new TableColumn<>("End");
-		endCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getEnd().format(DATE_TIME_FORMAT)));
+		endCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getEnd().format(DATE_TIME_FORMAT)
+			)
+		);
 
 		TableColumn<Booking, String> ownerCol = new TableColumn<>("Booked By");
-		ownerCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getBookedBy()));
+		ownerCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getBookedBy()
+			)
+		);
 
-		bookingTable.getColumns().addAll(idCol, roomCol, startCol, endCol, ownerCol);
+		bookingTable
+			.getColumns()
+			.addAll(idCol, roomCol, startCol, endCol, ownerCol);
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshBookings());
@@ -540,7 +675,9 @@ public final class SchedulerApp extends Application {
 
 		Button edit = new Button("Update Booking");
 		edit.setOnAction(event -> {
-			Booking selected = bookingTable.getSelectionModel().getSelectedItem();
+			Booking selected = bookingTable
+				.getSelectionModel()
+				.getSelectedItem();
 			if (selected != null) {
 				showBookingDialog(selected);
 			}
@@ -548,7 +685,9 @@ public final class SchedulerApp extends Application {
 
 		Button delete = new Button("Cancel Booking");
 		delete.setOnAction(event -> {
-			Booking selected = bookingTable.getSelectionModel().getSelectedItem();
+			Booking selected = bookingTable
+				.getSelectionModel()
+				.getSelectedItem();
 			if (selected != null) {
 				confirmDeleteBooking(selected);
 			}
@@ -559,12 +698,22 @@ public final class SchedulerApp extends Application {
 
 		boolean canModify = currentUser.getRole() != Role.GUEST;
 		if (canModify) {
-			edit.disableProperty().bind(
-				bookingTable.getSelectionModel().selectedItemProperty().isNull()
-			);
-			delete.disableProperty().bind(
-				bookingTable.getSelectionModel().selectedItemProperty().isNull()
-			);
+			edit
+				.disableProperty()
+				.bind(
+					bookingTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
+			delete
+				.disableProperty()
+				.bind(
+					bookingTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
 		} else {
 			edit.setDisable(true);
 			delete.setDisable(true);
@@ -581,7 +730,9 @@ public final class SchedulerApp extends Application {
 	}
 
 	private Tab buildUsersTab() {
-		boolean canView = currentUser.getRole().canManageUsers() || currentUser.getRole() == Role.SCHEDULER;
+		boolean canView =
+			currentUser.getRole().canManageUsers() ||
+			currentUser.getRole() == Role.SCHEDULER;
 		if (!canView) {
 			return null;
 		}
@@ -591,10 +742,18 @@ public final class SchedulerApp extends Application {
 		userTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
 		TableColumn<User, String> roleCol = new TableColumn<>("Role");
-		roleCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getRole().name()));
+		roleCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getRole().name()
+			)
+		);
 
 		TableColumn<User, String> usernameCol = new TableColumn<>("Username");
-		usernameCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getUsername()));
+		usernameCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getUsername()
+			)
+		);
 
 		userTable.getColumns().addAll(roleCol, usernameCol);
 
@@ -615,9 +774,14 @@ public final class SchedulerApp extends Application {
 		boolean canManageUsers = currentUser.getRole().canManageUsers();
 		add.setDisable(!canManageUsers);
 		if (canManageUsers) {
-			delete.disableProperty().bind(
-				userTable.getSelectionModel().selectedItemProperty().isNull()
-			);
+			delete
+				.disableProperty()
+				.bind(
+					userTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
 		} else {
 			delete.setDisable(true);
 		}
@@ -654,16 +818,23 @@ public final class SchedulerApp extends Application {
 		boolean creating = existing == null;
 		Dialog<ButtonType> dialog = new Dialog<>();
 		dialog.setTitle(creating ? "Add Room" : "Edit Room");
-		dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(ButtonType.OK, ButtonType.CANCEL);
 
 		TextField nameField = new TextField(creating ? "" : existing.getName());
 		nameField.setPromptText("Name");
 		nameField.setDisable(!creating);
 
-		TextField capacityField = new TextField(creating ? "" : String.valueOf(existing.getCapacity()));
+		TextField capacityField = new TextField(
+			creating ? "" : String.valueOf(existing.getCapacity())
+		);
 		capacityField.setPromptText("Capacity");
 
-		TextField descriptionField = new TextField(creating ? "" : existing.getDescription());
+		TextField descriptionField = new TextField(
+			creating ? "" : existing.getDescription()
+		);
 		descriptionField.setPromptText("Description");
 
 		Label errorLabel = new Label();
@@ -678,7 +849,9 @@ public final class SchedulerApp extends Application {
 		grid.add(errorLabel, 0, 3, 2, 1);
 		dialog.getDialogPane().setContent(grid);
 
-		Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
+		Button okButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(ButtonType.OK);
 		okButton.addEventFilter(ActionEvent.ACTION, event -> {
 			try {
 				String name = nameField.getText().trim();
@@ -688,10 +861,20 @@ public final class SchedulerApp extends Application {
 				int capacity = Integer.parseInt(capacityField.getText().trim());
 				String description = descriptionField.getText().trim();
 				if (creating) {
-					schedulerSystem.createRoom(currentUser, name, capacity, description);
+					schedulerSystem.createRoom(
+						currentUser,
+						name,
+						capacity,
+						description
+					);
 					setStatus("Created room " + name);
 				} else {
-					schedulerSystem.updateRoom(currentUser, name, capacity, description);
+					schedulerSystem.updateRoom(
+						currentUser,
+						name,
+						capacity,
+						description
+					);
 					setStatus("Updated room " + name);
 				}
 				refreshRooms();
@@ -713,27 +896,37 @@ public final class SchedulerApp extends Application {
 		alert.setTitle("Delete Room");
 		alert.setHeaderText("Delete room " + room.getName() + "?");
 		alert.setContentText("This action cannot be undone.");
-		alert.showAndWait().ifPresent(response -> {
-			if (response == ButtonType.OK) {
-				try {
-					schedulerSystem.deleteRoom(currentUser, room.getName());
-					setStatus("Deleted room " + room.getName());
-					refreshRooms();
-				} catch (RuntimeException ex) {
-					showError("Unable to delete room", ex.getMessage());
+		alert
+			.showAndWait()
+			.ifPresent(response -> {
+				if (response == ButtonType.OK) {
+					try {
+						schedulerSystem.deleteRoom(currentUser, room.getName());
+						setStatus("Deleted room " + room.getName());
+						refreshRooms();
+					} catch (RuntimeException ex) {
+						showError("Unable to delete room", ex.getMessage());
+					}
 				}
-			}
-		});
+			});
 	}
 
 	private void showBookingDialog(Booking existing) {
 		boolean creating = existing == null;
 		Dialog<BookingForm> dialog = new Dialog<>();
 		dialog.setTitle(creating ? "Create Booking" : "Update Booking");
-		ButtonType okType = new ButtonType(creating ? "Create" : "Update", ButtonData.OK_DONE);
-		dialog.getDialogPane().getButtonTypes().addAll(okType, ButtonType.CANCEL);
+		ButtonType okType = new ButtonType(
+			creating ? "Create" : "Update",
+			ButtonData.OK_DONE
+		);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(okType, ButtonType.CANCEL);
 
-		ComboBox<Room> roomChoice = new ComboBox<>(FXCollections.observableArrayList(schedulerSystem.listRooms()));
+		ComboBox<Room> roomChoice = new ComboBox<>(
+			FXCollections.observableArrayList(schedulerSystem.listRooms())
+		);
 		roomChoice.setDisable(!creating);
 		if (creating && !roomChoice.getItems().isEmpty()) {
 			roomChoice.getSelectionModel().selectFirst();
@@ -756,9 +949,13 @@ public final class SchedulerApp extends Application {
 			}
 			roomChoice.getSelectionModel().select(existing.getRoom());
 			startDate.setValue(existing.getStart().toLocalDate());
-			startTime.setText(existing.getStart().toLocalTime().format(TIME_FORMAT));
+			startTime.setText(
+				existing.getStart().toLocalTime().format(TIME_FORMAT)
+			);
 			endDate.setValue(existing.getEnd().toLocalDate());
-			endTime.setText(existing.getEnd().toLocalTime().format(TIME_FORMAT));
+			endTime.setText(
+				existing.getEnd().toLocalTime().format(TIME_FORMAT)
+			);
 		}
 
 		Label errorLabel = new Label();
@@ -779,18 +976,30 @@ public final class SchedulerApp extends Application {
 		Button okButton = (Button) dialog.getDialogPane().lookupButton(okType);
 		okButton.addEventFilter(ActionEvent.ACTION, event -> {
 			try {
-				Room room = creating ? roomChoice.getValue() : existing.getRoom();
+				Room room = creating
+					? roomChoice.getValue()
+					: existing.getRoom();
 				if (room == null) {
 					throw new IllegalArgumentException("Select a room");
 				}
-				LocalDate startD = Optional.ofNullable(startDate.getValue()).orElseThrow(() -> new IllegalArgumentException("Start date required"));
-				LocalDate endD = Optional.ofNullable(endDate.getValue()).orElseThrow(() -> new IllegalArgumentException("End date required"));
+				LocalDate startD = Optional.ofNullable(
+					startDate.getValue()
+				).orElseThrow(() ->
+					new IllegalArgumentException("Start date required")
+				);
+				LocalDate endD = Optional.ofNullable(
+					endDate.getValue()
+				).orElseThrow(() ->
+					new IllegalArgumentException("End date required")
+				);
 				LocalTime startT = parseTime(startTime.getText());
 				LocalTime endT = parseTime(endTime.getText());
 				LocalDateTime start = LocalDateTime.of(startD, startT);
 				LocalDateTime end = LocalDateTime.of(endD, endT);
 				if (!start.isBefore(end)) {
-					throw new IllegalArgumentException("Start must be before end");
+					throw new IllegalArgumentException(
+						"Start must be before end"
+					);
 				}
 				resultHolder[0] = new BookingForm(room, start, end);
 				errorLabel.setText("");
@@ -800,32 +1009,36 @@ public final class SchedulerApp extends Application {
 			}
 		});
 
-		dialog.setResultConverter(button -> button == okType ? resultHolder[0] : null);
+		dialog.setResultConverter(button ->
+			button == okType ? resultHolder[0] : null
+		);
 
-		dialog.showAndWait().ifPresent(form -> {
-			try {
-				if (creating) {
-					Booking created = schedulerSystem.createBooking(
-						currentUser,
-						form.room().getName(),
-						form.start(),
-						form.end()
-					);
-					setStatus("Created booking " + created.getId());
-				} else {
-					schedulerSystem.updateBooking(
-						currentUser,
-						existing.getId(),
-						form.start(),
-						form.end()
-					);
-					setStatus("Updated booking " + existing.getId());
+		dialog
+			.showAndWait()
+			.ifPresent(form -> {
+				try {
+					if (creating) {
+						Booking created = schedulerSystem.createBooking(
+							currentUser,
+							form.room().getName(),
+							form.start(),
+							form.end()
+						);
+						setStatus("Created booking " + created.getId());
+					} else {
+						schedulerSystem.updateBooking(
+							currentUser,
+							existing.getId(),
+							form.start(),
+							form.end()
+						);
+						setStatus("Updated booking " + existing.getId());
+					}
+					refreshBookings();
+				} catch (RuntimeException ex) {
+					showError("Booking error", ex.getMessage());
 				}
-				refreshBookings();
-			} catch (RuntimeException ex) {
-				showError("Booking error", ex.getMessage());
-			}
-		});
+			});
 	}
 
 	private void confirmDeleteBooking(Booking booking) {
@@ -839,23 +1052,31 @@ public final class SchedulerApp extends Application {
 			" -> " +
 			booking.getEnd().format(DATE_TIME_FORMAT)
 		);
-		alert.showAndWait().ifPresent(response -> {
-			if (response == ButtonType.OK) {
-				try {
-					schedulerSystem.cancelBooking(currentUser, booking.getId());
-					setStatus("Cancelled booking " + booking.getId());
-					refreshBookings();
-				} catch (RuntimeException ex) {
-					showError("Unable to cancel booking", ex.getMessage());
+		alert
+			.showAndWait()
+			.ifPresent(response -> {
+				if (response == ButtonType.OK) {
+					try {
+						schedulerSystem.cancelBooking(
+							currentUser,
+							booking.getId()
+						);
+						setStatus("Cancelled booking " + booking.getId());
+						refreshBookings();
+					} catch (RuntimeException ex) {
+						showError("Unable to cancel booking", ex.getMessage());
+					}
 				}
-			}
-		});
+			});
 	}
 
 	private void showUserDialog() {
 		Dialog<ButtonType> dialog = new Dialog<>();
 		dialog.setTitle("Create User");
-		dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(ButtonType.OK, ButtonType.CANCEL);
 
 		TextField usernameField = new TextField();
 		usernameField.setPromptText("Username");
@@ -863,8 +1084,10 @@ public final class SchedulerApp extends Application {
 		PasswordField passwordField = new PasswordField();
 		passwordField.setPromptText("Password");
 
-		ComboBox<Role> roleChoice = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
-		roleChoice.getSelectionModel().select(Role.USER);
+		ComboBox<Role> roleChoice = new ComboBox<>(
+			FXCollections.observableArrayList(Role.values())
+		);
+		roleChoice.getSelectionModel().select(Role.MEMBER);
 
 		Label errorLabel = new Label();
 		errorLabel.setStyle("-fx-text-fill: red;");
@@ -878,7 +1101,9 @@ public final class SchedulerApp extends Application {
 		grid.add(errorLabel, 0, 3, 2, 1);
 		dialog.getDialogPane().setContent(grid);
 
-		Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
+		Button okButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(ButtonType.OK);
 		okButton.addEventFilter(ActionEvent.ACTION, event -> {
 			try {
 				String username = usernameField.getText().trim();
@@ -890,7 +1115,12 @@ public final class SchedulerApp extends Application {
 				if (password.isEmpty()) {
 					throw new IllegalArgumentException("Password is required");
 				}
-				schedulerSystem.createUser(currentUser, username, password, role);
+				schedulerSystem.createUser(
+					currentUser,
+					username,
+					password,
+					role
+				);
 				setStatus("Created user " + username);
 				refreshUsers();
 				errorLabel.setText("");
@@ -911,17 +1141,22 @@ public final class SchedulerApp extends Application {
 		alert.setTitle("Delete User");
 		alert.setHeaderText("Delete user " + user.getUsername() + "?");
 		alert.setContentText("This action cannot be undone.");
-		alert.showAndWait().ifPresent(response -> {
-			if (response == ButtonType.OK) {
-				try {
-					schedulerSystem.deleteUser(currentUser, user.getUsername());
-					setStatus("Deleted user " + user.getUsername());
-					refreshUsers();
-				} catch (RuntimeException ex) {
-					showError("Unable to delete user", ex.getMessage());
+		alert
+			.showAndWait()
+			.ifPresent(response -> {
+				if (response == ButtonType.OK) {
+					try {
+						schedulerSystem.deleteUser(
+							currentUser,
+							user.getUsername()
+						);
+						setStatus("Deleted user " + user.getUsername());
+						refreshUsers();
+					} catch (RuntimeException ex) {
+						showError("Unable to delete user", ex.getMessage());
+					}
 				}
-			}
-		});
+			});
 	}
 
 	private LocalTime parseTime(String text) {
@@ -946,5 +1181,9 @@ public final class SchedulerApp extends Application {
 		alert.showAndWait();
 	}
 
-	private record BookingForm(Room room, LocalDateTime start, LocalDateTime end) {}
+	private record BookingForm(
+		Room room,
+		LocalDateTime start,
+		LocalDateTime end
+	) {}
 }

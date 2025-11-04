@@ -23,7 +23,7 @@ import scheduler.model.Booking;
 import scheduler.model.Room;
 import scheduler.user.Admin;
 import scheduler.user.Guest;
-import scheduler.user.RegularUser;
+import scheduler.user.Member;
 import scheduler.user.Scheduler;
 import scheduler.user.User;
 
@@ -52,8 +52,12 @@ public final class FileManager {
 
 	public List<User> loadUsers() {
 		List<User> results = new ArrayList<>();
-		String sql = "SELECT username, password, role FROM users ORDER BY username";
-		try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+		String sql =
+			"SELECT username, password, role FROM users ORDER BY username";
+		try (
+			Connection conn = getConnection();
+			PreparedStatement ps = conn.prepareStatement(sql)
+		) {
 			enableForeignKeys(conn);
 			try (ResultSet rs = ps.executeQuery()) {
 				while (rs.next()) {
@@ -64,15 +68,22 @@ public final class FileManager {
 				}
 			}
 		} catch (SQLException e) {
-			throw new IllegalStateException("Unable to load users from database", e);
+			throw new IllegalStateException(
+				"Unable to load users from database",
+				e
+			);
 		}
 		return results;
 	}
 
 	public List<Room> loadRooms() {
 		List<Room> results = new ArrayList<>();
-		String sql = "SELECT name, capacity, description FROM rooms ORDER BY name";
-		try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+		String sql =
+			"SELECT name, capacity, description FROM rooms ORDER BY name";
+		try (
+			Connection conn = getConnection();
+			PreparedStatement ps = conn.prepareStatement(sql)
+		) {
 			enableForeignKeys(conn);
 			try (ResultSet rs = ps.executeQuery()) {
 				while (rs.next()) {
@@ -83,7 +94,10 @@ public final class FileManager {
 				}
 			}
 		} catch (SQLException e) {
-			throw new IllegalStateException("Unable to load rooms from database", e);
+			throw new IllegalStateException(
+				"Unable to load rooms from database",
+				e
+			);
 		}
 		return results;
 	}
@@ -97,7 +111,10 @@ public final class FileManager {
 			"ORDER BY b.start";
 		Map<String, Room> roomCache = new HashMap<>();
 		List<Booking> results = new ArrayList<>();
-		try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+		try (
+			Connection conn = getConnection();
+			PreparedStatement ps = conn.prepareStatement(sql)
+		) {
 			enableForeignKeys(conn);
 			try (ResultSet rs = ps.executeQuery()) {
 				while (rs.next()) {
@@ -110,8 +127,12 @@ public final class FileManager {
 						room = new Room(roomName, capacity, description);
 						roomCache.put(cacheKey, room);
 					}
-					LocalDateTime start = LocalDateTime.parse(rs.getString("start"));
-					LocalDateTime end = LocalDateTime.parse(rs.getString("end"));
+					LocalDateTime start = LocalDateTime.parse(
+						rs.getString("start")
+					);
+					LocalDateTime end = LocalDateTime.parse(
+						rs.getString("end")
+					);
 					String bookedBy = rs.getString("booked_by");
 					results.add(
 						new Booking(
@@ -125,7 +146,10 @@ public final class FileManager {
 				}
 			}
 		} catch (SQLException e) {
-			throw new IllegalStateException("Unable to load bookings from database", e);
+			throw new IllegalStateException(
+				"Unable to load bookings from database",
+				e
+			);
 		}
 		return results;
 	}
@@ -166,7 +190,10 @@ public final class FileManager {
 				throw e;
 			}
 		} catch (SQLException e) {
-			throw new IllegalStateException("Unable to persist scheduler data", e);
+			throw new IllegalStateException(
+				"Unable to persist scheduler data",
+				e
+			);
 		}
 	}
 
@@ -174,7 +201,10 @@ public final class FileManager {
 		try {
 			return DriverManager.getConnection(jdbcUrl);
 		} catch (SQLException ex) {
-			if (ex.getMessage() != null && ex.getMessage().contains("No suitable driver")) {
+			if (
+				ex.getMessage() != null &&
+				ex.getMessage().contains("No suitable driver")
+			) {
 				throw new IllegalStateException(
 					"SQLite JDBC driver not found. Add sqlite-jdbc to the classpath.",
 					ex
@@ -185,7 +215,10 @@ public final class FileManager {
 	}
 
 	private void initializeSchema() {
-		try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
+		try (
+			Connection conn = getConnection();
+			Statement stmt = conn.createStatement()
+		) {
 			enableForeignKeys(conn);
 			stmt.executeUpdate(
 				"CREATE TABLE IF NOT EXISTS users (" +
@@ -213,7 +246,10 @@ public final class FileManager {
 				")"
 			);
 		} catch (SQLException e) {
-			throw new IllegalStateException("Unable to initialize database schema", e);
+			throw new IllegalStateException(
+				"Unable to initialize database schema",
+				e
+			);
 		}
 	}
 
@@ -251,8 +287,10 @@ public final class FileManager {
 		}
 	}
 
-	private void insertUsers(Connection conn, List<User> users) throws SQLException {
-		String sql = "INSERT INTO users (username, password, role) VALUES (?, ?, ?)";
+	private void insertUsers(Connection conn, List<User> users)
+		throws SQLException {
+		String sql =
+			"INSERT INTO users (username, password, role) VALUES (?, ?, ?)";
 		try (PreparedStatement ps = conn.prepareStatement(sql)) {
 			for (User user : users) {
 				ps.setString(1, user.getUsername());
@@ -264,8 +302,10 @@ public final class FileManager {
 		}
 	}
 
-	private void insertRooms(Connection conn, List<Room> rooms) throws SQLException {
-		String sql = "INSERT INTO rooms (name, capacity, description) VALUES (?, ?, ?)";
+	private void insertRooms(Connection conn, List<Room> rooms)
+		throws SQLException {
+		String sql =
+			"INSERT INTO rooms (name, capacity, description) VALUES (?, ?, ?)";
 		try (PreparedStatement ps = conn.prepareStatement(sql)) {
 			for (Room room : rooms) {
 				ps.setString(1, room.getName());
@@ -277,7 +317,8 @@ public final class FileManager {
 		}
 	}
 
-	private void insertBookings(Connection conn, List<Booking> bookings) throws SQLException {
+	private void insertBookings(Connection conn, List<Booking> bookings)
+		throws SQLException {
 		String sql =
 			"INSERT INTO bookings (id, room_name, start, end, booked_by) VALUES (?, ?, ?, ?, ?)";
 		try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -297,7 +338,7 @@ public final class FileManager {
 		return switch (role) {
 			case ADMIN -> new Admin(username, password);
 			case SCHEDULER -> new Scheduler(username, password);
-			case USER -> new RegularUser(username, password);
+			case MEMBER -> new Member(username, password);
 			case GUEST -> new Guest(username, password);
 		};
 	}
@@ -308,7 +349,10 @@ public final class FileManager {
 			field.setAccessible(true);
 			return (String) field.get(user);
 		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException("Unable to access user password for persistence", e);
+			throw new IllegalStateException(
+				"Unable to access user password for persistence",
+				e
+			);
 		}
 	}
 }

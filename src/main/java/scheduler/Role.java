@@ -6,7 +6,7 @@ package scheduler;
 public enum Role {
 	ADMIN(true, true, true, true),
 	SCHEDULER(false, true, true, true),
-	USER(false, false, true, true),
+	MEMBER(false, false, true, true),
 	GUEST(false, false, false, true);
 
 	private final boolean canManageUsers;
