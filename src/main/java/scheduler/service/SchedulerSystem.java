@@ -1,13 +1,18 @@
 package scheduler.service;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -21,6 +26,8 @@ import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
 import scheduler.model.TimeSlot;
 import scheduler.persistence.FileManager;
+import scheduler.service.bulk.BulkImportResult;
+import scheduler.service.bulk.BulkScheduleIO;
 import scheduler.user.Admin;
 import scheduler.user.Guest;
 import scheduler.user.Member;
@@ -37,6 +44,34 @@ public final class SchedulerSystem {
 	private final List<User> users;
 	private final List<Room> rooms;
 	private final List<Booking> bookings;
+
+	private static final DateTimeFormatter BULK_DATE_TIME_FORMAT =
+		DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+	private static final List<String> ROOM_HEADER_KEYS = List.of(
+		"room",
+		"roomname"
+	);
+	private static final List<String> START_HEADER_KEYS = List.of(
+		"start",
+		"starttime",
+		"startdatetime",
+		"begin"
+	);
+	private static final List<String> END_HEADER_KEYS = List.of(
+		"end",
+		"endtime",
+		"finish",
+		"stop",
+		"enddatetime"
+	);
+	private static final List<String> BOOKED_BY_HEADER_KEYS = List.of(
+		"bookedby",
+		"booked_by",
+		"bookedfor",
+		"owner",
+		"user",
+		"username"
+	);
 
 	public SchedulerSystem(FileManager fileManager) {
 		this.fileManager = fileManager;
@@ -200,6 +235,235 @@ public final class SchedulerSystem {
 				.stream()
 				.filter(booking -> booking.isOwnedBy(actingUser.getUsername()))
 				.toList()
+		);
+	}
+
+	public int exportBookings(User actingUser, Path targetFile)
+		throws IOException {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(targetFile, "targetFile");
+		List<Booking> accessible = listBookings(actingUser);
+		List<String> headers = List.of("Room", "Start", "End", "BookedBy");
+		List<List<String>> rows = accessible
+			.stream()
+			.map(booking ->
+				List.of(
+					booking.getRoom().getName(),
+					booking.getStart().format(BULK_DATE_TIME_FORMAT),
+					booking.getEnd().format(BULK_DATE_TIME_FORMAT),
+					booking.getBookedBy()
+				)
+			)
+			.toList();
+		BulkScheduleIO.write(targetFile, headers, rows);
+		return accessible.size();
+	}
+
+	public BulkImportResult importBookings(User actingUser, Path sourceFile)
+		throws IOException {
+		requireBookingCreationPermission(actingUser);
+		Objects.requireNonNull(sourceFile, "sourceFile");
+		BulkScheduleIO.Table table = BulkScheduleIO.read(sourceFile);
+		List<BulkImportResult.Issue> errors = new ArrayList<>();
+		List<BulkImportResult.Issue> warnings = new ArrayList<>();
+		if (table.headers().isEmpty()) {
+			errors.add(new BulkImportResult.Issue(0, "Missing header row"));
+			return new BulkImportResult(
+				table.format(),
+				0,
+				List.of(),
+				errors,
+				warnings
+			);
+		}
+		LinkedHashMap<String, Integer> headerIndex = indexHeaders(
+			table.headers()
+		);
+		Integer roomColumn = resolveColumn(headerIndex, ROOM_HEADER_KEYS);
+		Integer startColumn = resolveColumn(headerIndex, START_HEADER_KEYS);
+		Integer endColumn = resolveColumn(headerIndex, END_HEADER_KEYS);
+		Integer bookedByColumn = resolveColumn(
+			headerIndex,
+			BOOKED_BY_HEADER_KEYS
+		);
+		if (roomColumn == null || startColumn == null || endColumn == null) {
+			errors.add(
+				new BulkImportResult.Issue(
+					0,
+					"Required columns not found. Expecting room, start, and end headers"
+				)
+			);
+			return new BulkImportResult(
+				table.format(),
+				0,
+				List.of(),
+				errors,
+				warnings
+			);
+		}
+		if (bookedByColumn == null) {
+			warnings.add(
+				new BulkImportResult.Issue(
+					0,
+					"No booked-by column found; new bookings will be assigned to " +
+					actingUser.getUsername()
+				)
+			);
+		}
+		List<Booking> staged = new ArrayList<>();
+		for (BulkScheduleIO.Row row : table.rows()) {
+			int rowNumber = row.rowNumber();
+			String roomName = valueAt(row.values(), roomColumn);
+			if (roomName.isBlank()) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Room name is required"
+					)
+				);
+				continue;
+			}
+			Room room;
+			try {
+				room = getRoomByName(roomName);
+			} catch (IllegalArgumentException ex) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Unknown room: " + roomName
+					)
+				);
+				continue;
+			}
+			String startText = valueAt(row.values(), startColumn);
+			LocalDateTime start;
+			try {
+				start = LocalDateTime.parse(startText, BULK_DATE_TIME_FORMAT);
+			} catch (DateTimeParseException ex) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Invalid start time: " + startText
+					)
+				);
+				continue;
+			}
+			String endText = valueAt(row.values(), endColumn);
+			LocalDateTime end;
+			try {
+				end = LocalDateTime.parse(endText, BULK_DATE_TIME_FORMAT);
+			} catch (DateTimeParseException ex) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Invalid end time: " + endText
+					)
+				);
+				continue;
+			}
+			if (!start.isBefore(end)) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Start time must be before end time"
+					)
+				);
+				continue;
+			}
+			String owner = bookedByColumn == null
+				? actingUser.getUsername()
+				: valueAt(row.values(), bookedByColumn);
+			if (bookedByColumn != null && owner.isBlank()) {
+				owner = actingUser.getUsername();
+				warnings.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"BookedBy empty; defaulting to " + owner
+					)
+				);
+			}
+			Optional<User> ownerUser = findUser(owner);
+			if (ownerUser.isEmpty()) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Unknown user: " + owner
+					)
+				);
+				continue;
+			}
+			User userForBooking = ownerUser.get();
+			boolean canAssignOthers = actingUser
+				.getRole()
+				.canManageAllBookings();
+			if (
+				!canAssignOthers &&
+				!userForBooking
+					.getUsername()
+					.equalsIgnoreCase(actingUser.getUsername())
+			) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Cannot assign bookings to user " +
+						owner +
+						" without elevated permissions"
+					)
+				);
+				continue;
+			}
+			if (
+				ConflictChecker.findConflict(
+					bookings,
+					room,
+					start,
+					end,
+					null
+				).isPresent()
+			) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Conflicts with an existing booking"
+					)
+				);
+				continue;
+			}
+			if (
+				ConflictChecker.findConflict(
+					staged,
+					room,
+					start,
+					end,
+					null
+				).isPresent()
+			) {
+				errors.add(
+					new BulkImportResult.Issue(
+						rowNumber,
+						"Conflicts with another imported booking"
+					)
+				);
+				continue;
+			}
+			Booking booking = createBookingInternal(
+				room,
+				start,
+				end,
+				userForBooking.getUsername()
+			);
+			staged.add(booking);
+		}
+		if (!staged.isEmpty()) {
+			bookings.addAll(staged);
+			persist();
+		}
+		return new BulkImportResult(
+			table.format(),
+			table.rows().size(),
+			List.copyOf(staged),
+			errors,
+			warnings
 		);
 	}
 
@@ -400,6 +664,54 @@ public final class SchedulerSystem {
 		if (removed) {
 			persist();
 		}
+	}
+
+	private LinkedHashMap<String, Integer> indexHeaders(List<String> headers) {
+		LinkedHashMap<String, Integer> index = new LinkedHashMap<>();
+		for (int i = 0; i < headers.size(); i++) {
+			String header = headers.get(i);
+			if (header == null) {
+				continue;
+			}
+			String key = normalizeHeaderKey(header);
+			index.putIfAbsent(key, i);
+		}
+		return index;
+	}
+
+	private Integer resolveColumn(
+		LinkedHashMap<String, Integer> headerIndex,
+		List<String> candidates
+	) {
+		for (String candidate : candidates) {
+			Integer idx = headerIndex.get(normalizeHeaderKey(candidate));
+			if (idx != null) {
+				return idx;
+			}
+		}
+		return null;
+	}
+
+	private static String normalizeHeaderKey(String header) {
+		if (header == null) {
+			return "";
+		}
+		StringBuilder normalized = new StringBuilder(header.length());
+		for (int i = 0; i < header.length(); i++) {
+			char ch = header.charAt(i);
+			if (Character.isLetterOrDigit(ch)) {
+				normalized.append(Character.toLowerCase(ch));
+			}
+		}
+		return normalized.toString();
+	}
+
+	private String valueAt(List<String> values, Integer index) {
+		if (index == null || index < 0 || index >= values.size()) {
+			return "";
+		}
+		String value = values.get(index);
+		return value == null ? "" : value.trim();
 	}
 
 	private void ensureDefaultAdmin() {

@@ -1,5 +1,7 @@
 package scheduler.ui;
 
+import java.io.File;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -7,10 +9,12 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import javafx.animation.RotateTransition;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -27,10 +31,12 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.Separator;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.control.cell.PropertyValueFactory;
@@ -41,6 +47,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import scheduler.Role;
@@ -50,6 +57,7 @@ import scheduler.model.Room;
 import scheduler.model.TimeSlot;
 import scheduler.persistence.FileManager;
 import scheduler.service.SchedulerSystem;
+import scheduler.service.bulk.BulkImportResult;
 import scheduler.user.User;
 
 /**
@@ -552,7 +560,9 @@ public final class SchedulerApp extends Application {
 	private Tab buildRoomsTab() {
 		roomTable = new TableView<>();
 		roomTable.setItems(roomItems);
-		roomTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+		roomTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
 
 		TableColumn<Room, String> nameCol = new TableColumn<>("Name");
 		nameCol.setCellValueFactory(data ->
@@ -571,7 +581,7 @@ public final class SchedulerApp extends Application {
 			)
 		);
 
-		roomTable.getColumns().addAll(nameCol, capacityCol, descCol);
+		roomTable.getColumns().setAll(List.of(nameCol, capacityCol, descCol));
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshRooms());
@@ -632,7 +642,9 @@ public final class SchedulerApp extends Application {
 	private Tab buildBookingsTab() {
 		bookingTable = new TableView<>();
 		bookingTable.setItems(bookingItems);
-		bookingTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+		bookingTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
 
 		TableColumn<Booking, String> idCol = new TableColumn<>("ID");
 		idCol.setCellValueFactory(data ->
@@ -671,7 +683,7 @@ public final class SchedulerApp extends Application {
 
 		bookingTable
 			.getColumns()
-			.addAll(idCol, roomCol, startCol, endCol, ownerCol);
+			.setAll(List.of(idCol, roomCol, startCol, endCol, ownerCol));
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshBookings());
@@ -699,6 +711,19 @@ public final class SchedulerApp extends Application {
 			}
 		});
 
+		Button exportCsv = new Button("Export CSV");
+		exportCsv.setOnAction(event -> handleExport(".csv", "CSV Files (*.csv)")
+		);
+
+		Button exportXlsx = new Button("Export Excel");
+		exportXlsx.setOnAction(event ->
+			handleExport(".xlsx", "Excel Files (*.xlsx)")
+		);
+
+		Button importButton = new Button("Import Bookings");
+		importButton.setOnAction(event -> handleImport());
+		importButton.setDisable(currentUser.getRole() == Role.GUEST);
+
 		boolean canCreate = currentUser.getRole() != Role.GUEST;
 		add.setDisable(!canCreate);
 
@@ -725,7 +750,23 @@ public final class SchedulerApp extends Application {
 			delete.setDisable(true);
 		}
 
-		ToolBar actions = new ToolBar(refresh, add, edit, delete);
+		exportCsv
+			.disableProperty()
+			.bind(Bindings.isEmpty(bookingTable.getItems()));
+		exportXlsx
+			.disableProperty()
+			.bind(Bindings.isEmpty(bookingTable.getItems()));
+
+		ToolBar actions = new ToolBar(
+			refresh,
+			add,
+			edit,
+			delete,
+			new Separator(),
+			exportCsv,
+			exportXlsx,
+			importButton
+		);
 
 		VBox content = new VBox(12, bookingTable, actions);
 		VBox.setVgrow(bookingTable, Priority.ALWAYS);
@@ -745,7 +786,9 @@ public final class SchedulerApp extends Application {
 
 		userTable = new TableView<>();
 		userTable.setItems(userItems);
-		userTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+		userTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
 
 		TableColumn<User, String> roleCol = new TableColumn<>("Role");
 		roleCol.setCellValueFactory(data ->
@@ -761,7 +804,7 @@ public final class SchedulerApp extends Application {
 			)
 		);
 
-		userTable.getColumns().addAll(roleCol, usernameCol);
+		userTable.getColumns().setAll(List.of(roleCol, usernameCol));
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshUsers());
@@ -818,6 +861,209 @@ public final class SchedulerApp extends Application {
 				userItems.clear();
 			}
 		}
+	}
+
+	private void handleExport(String extension, String description) {
+		FileChooser chooser = new FileChooser();
+		chooser.setTitle("Export Bookings");
+		chooser
+			.getExtensionFilters()
+			.setAll(
+				new FileChooser.ExtensionFilter(description, "*" + extension)
+			);
+		File selected = chooser.showSaveDialog(primaryStage);
+		if (selected == null) {
+			return;
+		}
+		File target = ensureExtension(selected, extension);
+		try {
+			int count = schedulerSystem.exportBookings(
+				currentUser,
+				target.toPath()
+			);
+			setStatus(
+				"Exported " + count + " booking(s) to " + target.getName()
+			);
+			Alert alert = new Alert(Alert.AlertType.INFORMATION);
+			alert.setTitle("Export Complete");
+			alert.setHeaderText("Export Complete");
+			alert.setContentText(
+				"Saved " + count + " booking(s) to\n" + target.getAbsolutePath()
+			);
+			alert.showAndWait();
+		} catch (IOException | RuntimeException ex) {
+			showError("Export Failed", ex.getMessage());
+		}
+	}
+
+	private void handleImport() {
+		FileChooser chooser = new FileChooser();
+		chooser.setTitle("Import Bookings");
+		chooser
+			.getExtensionFilters()
+			.setAll(
+				new FileChooser.ExtensionFilter("CSV Files (*.csv)", "*.csv"),
+				new FileChooser.ExtensionFilter(
+					"Excel Files (*.xlsx)",
+					"*.xlsx"
+				)
+			);
+		File selected = chooser.showOpenDialog(primaryStage);
+		if (selected == null) {
+			return;
+		}
+		try {
+			BulkImportResult result = schedulerSystem.importBookings(
+				currentUser,
+				selected.toPath()
+			);
+			refreshBookings();
+			StringBuilder status = new StringBuilder(
+				"Imported " + result.successCount() + " booking(s)"
+			);
+			if (result.errorCount() > 0) {
+				status
+					.append(" with ")
+					.append(result.errorCount())
+					.append(" error(s)");
+			} else if (result.warningCount() > 0) {
+				status
+					.append(" with ")
+					.append(result.warningCount())
+					.append(" warning(s)");
+			}
+			setStatus(status.toString());
+			showImportResultDialog(selected, result);
+		} catch (IOException | RuntimeException ex) {
+			showError("Import Failed", ex.getMessage());
+		}
+	}
+
+	private void showImportResultDialog(
+		File sourceFile,
+		BulkImportResult result
+	) {
+		Alert.AlertType type = result.hasErrors()
+			? Alert.AlertType.WARNING
+			: Alert.AlertType.INFORMATION;
+		Alert alert = new Alert(type);
+		alert.setTitle("Import Summary");
+		String header = "Imported " + result.successCount() + " booking(s)";
+		if (result.errorCount() > 0 || result.warningCount() > 0) {
+			header +=
+				" (" +
+				result.errorCount() +
+				" error(s), " +
+				result.warningCount() +
+				" warning(s))";
+		}
+		alert.setHeaderText(header);
+		StringBuilder message = new StringBuilder();
+		message
+			.append("File: ")
+			.append(sourceFile.getName())
+			.append(System.lineSeparator());
+		message
+			.append("Format: ")
+			.append(result.format())
+			.append(System.lineSeparator());
+		message
+			.append("Processed rows: ")
+			.append(result.processedRowCount())
+			.append(System.lineSeparator())
+			.append(System.lineSeparator());
+		if (!result.createdBookings().isEmpty()) {
+			message.append("Created bookings:").append(System.lineSeparator());
+			appendBookings(message, result.createdBookings());
+			message.append(System.lineSeparator());
+		}
+		if (!result.errors().isEmpty()) {
+			message.append("Errors:").append(System.lineSeparator());
+			appendIssues(message, result.errors());
+			message.append(System.lineSeparator());
+		}
+		if (!result.warnings().isEmpty()) {
+			message.append("Warnings:").append(System.lineSeparator());
+			appendIssues(message, result.warnings());
+		}
+		TextArea details = new TextArea(message.toString().trim());
+		details.setEditable(false);
+		details.setWrapText(true);
+		details.setPrefColumnCount(64);
+		details.setPrefRowCount(12);
+		alert.getDialogPane().setContent(details);
+		alert.getDialogPane().setPrefWidth(520);
+		alert.showAndWait();
+	}
+
+	private void appendBookings(StringBuilder builder, List<Booking> bookings) {
+		int limit = Math.min(5, bookings.size());
+		for (int i = 0; i < limit; i++) {
+			builder
+				.append("  - ")
+				.append(formatBooking(bookings.get(i)))
+				.append(System.lineSeparator());
+		}
+		int remaining = bookings.size() - limit;
+		if (remaining > 0) {
+			builder
+				.append("  ... and ")
+				.append(remaining)
+				.append(" more")
+				.append(System.lineSeparator());
+		}
+	}
+
+	private void appendIssues(
+		StringBuilder builder,
+		List<BulkImportResult.Issue> issues
+	) {
+		int limit = Math.min(8, issues.size());
+		for (int i = 0; i < limit; i++) {
+			builder
+				.append("  - ")
+				.append(formatIssue(issues.get(i)))
+				.append(System.lineSeparator());
+		}
+		int remaining = issues.size() - limit;
+		if (remaining > 0) {
+			builder
+				.append("  ... and ")
+				.append(remaining)
+				.append(" more")
+				.append(System.lineSeparator());
+		}
+	}
+
+	private File ensureExtension(File file, String extension) {
+		String lower = file.getName().toLowerCase(Locale.ROOT);
+		String expected = extension.toLowerCase(Locale.ROOT);
+		if (!lower.endsWith(expected)) {
+			String baseName = file.getName() + extension;
+			File parent = file.getParentFile();
+			return parent == null
+				? new File(baseName)
+				: new File(parent, baseName);
+		}
+		return file;
+	}
+
+	private String formatIssue(BulkImportResult.Issue issue) {
+		return issue.rowNumber() > 0
+			? "Row " + issue.rowNumber() + ": " + issue.message()
+			: issue.message();
+	}
+
+	private String formatBooking(Booking booking) {
+		return (
+			booking.getRoom().getName() +
+			" | " +
+			booking.getStart().format(DATE_TIME_FORMAT) +
+			" -> " +
+			booking.getEnd().format(DATE_TIME_FORMAT) +
+			" | " +
+			booking.getBookedBy()
+		);
 	}
 
 	private void showRoomDialog(Room existing) {

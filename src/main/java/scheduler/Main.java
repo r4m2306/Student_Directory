@@ -1,5 +1,8 @@
 package scheduler;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -8,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Scanner;
 import java.util.Set;
 import java.util.UUID;
@@ -17,6 +21,7 @@ import scheduler.model.Room;
 import scheduler.model.TimeSlot;
 import scheduler.persistence.FileManager;
 import scheduler.service.SchedulerSystem;
+import scheduler.service.bulk.BulkImportResult;
 import scheduler.user.User;
 
 /**
@@ -90,6 +95,7 @@ public final class Main {
 					case "5" -> cancelBooking(user);
 					case "6" -> manageRooms(user);
 					case "7" -> manageUsers(user);
+					case "8" -> bulkScheduleTools(user);
 					case "0" -> loggedIn = false;
 					case "9" -> {
 						running = false;
@@ -130,6 +136,11 @@ public final class Main {
 			System.out.println("7. Manage users");
 		} else {
 			System.out.println("7. Manage users (not permitted)");
+		}
+		if (user.getRole() == Role.GUEST) {
+			System.out.println("8. Bulk import/export (not permitted)");
+		} else {
+			System.out.println("8. Bulk import/export bookings");
 		}
 		System.out.println("0. Logout");
 		System.out.println("9. Exit application");
@@ -284,6 +295,114 @@ public final class Main {
 				System.out.println("Error: " + ex.getMessage());
 			}
 		}
+	}
+
+	private void bulkScheduleTools(User user) {
+		boolean running = true;
+		while (running) {
+			System.out.println();
+			System.out.println("-- Bulk Schedule Tools --");
+			System.out.println("1. Export bookings to CSV");
+			System.out.println("2. Export bookings to Excel (.xlsx)");
+			if (user.getRole() == Role.GUEST) {
+				System.out.println("3. Import bookings (not permitted)");
+			} else {
+				System.out.println("3. Import bookings from file");
+			}
+			System.out.println("0. Back");
+			System.out.print("Choice: ");
+			String choice = scanner.nextLine().trim();
+			try {
+				switch (choice) {
+					case "1" -> promptExport(user, ".csv");
+					case "2" -> promptExport(user, ".xlsx");
+					case "3" -> {
+						if (user.getRole() == Role.GUEST) {
+							System.out.println(
+								"Guests cannot import bookings."
+							);
+						} else {
+							promptImport(user);
+						}
+					}
+					case "0" -> running = false;
+					default -> System.out.println("Unknown option.");
+				}
+			} catch (IOException ex) {
+				System.out.println("I/O error: " + ex.getMessage());
+			} catch (IllegalArgumentException | SecurityException ex) {
+				System.out.println("Error: " + ex.getMessage());
+			}
+		}
+	}
+
+	private void promptExport(User user, String extension) throws IOException {
+		System.out.print("Output file path: ");
+		String input = scanner.nextLine().trim();
+		if (input.isEmpty()) {
+			System.out.println("Path is required.");
+			return;
+		}
+		Path path = Paths.get(input);
+		String lower = input.toLowerCase(Locale.ROOT);
+		if (!lower.endsWith(extension.toLowerCase(Locale.ROOT))) {
+			String fileName = path.getFileName() == null
+				? "export" + extension
+				: path.getFileName().toString() + extension;
+			Path parent = path.getParent();
+			path = parent == null
+				? Paths.get(fileName)
+				: parent.resolve(fileName);
+		}
+		int count = schedulerSystem.exportBookings(user, path);
+		System.out.println(
+			"Exported " + count + " booking(s) to " + path.toAbsolutePath()
+		);
+	}
+
+	private void promptImport(User user) throws IOException {
+		System.out.print("Source file path (.csv or .xlsx): ");
+		String input = scanner.nextLine().trim();
+		if (input.isEmpty()) {
+			System.out.println("Path is required.");
+			return;
+		}
+		Path path = Paths.get(input);
+		BulkImportResult result = schedulerSystem.importBookings(user, path);
+		System.out.println(
+			"Processed " +
+			result.processedRowCount() +
+			" row(s); created " +
+			result.successCount() +
+			" booking(s)."
+		);
+		if (!result.createdBookings().isEmpty()) {
+			System.out.println("New bookings:");
+			result.createdBookings().forEach(this::printBookingSummary);
+		}
+		if (!result.errors().isEmpty()) {
+			System.out.println("Errors:");
+			result
+				.errors()
+				.forEach(issue ->
+					System.out.println("  - " + formatIssue(issue))
+				);
+		}
+		if (!result.warnings().isEmpty()) {
+			System.out.println("Warnings:");
+			result
+				.warnings()
+				.forEach(issue ->
+					System.out.println("  - " + formatIssue(issue))
+				);
+		}
+	}
+
+	private String formatIssue(BulkImportResult.Issue issue) {
+		if (issue.rowNumber() > 0) {
+			return "Row " + issue.rowNumber() + ": " + issue.message();
+		}
+		return issue.message();
 	}
 
 	private void createRoom(User actingUser) {
