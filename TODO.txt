@@ -1,0 +1,23 @@
+Must-Haves
+
+-   [X] Automated conflict resolution assistant that suggests alternate rooms/times when a request collides
+-   [X] Bulk import/export of schedules via CSV/Excel with validation feedback
+-   [ ] Audit history per booking/user showing who changed what and when
+-   [ ] Notification framework (email/app) for booking approvals, updates, and cancellations
+-   [ ] Role-based dashboards with key metrics (upcoming bookings, pending approvals, utilization)
+
+Good-To-Haves
+
+-   [ ] Drag-and-drop calendar UI with week/day timeline views for quick rescheduling
+-   [ ] Rule engine for school policies (room capacities, equipment requirements, teacher availability)
+-   [ ] Cross-room timetable comparison to spot underused or overbooked spaces
+-   [ ] Attachment support for lesson plans or room setup instructions linked to bookings
+-   [ ] Mobile-friendly responsive UI or companion app for on-the-go updates
+
+Niche
+
+-   [ ] AI-driven scheduling suggestions optimizing for teacher availability, room features, and student cohorts
+-   [ ] Integration with campus IoT (smart locks, sensors) for automated room access and occupancy checks
+-   [ ] Predictive analytics forecasting room demand and recommending future resource investments
+-   [ ] Voice assistant integration for hands-free booking inquiries and quick updates
+-   [ ] Public-facing read-only portal for students to view class schedules filtered by program/level
