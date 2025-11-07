@@ -2,7 +2,7 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"label": "Compile Scheduler",
+			"label": "Compile",
 			"type": "shell",
 			"command": "powershell",
 			"args": [
@@ -11,6 +11,23 @@
 				"Bypass",
 				"-File",
 				"${workspaceFolder}\\scripts\\compile-scheduler.ps1"
+			],
+			"group": "build",
+			"presentation": {
+				"reveal": "always",
+				"panel": "dedicated"
+			}
+		},
+		{
+			"label": "Package JAR",
+			"type": "shell",
+			"command": "powershell",
+			"args": [
+				"-NoProfile",
+				"-ExecutionPolicy",
+				"Bypass",
+				"-File",
+				"${workspaceFolder}\\scripts\\package-jar.ps1"
 			],
 			"group": "build",
 			"presentation": {
