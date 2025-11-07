@@ -59,11 +59,14 @@ import scheduler.persistence.FileManager;
 import scheduler.service.SchedulerSystem;
 import scheduler.service.bulk.BulkImportResult;
 import scheduler.user.User;
+import scheduler.util.Logger;
 
 /**
  * JavaFX front-end for the scheduler system.
  */
 public final class SchedulerApp extends Application {
+
+	private static final Logger LOG = Logger.forClass(SchedulerApp.class);
 
 	private static final DateTimeFormatter DATE_TIME_FORMAT =
 		DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -100,7 +103,7 @@ public final class SchedulerApp extends Application {
 			);
 			primaryStage.getIcons().add(windowIcon);
 		} catch (Exception e) {
-			System.out.println("Could not load window icon: " + e.getMessage());
+			LOG.warn("Could not load window icon: %s", e.getMessage());
 		}
 
 		showLoginScene();
@@ -120,8 +123,9 @@ public final class SchedulerApp extends Application {
 			"-fx-background-repeat: no-repeat;"
 		);
 
-		System.out.println(
-			"Applied background style with image: /images/background.png"
+		LOG.debug(
+			"Applied background style with image: %s",
+			"/images/background.png"
 		);
 
 		// Option 2: If you want to use the image as a full background cover instead:
@@ -176,9 +180,7 @@ public final class SchedulerApp extends Application {
 			swingAnimation.setCycleCount(RotateTransition.INDEFINITE); // Loop forever
 			swingAnimation.play(); // Start the animation
 		} catch (Exception e) {
-			System.out.println(
-				"Could not load calendar icon: " + e.getMessage()
-			);
+			LOG.warn("Could not load calendar icon: %s", e.getMessage());
 			// Fallback to text if image fails to load
 			Label fallback = new Label("📅");
 			fallback.setStyle("-fx-font-size: 24px;");
@@ -235,9 +237,7 @@ public final class SchedulerApp extends Application {
 			inspirationIcon.setFitHeight(20);
 			inspirationIcon.setPreserveRatio(true);
 		} catch (Exception e) {
-			System.out.println(
-				"Could not load lightbulb icon: " + e.getMessage()
-			);
+			LOG.warn("Could not load lightbulb icon: %s", e.getMessage());
 		}
 		Label inspirationTitle = new Label("Daily Inspiration");
 		inspirationTitle.setStyle(
@@ -285,9 +285,7 @@ public final class SchedulerApp extends Application {
 			studyIcon.setFitHeight(20);
 			studyIcon.setPreserveRatio(true);
 		} catch (Exception e) {
-			System.out.println(
-				"Could not load brainstorm icon: " + e.getMessage()
-			);
+			LOG.warn("Could not load brainstorm icon: %s", e.getMessage());
 		}
 		Label studyTitle = new Label("Study Smart");
 		studyTitle.setStyle(
@@ -360,9 +358,7 @@ public final class SchedulerApp extends Application {
 			userIcon.setPreserveRatio(true);
 			userIconContainer.getChildren().add(userIcon);
 		} catch (Exception e) {
-			System.out.println(
-				"Could not load profile icon: " + e.getMessage()
-			);
+			LOG.warn("Could not load profile icon: %s", e.getMessage());
 			// Fallback to emoji if image fails
 			Label fallback = new Label("👤");
 			fallback.setStyle("-fx-font-size: 36px; -fx-text-fill: white;");
