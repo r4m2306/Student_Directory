@@ -22,14 +22,13 @@ jobs:
                   distribution: temurin
                   java-version: "21"
 
-                        - name: Package application
-                            shell: pwsh
-                            run: ./scripts/package-jar.ps1
+            - name: Package application
+              shell: pwsh
+              run: ./scripts/package-jar.ps1
 
-                        - name: Create distribution archive
-                            shell: pwsh
-                            run: |
-                                    Compress-Archive -Path build\* -DestinationPath build\Scheduler.zip -Force
+            - name: Create distribution archive
+              shell: pwsh
+              run: Compress-Archive -Path build\* -DestinationPath build\Scheduler.zip -Force
 
             - name: Upload artifact
               uses: actions/upload-artifact@v4
@@ -40,8 +39,7 @@ jobs:
             - name: Publish release
               uses: softprops/action-gh-release@v2
               with:
-                  files: |
-                      build/Scheduler.zip
+                  files: build/Scheduler.zip
                   generate_release_notes: true
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
