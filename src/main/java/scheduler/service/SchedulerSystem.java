@@ -1,19 +1,23 @@
 package scheduler.service;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import scheduler.Role;
 import scheduler.model.Booking;
+import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
 import scheduler.model.TimeSlot;
 import scheduler.persistence.FileManager;
@@ -288,6 +292,116 @@ public final class SchedulerSystem {
 		return List.copyOf(conflicts);
 	}
 
+	public List<ConflictResolutionSuggestion> suggestAlternatives(
+		String roomName,
+		LocalDateTime start,
+		LocalDateTime end,
+		UUID excludeId
+	) {
+		Objects.requireNonNull(roomName, "roomName");
+		Objects.requireNonNull(start, "start");
+		Objects.requireNonNull(end, "end");
+		if (!start.isBefore(end)) {
+			throw new IllegalArgumentException("Start must be before end");
+		}
+		Room requestedRoom = getRoomByName(roomName);
+		Set<ConflictResolutionSuggestion> suggestions = new LinkedHashSet<>();
+		for (Room candidate : rooms) {
+			boolean sameRoom = candidate
+				.getName()
+				.equalsIgnoreCase(requestedRoom.getName());
+			if (sameRoom) {
+				continue;
+			}
+			boolean available = ConflictChecker.findConflict(
+				bookings,
+				candidate,
+				start,
+				end,
+				excludeId
+			).isEmpty();
+			if (available) {
+				suggestions.add(
+					new ConflictResolutionSuggestion(
+						ConflictResolutionSuggestion.Type.ALTERNATE_ROOM,
+						candidate.getName(),
+						start,
+						end,
+						"Use a different room at the requested time"
+					)
+				);
+			}
+		}
+		findPreviousAvailableSlot(
+			requestedRoom,
+			start,
+			end,
+			excludeId
+		).ifPresent(slot ->
+			suggestions.add(
+				new ConflictResolutionSuggestion(
+					ConflictResolutionSuggestion.Type.ADJUST_TIME,
+					requestedRoom.getName(),
+					slot.start(),
+					slot.end(),
+					"Move earlier in the same room"
+				)
+			)
+		);
+		findNextAvailableSlot(requestedRoom, start, end, excludeId).ifPresent(
+			slot ->
+				suggestions.add(
+					new ConflictResolutionSuggestion(
+						ConflictResolutionSuggestion.Type.ADJUST_TIME,
+						requestedRoom.getName(),
+						slot.start(),
+						slot.end(),
+						"Move later in the same room"
+					)
+				)
+		);
+		return suggestions
+			.stream()
+			.sorted(Comparator.comparing(ConflictResolutionSuggestion::start))
+			.limit(6)
+			.toList();
+	}
+
+	public boolean canOverwriteBookings(
+		User actingUser,
+		List<Booking> conflicts
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(conflicts, "conflicts");
+		if (conflicts.isEmpty()) {
+			return false;
+		}
+		return conflicts
+			.stream()
+			.allMatch(conflict -> canAccessBooking(actingUser, conflict));
+	}
+
+	public void overwriteBookings(User actingUser, List<Booking> conflicts) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(conflicts, "conflicts");
+		if (conflicts.isEmpty()) {
+			return;
+		}
+		for (Booking conflict : conflicts) {
+			ensureBookingAccess(actingUser, conflict);
+		}
+		Set<UUID> conflictIds = conflicts
+			.stream()
+			.map(Booking::getId)
+			.collect(Collectors.toSet());
+		boolean removed = bookings.removeIf(booking ->
+			conflictIds.contains(booking.getId())
+		);
+		if (removed) {
+			persist();
+		}
+	}
+
 	private void ensureDefaultAdmin() {
 		boolean hasAdmin = users
 			.stream()
@@ -381,6 +495,75 @@ public final class SchedulerSystem {
 		return new Booking(room, start, end, username);
 	}
 
+	private Optional<TimeSlot> findNextAvailableSlot(
+		Room room,
+		LocalDateTime desiredStart,
+		LocalDateTime desiredEnd,
+		UUID excludeId
+	) {
+		Duration duration = Duration.between(desiredStart, desiredEnd);
+		if (duration.isZero() || duration.isNegative()) {
+			return Optional.empty();
+		}
+		List<Booking> roomBookings = getRoomBookings(room, excludeId);
+		LocalDateTime candidateStart = desiredStart;
+		for (Booking booking : roomBookings) {
+			if (!booking.getEnd().isAfter(candidateStart)) {
+				continue;
+			}
+			LocalDateTime candidateEnd = candidateStart.plus(duration);
+			if (!candidateEnd.isAfter(booking.getStart())) {
+				return Optional.of(new TimeSlot(candidateStart, candidateEnd));
+			}
+			candidateStart = booking.getEnd();
+		}
+		return Optional.of(
+			new TimeSlot(candidateStart, candidateStart.plus(duration))
+		);
+	}
+
+	private Optional<TimeSlot> findPreviousAvailableSlot(
+		Room room,
+		LocalDateTime desiredStart,
+		LocalDateTime desiredEnd,
+		UUID excludeId
+	) {
+		Duration duration = Duration.between(desiredStart, desiredEnd);
+		if (duration.isZero() || duration.isNegative()) {
+			return Optional.empty();
+		}
+		List<Booking> roomBookings = getRoomBookings(room, excludeId);
+		LocalDateTime candidateEnd = desiredStart;
+		for (int index = roomBookings.size() - 1; index >= 0; index--) {
+			Booking booking = roomBookings.get(index);
+			if (!booking.getStart().isBefore(candidateEnd)) {
+				continue;
+			}
+			LocalDateTime candidateStart = candidateEnd.minus(duration);
+			if (!candidateStart.isBefore(booking.getEnd())) {
+				return Optional.of(new TimeSlot(candidateStart, candidateEnd));
+			}
+			candidateEnd = booking.getStart();
+		}
+		return Optional.of(
+			new TimeSlot(candidateEnd.minus(duration), candidateEnd)
+		);
+	}
+
+	private List<Booking> getRoomBookings(Room room, UUID excludeId) {
+		return bookings
+			.stream()
+			.filter(booking ->
+				booking.getRoom().getName().equalsIgnoreCase(room.getName())
+			)
+			.filter(
+				booking ->
+					excludeId == null || !booking.getId().equals(excludeId)
+			)
+			.sorted(Comparator.comparing(Booking::getStart))
+			.toList();
+	}
+
 	private void requirePermission(
 		User actingUser,
 		java.util.function.Predicate<Role> predicate,
@@ -411,6 +594,15 @@ public final class SchedulerSystem {
 			throw new SecurityException(
 				"Cannot modify bookings for other users"
 			);
+		}
+	}
+
+	private boolean canAccessBooking(User actingUser, Booking booking) {
+		try {
+			ensureBookingAccess(actingUser, booking);
+			return true;
+		} catch (SecurityException ex) {
+			return false;
 		}
 	}
 

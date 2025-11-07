@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import javafx.animation.RotateTransition;
 import javafx.application.Application;
@@ -22,6 +24,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -41,7 +45,9 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 import scheduler.Role;
 import scheduler.model.Booking;
+import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
+import scheduler.model.TimeSlot;
 import scheduler.persistence.FileManager;
 import scheduler.service.SchedulerSystem;
 import scheduler.user.User;
@@ -1035,6 +1041,8 @@ public final class SchedulerApp extends Application {
 						setStatus("Updated booking " + existing.getId());
 					}
 					refreshBookings();
+				} catch (IllegalStateException conflict) {
+					handleBookingConflict(creating, existing, form, conflict);
 				} catch (RuntimeException ex) {
 					showError("Booking error", ex.getMessage());
 				}
@@ -1171,6 +1179,249 @@ public final class SchedulerApp extends Application {
 		if (statusLabel != null) {
 			statusLabel.setText(message);
 		}
+	}
+
+	private void handleBookingConflict(
+		boolean creating,
+		Booking existing,
+		BookingForm requested,
+		IllegalStateException conflict
+	) {
+		List<Booking> conflicts = schedulerSystem.findConflicts(
+			requested.room().getName(),
+			List.of(new TimeSlot(requested.start(), requested.end())),
+			creating ? null : existing.getId()
+		);
+		List<ConflictResolutionSuggestion> suggestions = new ArrayList<>(
+			schedulerSystem.suggestAlternatives(
+				requested.room().getName(),
+				requested.start(),
+				requested.end(),
+				creating ? null : existing.getId()
+			)
+		);
+		if (!creating && existing != null) {
+			suggestions.removeIf(
+				suggestion ->
+					suggestion.type() !=
+						ConflictResolutionSuggestion.Type.ADJUST_TIME ||
+					!suggestion
+						.roomName()
+						.equalsIgnoreCase(existing.getRoom().getName())
+			);
+		}
+		showConflictResolutionDialog(
+			creating,
+			existing,
+			requested,
+			conflict.getMessage(),
+			suggestions,
+			conflicts
+		);
+	}
+
+	private void showConflictResolutionDialog(
+		boolean creating,
+		Booking existing,
+		BookingForm requested,
+		String conflictMessage,
+		List<ConflictResolutionSuggestion> suggestions,
+		List<Booking> conflicts
+	) {
+		boolean canOverwrite = schedulerSystem.canOverwriteBookings(
+			currentUser,
+			conflicts
+		);
+		if (suggestions.isEmpty() && !canOverwrite) {
+			showError(
+				"Booking conflict",
+				conflictMessage +
+				System.lineSeparator() +
+				"No automated alternatives were found."
+			);
+			return;
+		}
+		Dialog<ConflictResolutionSuggestion> dialog = new Dialog<>();
+		dialog.setTitle("Resolve Booking Conflict");
+		dialog.setHeaderText("Select an alternative to resolve the conflict.");
+		ButtonType applyType = new ButtonType(
+			"Apply Selection",
+			ButtonData.OK_DONE
+		);
+		ButtonType overwriteType = new ButtonType(
+			"Overwrite Existing",
+			ButtonData.APPLY
+		);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(applyType, overwriteType, ButtonType.CLOSE);
+
+		Label conflictLabel = new Label(conflictMessage);
+		conflictLabel.setWrapText(true);
+
+		ListView<ConflictResolutionSuggestion> listView = new ListView<>(
+			FXCollections.observableArrayList(suggestions)
+		);
+		listView.setCellFactory(view ->
+			new ListCell<>() {
+				@Override
+				protected void updateItem(
+					ConflictResolutionSuggestion item,
+					boolean empty
+				) {
+					super.updateItem(item, empty);
+					setText(
+						empty || item == null ? null : formatSuggestion(item)
+					);
+				}
+			}
+		);
+		listView.setPrefHeight(
+			Math.min(240, 64 + Math.max(suggestions.size(), 1) * 36)
+		);
+		listView.setDisable(suggestions.isEmpty());
+
+		Label noSuggestionsLabel = new Label(
+			suggestions.isEmpty() ? "No alternative times available." : ""
+		);
+		noSuggestionsLabel.setWrapText(true);
+		noSuggestionsLabel.setVisible(suggestions.isEmpty());
+		noSuggestionsLabel
+			.managedProperty()
+			.bind(noSuggestionsLabel.visibleProperty());
+
+		VBox content = new VBox(
+			10,
+			conflictLabel,
+			noSuggestionsLabel,
+			listView
+		);
+		content.setPrefWidth(440);
+		dialog.getDialogPane().setContent(content);
+
+		Button applyButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(applyType);
+		if (suggestions.isEmpty()) {
+			applyButton.setDisable(true);
+		} else {
+			applyButton
+				.disableProperty()
+				.bind(
+					listView.getSelectionModel().selectedItemProperty().isNull()
+				);
+		}
+
+		Button overwriteButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(overwriteType);
+		overwriteButton.setDisable(!canOverwrite);
+		overwriteButton.addEventFilter(ActionEvent.ACTION, event -> {
+			try {
+				schedulerSystem.overwriteBookings(currentUser, conflicts);
+				applyOverwrite(creating, existing, requested);
+				dialog.close();
+			} catch (RuntimeException ex) {
+				showError("Unable to overwrite bookings", ex.getMessage());
+				event.consume();
+			}
+		});
+
+		dialog.setResultConverter(button ->
+			button == applyType
+				? listView.getSelectionModel().getSelectedItem()
+				: null
+		);
+
+		dialog
+			.showAndWait()
+			.ifPresent(selection ->
+				applySuggestion(selection, creating, existing)
+			);
+	}
+
+	private void applySuggestion(
+		ConflictResolutionSuggestion suggestion,
+		boolean creating,
+		Booking existing
+	) {
+		try {
+			if (creating) {
+				Booking created = schedulerSystem.createBooking(
+					currentUser,
+					suggestion.roomName(),
+					suggestion.start(),
+					suggestion.end()
+				);
+				setStatus(
+					"Created booking " + created.getId() + " via assistant"
+				);
+			} else if (existing != null) {
+				schedulerSystem.updateBooking(
+					currentUser,
+					existing.getId(),
+					suggestion.start(),
+					suggestion.end()
+				);
+				setStatus(
+					"Updated booking " + existing.getId() + " via assistant"
+				);
+			}
+			refreshBookings();
+		} catch (IllegalStateException retryConflict) {
+			showError("Unable to apply suggestion", retryConflict.getMessage());
+		} catch (RuntimeException ex) {
+			showError("Unable to apply suggestion", ex.getMessage());
+		}
+	}
+
+	private void applyOverwrite(
+		boolean creating,
+		Booking existing,
+		BookingForm requested
+	) {
+		try {
+			if (creating) {
+				Booking created = schedulerSystem.createBooking(
+					currentUser,
+					requested.room().getName(),
+					requested.start(),
+					requested.end()
+				);
+				setStatus(
+					"Created booking " + created.getId() + " after overwriting"
+				);
+			} else if (existing != null) {
+				schedulerSystem.updateBooking(
+					currentUser,
+					existing.getId(),
+					requested.start(),
+					requested.end()
+				);
+				setStatus(
+					"Updated booking " + existing.getId() + " after overwriting"
+				);
+			}
+			refreshBookings();
+		} catch (RuntimeException ex) {
+			showError("Unable to apply overwrite", ex.getMessage());
+		}
+	}
+
+	private String formatSuggestion(ConflictResolutionSuggestion suggestion) {
+		String window =
+			suggestion.start().format(DATE_TIME_FORMAT) +
+			" -> " +
+			suggestion.end().format(DATE_TIME_FORMAT);
+		return switch (suggestion.type()) {
+			case ALTERNATE_ROOM -> suggestion.roomName() +
+			" | " +
+			window +
+			" | " +
+			suggestion.description();
+			case ADJUST_TIME -> window + " | " + suggestion.description();
+		};
 	}
 
 	private void showError(String title, String message) {

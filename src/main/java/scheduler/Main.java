@@ -12,6 +12,7 @@ import java.util.Scanner;
 import java.util.Set;
 import java.util.UUID;
 import scheduler.model.Booking;
+import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
 import scheduler.model.TimeSlot;
 import scheduler.persistence.FileManager;
@@ -202,7 +203,16 @@ public final class Main {
 				System.out.println("Booking updated.");
 				return;
 			}
-			if (!resolveConflicts(user, conflicts, requested, false)) {
+			if (
+				!resolveConflicts(
+					user,
+					target.getRoom().getName(),
+					target.getId(),
+					conflicts,
+					requested,
+					false
+				)
+			) {
 				System.out.println("Update cancelled.");
 				return;
 			}
@@ -359,7 +369,7 @@ public final class Main {
 				}
 				return;
 			}
-			if (!resolveConflicts(user, conflicts, slots, true)) {
+			if (!resolveConflicts(user, room, null, conflicts, slots, true)) {
 				System.out.println("Booking request cancelled.");
 				return;
 			}
@@ -368,11 +378,15 @@ public final class Main {
 
 	private boolean resolveConflicts(
 		User user,
+		String roomName,
+		UUID excludeId,
 		List<Booking> conflicts,
 		List<TimeSlot> requestedSlots,
 		boolean allowDeleteNew
 	) {
-		System.out.println("Conflicts detected for the following requested slot(s):");
+		System.out.println(
+			"Conflicts detected for the following requested slot(s):"
+		);
 		requestedSlots.forEach(slot ->
 			System.out.println("  - " + formatSlot(slot))
 		);
@@ -391,17 +405,41 @@ public final class Main {
 				conflict.getBookedBy()
 			)
 		);
+		if (!requestedSlots.isEmpty()) {
+			TimeSlot primarySlot = requestedSlots.get(0);
+			List<ConflictResolutionSuggestion> suggestions =
+				schedulerSystem.suggestAlternatives(
+					roomName,
+					primarySlot.start(),
+					primarySlot.end(),
+					excludeId
+				);
+			if (!suggestions.isEmpty()) {
+				System.out.println("Suggested resolutions:");
+				suggestions
+					.stream()
+					.limit(5)
+					.forEach(suggestion ->
+						System.out.println(
+							"  - " + describeSuggestion(suggestion)
+						)
+					);
+			}
+		}
 		while (true) {
 			System.out.println("Choose an option:");
 			System.out.println("1. Delete a conflicting booking");
 			System.out.println("2. Delete all conflicting bookings");
-			System.out.println("3. Ignore");
+			System.out.println("3. Overwrite conflicting bookings");
+			System.out.println("4. Ignore");
 			System.out.print("Choice: ");
 			String choice = scanner.nextLine().trim();
 			switch (choice) {
 				case "1" -> {
 					if (allowDeleteNew) {
-						System.out.print("Delete 'existing' booking or 'new' request? (existing/new): ");
+						System.out.print(
+							"Delete 'existing' booking or 'new' request? (existing/new): "
+						);
 						String target = scanner.nextLine().trim().toLowerCase();
 						if (target.startsWith("n")) {
 							System.out.println("New request discarded.");
@@ -418,28 +456,39 @@ public final class Main {
 						UUID toDelete = parseUuid(idText);
 						boolean listed = conflicts
 							.stream()
-							.anyMatch(conflict -> conflict.getId().equals(toDelete));
+							.anyMatch(conflict ->
+								conflict.getId().equals(toDelete)
+							);
 						if (!listed) {
-							System.out.println("Booking id not in conflict list.");
+							System.out.println(
+								"Booking id not in conflict list."
+							);
 							continue;
 						}
 						schedulerSystem.cancelBooking(user, toDelete);
 						System.out.println("Booking " + toDelete + " deleted.");
 						return true;
 					} catch (SecurityException | IllegalArgumentException ex) {
-						System.out.println("Unable to delete booking: " + ex.getMessage());
+						System.out.println(
+							"Unable to delete booking: " + ex.getMessage()
+						);
 					}
 				}
 				case "2" -> {
 					boolean anyDeleted = false;
 					for (Booking conflict : conflicts) {
 						try {
-							schedulerSystem.cancelBooking(user, conflict.getId());
+							schedulerSystem.cancelBooking(
+								user,
+								conflict.getId()
+							);
 							System.out.println(
 								"Deleted booking " + conflict.getId()
 							);
 							anyDeleted = true;
-						} catch (SecurityException | IllegalArgumentException ex) {
+						} catch (
+							SecurityException | IllegalArgumentException ex
+						) {
 							System.out.println(
 								"Could not delete booking " +
 								conflict.getId() +
@@ -455,6 +504,17 @@ public final class Main {
 					return true;
 				}
 				case "3" -> {
+					try {
+						schedulerSystem.overwriteBookings(user, conflicts);
+						System.out.println("Conflicting bookings removed.");
+						return true;
+					} catch (SecurityException ex) {
+						System.out.println(
+							"Unable to overwrite bookings: " + ex.getMessage()
+						);
+					}
+				}
+				case "4" -> {
 					System.out.println("Conflicts ignored.");
 					return false;
 				}
@@ -463,12 +523,36 @@ public final class Main {
 		}
 	}
 
+	private String describeSuggestion(ConflictResolutionSuggestion suggestion) {
+		String window =
+			suggestion.start().format(DATE_TIME_FORMAT) +
+			" -> " +
+			suggestion.end().format(DATE_TIME_FORMAT);
+		return (
+			switch (suggestion.type()) {
+				case ALTERNATE_ROOM -> "Switch to room " +
+				suggestion.roomName() +
+				" (" +
+				window +
+				")";
+				case ADJUST_TIME -> "Reschedule to " +
+				window +
+				" in " +
+				suggestion.roomName();
+			} +
+			" — " +
+			suggestion.description()
+		);
+	}
+
 	private List<TimeSlot> collectRecurringSlots() {
 		LocalDate startDate = promptDate("First date (yyyy-MM-dd): ");
 		LocalTime startTime = promptTime("Start time (HH:mm): ");
 		LocalTime endTime = promptTime("End time (HH:mm): ");
 		if (!startTime.isBefore(endTime)) {
-			throw new IllegalArgumentException("Start time must be before end time");
+			throw new IllegalArgumentException(
+				"Start time must be before end time"
+			);
 		}
 		Set<DayOfWeek> days = promptDaysOfWeek();
 		LocalDate endDate = promptOptionalEndDate(startDate);
@@ -562,7 +646,9 @@ public final class Main {
 					case "SAT" -> days.add(DayOfWeek.SATURDAY);
 					case "SUN" -> days.add(DayOfWeek.SUNDAY);
 					case "WEEKDAYS" -> {
-						days.addAll(EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY));
+						days.addAll(
+							EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)
+						);
 					}
 					case "DAILY" -> {
 						days = EnumSet.allOf(DayOfWeek.class);
