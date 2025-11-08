@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -80,6 +81,8 @@ public final class SchedulerApp extends Application {
 		DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 	private static final DateTimeFormatter TIME_FORMAT =
 		DateTimeFormatter.ofPattern("HH:mm");
+	private static final DateTimeFormatter DISPLAY_DATE_FORMAT =
+		DateTimeFormatter.ofPattern("EEE, MMM d yyyy");
 
 	private SchedulerSystem schedulerSystem;
 	private Stage primaryStage;
@@ -691,12 +694,15 @@ public final class SchedulerApp extends Application {
 			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
 		);
 
-		TableColumn<Booking, String> idCol = new TableColumn<>("ID");
-		idCol.setCellValueFactory(data ->
+		TableColumn<Booking, String> scheduleCol = new TableColumn<>(
+			"Schedule"
+		);
+		scheduleCol.setCellValueFactory(data ->
 			new javafx.beans.property.SimpleStringProperty(
-				data.getValue().getId().toString()
+				bookingDisplayName(data.getValue())
 			)
 		);
+		scheduleCol.setSortable(false);
 
 		TableColumn<Booking, String> roomCol = new TableColumn<>("Room");
 		roomCol.setCellValueFactory(data ->
@@ -728,7 +734,7 @@ public final class SchedulerApp extends Application {
 
 		bookingTable
 			.getColumns()
-			.setAll(List.of(idCol, roomCol, startCol, endCol, ownerCol));
+			.setAll(List.of(scheduleCol, roomCol, startCol, endCol, ownerCol));
 		bookingTable
 			.getSelectionModel()
 			.selectedItemProperty()
@@ -1165,9 +1171,10 @@ public final class SchedulerApp extends Application {
 			new TableColumn<>("Booking");
 		detailIdCol.setCellValueFactory(data ->
 			new javafx.beans.property.SimpleStringProperty(
-				data.getValue().booking().getId().toString()
+				bookingDisplayName(data.getValue().booking())
 			)
 		);
+		detailIdCol.setSortable(false);
 
 		TableColumn<RoomUsageSnapshot.BookingSlice, String> detailWindowCol =
 			new TableColumn<>("Window");
@@ -2012,13 +2019,54 @@ public final class SchedulerApp extends Application {
 			: issue.message();
 	}
 
+	private String bookingDisplayName(Booking booking) {
+		LocalDateTime start = booking.getStart();
+		LocalDateTime end = booking.getEnd();
+		boolean sameDay = start.toLocalDate().equals(end.toLocalDate());
+		StringBuilder builder = new StringBuilder();
+		builder
+			.append(start.format(DISPLAY_DATE_FORMAT))
+			.append(' ')
+			.append(start.format(TIME_FORMAT))
+			.append(" - ");
+		if (sameDay) {
+			builder.append(end.format(TIME_FORMAT));
+		} else {
+			builder
+				.append(end.format(DISPLAY_DATE_FORMAT))
+				.append(' ')
+				.append(end.format(TIME_FORMAT));
+		}
+		String relative = describeRelativeDate(start.toLocalDate());
+		if (!relative.isEmpty()) {
+			builder.append(" (").append(relative).append(')');
+		}
+		return builder.toString();
+	}
+
+	private String describeRelativeDate(LocalDate date) {
+		long days = ChronoUnit.DAYS.between(LocalDate.now(), date);
+		if (days == 0) {
+			return "Today";
+		}
+		if (days == 1) {
+			return "Tomorrow";
+		}
+		if (days == -1) {
+			return "Yesterday";
+		}
+		if (days > 1) {
+			return "In " + days + " days";
+		}
+		long pastDays = Math.abs(days);
+		return pastDays == 1 ? "1 day ago" : pastDays + " days ago";
+	}
+
 	private String formatBooking(Booking booking) {
 		return (
 			booking.getRoom().getName() +
 			" | " +
-			booking.getStart().format(DATE_TIME_FORMAT) +
-			" -> " +
-			booking.getEnd().format(DATE_TIME_FORMAT) +
+			bookingDisplayName(booking) +
 			" | " +
 			booking.getBookedBy()
 		);
@@ -2234,7 +2282,9 @@ public final class SchedulerApp extends Application {
 							form.start(),
 							form.end()
 						);
-						setStatus("Created booking " + created.getId());
+						setStatus(
+							"Created booking " + bookingDisplayName(created)
+						);
 					} else {
 						schedulerSystem.updateBooking(
 							currentUser,
@@ -2242,7 +2292,9 @@ public final class SchedulerApp extends Application {
 							form.start(),
 							form.end()
 						);
-						setStatus("Updated booking " + existing.getId());
+						setStatus(
+							"Updated booking " + bookingDisplayName(existing)
+						);
 					}
 					refreshBookings();
 				} catch (IllegalStateException conflict) {
@@ -2254,15 +2306,12 @@ public final class SchedulerApp extends Application {
 	}
 
 	private void confirmDeleteBooking(Booking booking) {
+		String displayName = bookingDisplayName(booking);
 		Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
 		alert.setTitle("Cancel Booking");
-		alert.setHeaderText("Cancel booking " + booking.getId() + "?");
+		alert.setHeaderText("Cancel booking " + displayName + "?");
 		alert.setContentText(
-			booking.getRoom().getName() +
-			"\n" +
-			booking.getStart().format(DATE_TIME_FORMAT) +
-			" -> " +
-			booking.getEnd().format(DATE_TIME_FORMAT)
+			booking.getRoom().getName() + System.lineSeparator() + displayName
 		);
 		alert
 			.showAndWait()
@@ -2273,7 +2322,7 @@ public final class SchedulerApp extends Application {
 							currentUser,
 							booking.getId()
 						);
-						setStatus("Cancelled booking " + booking.getId());
+						setStatus("Cancelled booking " + displayName);
 						refreshBookings();
 					} catch (RuntimeException ex) {
 						showError("Unable to cancel booking", ex.getMessage());
@@ -2530,7 +2579,10 @@ public final class SchedulerApp extends Application {
 					usernames,
 					autoAcceptBox.isSelected()
 				);
-				setStatus("Invited attendees to booking " + booking.getId());
+				setStatus(
+					"Invited attendees to booking " +
+					bookingDisplayName(booking)
+				);
 				loadAttendees(booking);
 				errorLabel.setText("");
 			} catch (RuntimeException ex) {
@@ -2577,7 +2629,9 @@ public final class SchedulerApp extends Application {
 					includePendingBox.isSelected(),
 					noteArea.getText()
 				);
-				setStatus("Sent reminder for booking " + booking.getId());
+				setStatus(
+					"Sent reminder for booking " + bookingDisplayName(booking)
+				);
 				refreshNotifications();
 				errorLabel.setText("");
 			} catch (RuntimeException ex) {
@@ -2600,7 +2654,7 @@ public final class SchedulerApp extends Application {
 				"Updated RSVP to " +
 				status.name().toLowerCase(Locale.ROOT) +
 				" for booking " +
-				booking.getId()
+				bookingDisplayName(booking)
 			);
 			loadAttendees(booking);
 			refreshNotifications();
@@ -2856,7 +2910,9 @@ public final class SchedulerApp extends Application {
 					suggestion.end()
 				);
 				setStatus(
-					"Created booking " + created.getId() + " via assistant"
+					"Created booking " +
+					bookingDisplayName(created) +
+					" via assistant"
 				);
 			} else if (existing != null) {
 				schedulerSystem.updateBooking(
@@ -2866,7 +2922,9 @@ public final class SchedulerApp extends Application {
 					suggestion.end()
 				);
 				setStatus(
-					"Updated booking " + existing.getId() + " via assistant"
+					"Updated booking " +
+					bookingDisplayName(existing) +
+					" via assistant"
 				);
 			}
 			refreshBookings();
@@ -2891,7 +2949,9 @@ public final class SchedulerApp extends Application {
 					requested.end()
 				);
 				setStatus(
-					"Created booking " + created.getId() + " after overwriting"
+					"Created booking " +
+					bookingDisplayName(created) +
+					" after overwriting"
 				);
 			} else if (existing != null) {
 				schedulerSystem.updateBooking(
@@ -2901,7 +2961,9 @@ public final class SchedulerApp extends Application {
 					requested.end()
 				);
 				setStatus(
-					"Updated booking " + existing.getId() + " after overwriting"
+					"Updated booking " +
+					bookingDisplayName(existing) +
+					" after overwriting"
 				);
 			}
 			refreshBookings();
