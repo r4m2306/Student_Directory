@@ -14,13 +14,17 @@ import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import scheduler.Role;
 import scheduler.model.AuditLogEntry;
 import scheduler.model.Booking;
+import scheduler.model.Booking.Attendance;
+import scheduler.model.Booking.AttendanceStatus;
 import scheduler.model.Room;
 import scheduler.user.Admin;
 import scheduler.user.Guest;
@@ -112,6 +116,7 @@ public final class FileManager {
 			"ORDER BY b.start";
 		Map<String, Room> roomCache = new HashMap<>();
 		List<Booking> results = new ArrayList<>();
+		Map<UUID, Booking> bookingIndex = new HashMap<>();
 		try (
 			Connection conn = getConnection();
 			PreparedStatement ps = conn.prepareStatement(sql)
@@ -135,17 +140,21 @@ public final class FileManager {
 						rs.getString("end")
 					);
 					String bookedBy = rs.getString("booked_by");
-					results.add(
-						new Booking(
-							java.util.UUID.fromString(rs.getString("id")),
-							room,
-							start,
-							end,
-							bookedBy
-						)
+					UUID bookingId = java.util.UUID.fromString(
+						rs.getString("id")
 					);
+					Booking booking = new Booking(
+						bookingId,
+						room,
+						start,
+						end,
+						bookedBy
+					);
+					results.add(booking);
+					bookingIndex.put(bookingId, booking);
 				}
 			}
+			loadBookingAttendees(conn, bookingIndex);
 		} catch (SQLException e) {
 			throw new IllegalStateException(
 				"Unable to load bookings from database",
@@ -153,6 +162,48 @@ public final class FileManager {
 			);
 		}
 		return results;
+	}
+
+	private void loadBookingAttendees(
+		Connection conn,
+		Map<UUID, Booking> bookings
+	) throws SQLException {
+		String sql =
+			"SELECT booking_id, username, status, responded_at FROM booking_attendees";
+		Map<UUID, Map<String, Attendance>> attendanceByBooking =
+			new HashMap<>();
+		try (
+			PreparedStatement ps = conn.prepareStatement(sql);
+			ResultSet rs = ps.executeQuery()
+		) {
+			while (rs.next()) {
+				UUID bookingId = UUID.fromString(rs.getString("booking_id"));
+				Map<String, Attendance> bucket =
+					attendanceByBooking.computeIfAbsent(bookingId, ignored ->
+						new LinkedHashMap<>()
+					);
+				AttendanceStatus status = AttendanceStatus.valueOf(
+					rs.getString("status")
+				);
+				String respondedText = rs.getString("responded_at");
+				LocalDateTime respondedAt = respondedText == null
+					? null
+					: LocalDateTime.parse(respondedText);
+				bucket.put(
+					rs.getString("username"),
+					new Attendance(status, respondedAt)
+				);
+			}
+		}
+		for (Map.Entry<UUID, Booking> entry : bookings.entrySet()) {
+			Booking booking = entry.getValue();
+			Map<String, Attendance> attendance = attendanceByBooking.get(
+				entry.getKey()
+			);
+			booking.replaceAttendees(
+				attendance == null ? Map.of() : attendance
+			);
+		}
 	}
 
 	public List<AuditLogEntry> loadAuditLog() {
@@ -255,12 +306,14 @@ public final class FileManager {
 			enableForeignKeys(conn);
 			conn.setAutoCommit(false);
 			try {
+				clearTable(conn, "booking_attendees");
 				clearTable(conn, "bookings");
 				clearTable(conn, "rooms");
 				clearTable(conn, "users");
 				insertUsers(conn, users);
 				insertRooms(conn, rooms);
 				insertBookings(conn, bookings);
+				insertBookingAttendees(conn, bookings);
 				conn.commit();
 			} catch (SQLException e) {
 				rollbackQuietly(conn);
@@ -333,6 +386,17 @@ public final class FileManager {
 				"new_value TEXT," +
 				"actor TEXT NOT NULL," +
 				"occurred_at TEXT NOT NULL" +
+				")"
+			);
+			stmt.executeUpdate(
+				"CREATE TABLE IF NOT EXISTS booking_attendees (" +
+				"booking_id TEXT NOT NULL," +
+				"username TEXT NOT NULL," +
+				"status TEXT NOT NULL," +
+				"responded_at TEXT," +
+				"PRIMARY KEY (booking_id, username)," +
+				"FOREIGN KEY(booking_id) REFERENCES bookings(id) ON DELETE CASCADE," +
+				"FOREIGN KEY(username) REFERENCES users(username) ON DELETE CASCADE" +
 				")"
 			);
 		} catch (SQLException e) {
@@ -419,6 +483,33 @@ public final class FileManager {
 				ps.setString(4, booking.getEnd().toString());
 				ps.setString(5, booking.getBookedBy());
 				ps.addBatch();
+			}
+			ps.executeBatch();
+		}
+	}
+
+	private void insertBookingAttendees(
+		Connection conn,
+		List<Booking> bookings
+	) throws SQLException {
+		String sql =
+			"INSERT INTO booking_attendees (booking_id, username, status, responded_at) VALUES (?, ?, ?, ?)";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			for (Booking booking : bookings) {
+				for (Map.Entry<String, Attendance> entry : booking
+					.getAttendees()
+					.entrySet()) {
+					ps.setString(1, booking.getId().toString());
+					ps.setString(2, entry.getKey());
+					ps.setString(3, entry.getValue().status().name());
+					LocalDateTime respondedAt = entry.getValue().respondedAt();
+					if (respondedAt == null) {
+						ps.setNull(4, java.sql.Types.VARCHAR);
+					} else {
+						ps.setString(4, respondedAt.toString());
+					}
+					ps.addBatch();
+				}
 			}
 			ps.executeBatch();
 		}

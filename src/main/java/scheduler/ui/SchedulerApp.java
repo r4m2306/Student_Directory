@@ -24,6 +24,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
@@ -51,11 +52,14 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import scheduler.Role;
+import scheduler.model.AttendanceSnapshot;
 import scheduler.model.AuditLogEntry;
 import scheduler.model.Booking;
+import scheduler.model.Booking.AttendanceStatus;
 import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
 import scheduler.model.TimeSlot;
+import scheduler.notification.NotificationMessage;
 import scheduler.persistence.FileManager;
 import scheduler.service.SchedulerSystem;
 import scheduler.service.bulk.BulkImportResult;
@@ -83,6 +87,8 @@ public final class SchedulerApp extends Application {
 	private TableView<User> userTable;
 	private TableView<AuditLogEntry> bookingAuditTable;
 	private TableView<AuditLogEntry> userAuditTable;
+	private ListView<NotificationMessage> notificationList;
+	private TableView<AttendanceSnapshot> attendeeTable;
 
 	private final ObservableList<Room> roomItems =
 		FXCollections.observableArrayList();
@@ -94,10 +100,22 @@ public final class SchedulerApp extends Application {
 		FXCollections.observableArrayList();
 	private final ObservableList<AuditLogEntry> userAuditItems =
 		FXCollections.observableArrayList();
+	private final ObservableList<NotificationMessage> notificationItems =
+		FXCollections.observableArrayList();
+	private final ObservableList<AttendanceSnapshot> attendeeItems =
+		FXCollections.observableArrayList();
 
 	private Label statusLabel;
 	private Label bookingAuditPlaceholder;
 	private Label userAuditPlaceholder;
+	private Label notificationPlaceholder;
+	private Label attendeePlaceholder;
+	private Button inviteAttendeesButton;
+	private Button remindAttendeesButton;
+	private Button acceptInviteButton;
+	private Button declineInviteButton;
+	private boolean currentUserIsAttendee;
+	private AttendanceStatus currentUserAttendanceStatus;
 
 	@Override
 	public void start(Stage stage) {
@@ -523,6 +541,7 @@ public final class SchedulerApp extends Application {
 		if (usersTab != null) {
 			tabPane.getTabs().add(usersTab);
 		}
+		tabPane.getTabs().add(buildNotificationsTab());
 		root.setCenter(tabPane);
 
 		statusLabel = new Label("Ready");
@@ -532,6 +551,7 @@ public final class SchedulerApp extends Application {
 		refreshRooms();
 		refreshBookings();
 		refreshUsers();
+		refreshNotifications();
 
 		Scene scene = new Scene(root, 960, 600);
 		primaryStage.setScene(scene);
@@ -692,9 +712,128 @@ public final class SchedulerApp extends Application {
 		bookingTable
 			.getSelectionModel()
 			.selectedItemProperty()
-			.addListener((obs, oldSelection, newSelection) ->
-				loadBookingAudit(newSelection)
+			.addListener((obs, oldSelection, newSelection) -> {
+				loadBookingAudit(newSelection);
+				loadAttendees(newSelection);
+			});
+
+		attendeeTable = new TableView<>();
+		attendeeTable.setItems(attendeeItems);
+		attendeeTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+		attendeePlaceholder = new Label("Select a booking to view attendees.");
+		attendeeTable.setPlaceholder(attendeePlaceholder);
+		attendeeTable.setPrefHeight(160);
+
+		TableColumn<AttendanceSnapshot, String> attendeeUserCol =
+			new TableColumn<>("Username");
+		attendeeUserCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().username()
+			)
+		);
+
+		TableColumn<AttendanceSnapshot, String> attendeeStatusCol =
+			new TableColumn<>("Status");
+		attendeeStatusCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().status().name()
+			)
+		);
+
+		TableColumn<AttendanceSnapshot, String> attendeeRespondedCol =
+			new TableColumn<>("Responded");
+		attendeeRespondedCol.setCellValueFactory(data -> {
+			var respondedAt = data.getValue().respondedAt();
+			String value = respondedAt == null
+				? "-"
+				: respondedAt.format(DATE_TIME_FORMAT);
+			return new javafx.beans.property.SimpleStringProperty(value);
+		});
+
+		TableColumn<AttendanceSnapshot, String> attendeeOwnerCol =
+			new TableColumn<>("Owner");
+		attendeeOwnerCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().owner() ? "Yes" : ""
+			)
+		);
+
+		attendeeTable
+			.getColumns()
+			.setAll(
+				List.of(
+					attendeeUserCol,
+					attendeeStatusCol,
+					attendeeRespondedCol,
+					attendeeOwnerCol
+				)
 			);
+
+		Label attendeeHeader = new Label("Attendees");
+		attendeeHeader.setStyle("-fx-font-weight: bold;");
+
+		Button refreshAttendeesButton = new Button("Refresh Attendees");
+		refreshAttendeesButton.setOnAction(event ->
+			loadAttendees(bookingTable.getSelectionModel().getSelectedItem())
+		);
+
+		inviteAttendeesButton = new Button("Invite Attendees");
+		inviteAttendeesButton.setOnAction(event -> {
+			Booking selected = bookingTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				showInviteDialog(selected);
+			}
+		});
+
+		acceptInviteButton = new Button("RSVP Accept");
+		acceptInviteButton.setOnAction(event -> {
+			Booking selected = bookingTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				respondToInvitation(selected, AttendanceStatus.ACCEPTED);
+			}
+		});
+
+		declineInviteButton = new Button("RSVP Decline");
+		declineInviteButton.setOnAction(event -> {
+			Booking selected = bookingTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				respondToInvitation(selected, AttendanceStatus.DECLINED);
+			}
+		});
+
+		remindAttendeesButton = new Button("Send Reminder");
+		remindAttendeesButton.setOnAction(event -> {
+			Booking selected = bookingTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				showReminderDialog(selected);
+			}
+		});
+
+		ToolBar attendeeActions = new ToolBar(
+			refreshAttendeesButton,
+			inviteAttendeesButton,
+			acceptInviteButton,
+			declineInviteButton,
+			remindAttendeesButton
+		);
+
+		VBox attendeeSection = new VBox(
+			6,
+			attendeeHeader,
+			attendeeTable,
+			attendeeActions
+		);
+		updateAttendeeButtons(null);
 
 		bookingAuditTable = new TableView<>();
 		bookingAuditTable.setItems(bookingAuditItems);
@@ -860,7 +999,13 @@ public final class SchedulerApp extends Application {
 			importButton
 		);
 
-		VBox content = new VBox(12, bookingTable, auditSection, actions);
+		VBox content = new VBox(
+			12,
+			bookingTable,
+			attendeeSection,
+			auditSection,
+			actions
+		);
 		VBox.setVgrow(bookingTable, Priority.ALWAYS);
 
 		Tab tab = new Tab("Bookings", content);
@@ -1026,6 +1171,54 @@ public final class SchedulerApp extends Application {
 		return tab;
 	}
 
+	private Tab buildNotificationsTab() {
+		notificationList = new ListView<>();
+		notificationList.setItems(notificationItems);
+		notificationList.setCellFactory(view ->
+			new ListCell<>() {
+				@Override
+				protected void updateItem(
+					NotificationMessage item,
+					boolean empty
+				) {
+					super.updateItem(item, empty);
+					if (empty || item == null) {
+						setText(null);
+						return;
+					}
+					String timestamp = item
+						.getCreatedAt()
+						.format(DATE_TIME_FORMAT);
+					String header = item.getSubject() + " (" + timestamp + ")";
+					setText(header + System.lineSeparator() + item.getBody());
+				}
+			}
+		);
+		notificationPlaceholder = new Label("No notifications yet.");
+		notificationList.setPlaceholder(notificationPlaceholder);
+		notificationList.setPrefHeight(360);
+
+		Button refreshButton = new Button("Refresh");
+		refreshButton.setOnAction(event -> refreshNotifications());
+
+		Button markAllRead = new Button("Mark All Read");
+		markAllRead.setOnAction(event -> {
+			if (currentUser != null) {
+				schedulerSystem.clearNotifications(currentUser);
+				refreshNotifications();
+			}
+		});
+
+		ToolBar toolbar = new ToolBar(refreshButton, markAllRead);
+
+		VBox content = new VBox(12, notificationList, toolbar);
+		VBox.setVgrow(notificationList, Priority.ALWAYS);
+
+		Tab tab = new Tab("Notifications", content);
+		tab.setClosable(false);
+		return tab;
+	}
+
 	private void refreshRooms() {
 		roomItems.setAll(schedulerSystem.listRooms());
 	}
@@ -1033,10 +1226,13 @@ public final class SchedulerApp extends Application {
 	private void refreshBookings() {
 		bookingItems.setAll(schedulerSystem.listBookings(currentUser));
 		if (bookingTable != null) {
-			loadBookingAudit(
-				bookingTable.getSelectionModel().getSelectedItem()
-			);
+			Booking selected = bookingTable
+				.getSelectionModel()
+				.getSelectedItem();
+			loadBookingAudit(selected);
+			loadAttendees(selected);
 		}
+		refreshNotifications();
 	}
 
 	private void refreshUsers() {
@@ -1047,6 +1243,20 @@ public final class SchedulerApp extends Application {
 				userItems.clear();
 			}
 			loadUserAudit(userTable.getSelectionModel().getSelectedItem());
+		}
+	}
+
+	private void refreshNotifications() {
+		if (notificationList == null || currentUser == null) {
+			return;
+		}
+		notificationItems.setAll(
+			schedulerSystem.listNotifications(currentUser)
+		);
+		if (notificationItems.isEmpty()) {
+			notificationPlaceholder.setText("No notifications yet.");
+		} else {
+			notificationPlaceholder.setText("You're all caught up.");
 		}
 	}
 
@@ -1639,6 +1849,238 @@ public final class SchedulerApp extends Application {
 				"You do not have permission to view this history."
 			);
 		}
+	}
+
+	private void loadAttendees(Booking booking) {
+		if (attendeeTable == null || attendeePlaceholder == null) {
+			return;
+		}
+		attendeeItems.clear();
+		currentUserIsAttendee = false;
+		currentUserAttendanceStatus = null;
+		attendeePlaceholder.setText("Select a booking to view attendees.");
+		if (booking == null) {
+			updateAttendeeButtons(null);
+			return;
+		}
+		try {
+			List<AttendanceSnapshot> snapshots =
+				schedulerSystem.listBookingAttendees(
+					currentUser,
+					booking.getId()
+				);
+			attendeeItems.setAll(snapshots);
+			if (snapshots.isEmpty()) {
+				attendeePlaceholder.setText("No attendees yet.");
+			}
+			snapshots
+				.stream()
+				.filter(snapshot ->
+					snapshot
+						.username()
+						.equalsIgnoreCase(currentUser.getUsername())
+				)
+				.findFirst()
+				.ifPresent(snapshot -> {
+					currentUserIsAttendee = true;
+					currentUserAttendanceStatus = snapshot.status();
+				});
+			updateAttendeeButtons(booking);
+		} catch (SecurityException ex) {
+			attendeeItems.clear();
+			attendeePlaceholder.setText(
+				"You do not have permission to view attendees."
+			);
+			updateAttendeeButtons(null);
+		} catch (RuntimeException ex) {
+			attendeeItems.clear();
+			attendeePlaceholder.setText("Unable to load attendees.");
+			updateAttendeeButtons(null);
+		}
+	}
+
+	private void updateAttendeeButtons(Booking booking) {
+		if (
+			inviteAttendeesButton == null ||
+			remindAttendeesButton == null ||
+			acceptInviteButton == null ||
+			declineInviteButton == null
+		) {
+			return;
+		}
+		boolean canManage = canManageAttendees(booking);
+		inviteAttendeesButton.setDisable(!canManage);
+		remindAttendeesButton.setDisable(!canManage);
+		boolean canRespond = canRespondToInvitation(booking);
+		boolean alreadyAccepted =
+			currentUserAttendanceStatus == AttendanceStatus.ACCEPTED;
+		boolean alreadyDeclined =
+			currentUserAttendanceStatus == AttendanceStatus.DECLINED;
+		acceptInviteButton.setDisable(!canRespond || alreadyAccepted);
+		declineInviteButton.setDisable(!canRespond || alreadyDeclined);
+	}
+
+	private void showInviteDialog(Booking booking) {
+		Dialog<ButtonType> dialog = new Dialog<>();
+		dialog.setTitle("Invite Attendees");
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(ButtonType.OK, ButtonType.CANCEL);
+
+		TextArea usernamesArea = new TextArea();
+		usernamesArea.setPromptText(
+			"Enter usernames separated by commas or new lines"
+		);
+		usernamesArea.setPrefRowCount(4);
+
+		CheckBox autoAcceptBox = new CheckBox(
+			"Automatically mark invitees as accepted"
+		);
+
+		Label errorLabel = new Label();
+		errorLabel.setStyle("-fx-text-fill: red;");
+
+		VBox content = new VBox(10);
+		content
+			.getChildren()
+			.addAll(
+				new Label("Usernames"),
+				usernamesArea,
+				autoAcceptBox,
+				errorLabel
+			);
+		dialog.getDialogPane().setContent(content);
+
+		Button okButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(ButtonType.OK);
+		okButton.addEventFilter(ActionEvent.ACTION, event -> {
+			List<String> usernames = parseUsernames(usernamesArea.getText());
+			if (usernames.isEmpty()) {
+				errorLabel.setText("Enter at least one username.");
+				event.consume();
+				return;
+			}
+			try {
+				schedulerSystem.inviteAttendees(
+					currentUser,
+					booking.getId(),
+					usernames,
+					autoAcceptBox.isSelected()
+				);
+				setStatus("Invited attendees to booking " + booking.getId());
+				loadAttendees(booking);
+				errorLabel.setText("");
+			} catch (RuntimeException ex) {
+				errorLabel.setText(ex.getMessage());
+				event.consume();
+			}
+		});
+
+		dialog.showAndWait();
+	}
+
+	private void showReminderDialog(Booking booking) {
+		Dialog<ButtonType> dialog = new Dialog<>();
+		dialog.setTitle("Send Reminder");
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(ButtonType.OK, ButtonType.CANCEL);
+
+		CheckBox includePendingBox = new CheckBox("Include pending attendees");
+
+		Label noteLabel = new Label("Reminder note (optional)");
+		TextArea noteArea = new TextArea();
+		noteArea.setPrefRowCount(3);
+		noteArea.setWrapText(true);
+
+		Label errorLabel = new Label();
+		errorLabel.setStyle("-fx-text-fill: red;");
+
+		VBox content = new VBox(10);
+		content
+			.getChildren()
+			.addAll(includePendingBox, noteLabel, noteArea, errorLabel);
+		dialog.getDialogPane().setContent(content);
+
+		Button okButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(ButtonType.OK);
+		okButton.addEventFilter(ActionEvent.ACTION, event -> {
+			try {
+				schedulerSystem.sendBookingReminder(
+					currentUser,
+					booking.getId(),
+					includePendingBox.isSelected(),
+					noteArea.getText()
+				);
+				setStatus("Sent reminder for booking " + booking.getId());
+				refreshNotifications();
+				errorLabel.setText("");
+			} catch (RuntimeException ex) {
+				errorLabel.setText(ex.getMessage());
+				event.consume();
+			}
+		});
+
+		dialog.showAndWait();
+	}
+
+	private void respondToInvitation(Booking booking, AttendanceStatus status) {
+		try {
+			schedulerSystem.respondToInvitation(
+				currentUser,
+				booking.getId(),
+				status
+			);
+			setStatus(
+				"Updated RSVP to " +
+				status.name().toLowerCase(Locale.ROOT) +
+				" for booking " +
+				booking.getId()
+			);
+			loadAttendees(booking);
+			refreshNotifications();
+		} catch (RuntimeException ex) {
+			showError("Unable to update RSVP", ex.getMessage());
+		}
+	}
+
+	private List<String> parseUsernames(String text) {
+		if (text == null || text.isBlank()) {
+			return List.of();
+		}
+		String[] tokens = text.split("[\\n,]");
+		List<String> result = new ArrayList<>();
+		for (String token : tokens) {
+			String trimmed = token.trim();
+			if (!trimmed.isEmpty() && !result.contains(trimmed)) {
+				result.add(trimmed);
+			}
+		}
+		return result;
+	}
+
+	private boolean canManageAttendees(Booking booking) {
+		if (booking == null || currentUser == null) {
+			return false;
+		}
+		return (
+			currentUser.getRole().canManageAllBookings() ||
+			booking.getBookedBy().equalsIgnoreCase(currentUser.getUsername())
+		);
+	}
+
+	private boolean canRespondToInvitation(Booking booking) {
+		if (booking == null || currentUser == null) {
+			return false;
+		}
+		if (booking.getBookedBy().equalsIgnoreCase(currentUser.getUsername())) {
+			return false;
+		}
+		return currentUserIsAttendee;
 	}
 
 	private void loadUserAudit(User user) {

@@ -15,17 +15,24 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import scheduler.Role;
+import scheduler.model.AttendanceSnapshot;
 import scheduler.model.AuditLogEntry;
 import scheduler.model.Booking;
+import scheduler.model.Booking.Attendance;
+import scheduler.model.Booking.AttendanceStatus;
 import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
 import scheduler.model.TimeSlot;
+import scheduler.notification.NotificationMessage;
+import scheduler.notification.NotificationService;
 import scheduler.persistence.FileManager;
 import scheduler.service.bulk.BulkImportResult;
 import scheduler.service.bulk.BulkScheduleIO;
@@ -46,6 +53,7 @@ public final class SchedulerSystem {
 	private final List<Room> rooms;
 	private final List<Booking> bookings;
 	private final List<AuditLogEntry> auditEntries;
+	private final NotificationService notificationService;
 
 	private static final DateTimeFormatter BULK_DATE_TIME_FORMAT =
 		DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -76,7 +84,18 @@ public final class SchedulerSystem {
 	);
 
 	public SchedulerSystem(FileManager fileManager) {
-		this.fileManager = fileManager;
+		this(fileManager, NotificationService.createDefault());
+	}
+
+	public SchedulerSystem(
+		FileManager fileManager,
+		NotificationService notificationService
+	) {
+		this.fileManager = Objects.requireNonNull(fileManager, "fileManager");
+		this.notificationService = Objects.requireNonNull(
+			notificationService,
+			"notificationService"
+		);
 		this.users = new ArrayList<>(fileManager.loadUsers());
 		this.rooms = new ArrayList<>(fileManager.loadRooms());
 		this.bookings = new ArrayList<>(fileManager.loadBookings());
@@ -222,6 +241,7 @@ public final class SchedulerSystem {
 			null,
 			describeBooking(booking)
 		);
+		notificationService.notifyBookingApproved(booking, actingUser);
 		return booking;
 	}
 
@@ -262,6 +282,7 @@ public final class SchedulerSystem {
 				null,
 				describeBooking(booking)
 			);
+			notificationService.notifyBookingApproved(booking, actingUser);
 		}
 		return List.copyOf(newBookings);
 	}
@@ -278,6 +299,176 @@ public final class SchedulerSystem {
 				.stream()
 				.filter(booking -> booking.isOwnedBy(actingUser.getUsername()))
 				.toList()
+		);
+	}
+
+	public List<AttendanceSnapshot> listBookingAttendees(
+		User actingUser,
+		UUID bookingId
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(bookingId, "bookingId");
+		Booking booking = findBooking(bookingId);
+		if (!canViewAttendees(actingUser, booking)) {
+			throw new SecurityException(
+				"Cannot view attendees for this booking"
+			);
+		}
+		Comparator<AttendanceSnapshot> comparator = Comparator.comparing(
+			(AttendanceSnapshot snap) -> !snap.owner()
+		)
+			.thenComparingInt(snap -> attendancePriority(snap.status()))
+			.thenComparing(snap -> snap.username().toLowerCase(Locale.ROOT));
+		return booking
+			.getAttendees()
+			.entrySet()
+			.stream()
+			.map(entry ->
+				new AttendanceSnapshot(
+					entry.getKey(),
+					entry.getValue().status(),
+					entry.getValue().respondedAt(),
+					booking.isOwnedBy(entry.getKey())
+				)
+			)
+			.sorted(comparator)
+			.toList();
+	}
+
+	public void inviteAttendees(
+		User actingUser,
+		UUID bookingId,
+		List<String> usernames,
+		boolean autoAccept
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(bookingId, "bookingId");
+		Objects.requireNonNull(usernames, "usernames");
+		Booking booking = findBooking(bookingId);
+		ensureBookingManagement(actingUser, booking);
+		LinkedHashSet<String> invited = new LinkedHashSet<>();
+		for (String raw : usernames) {
+			if (raw == null) {
+				continue;
+			}
+			String candidate = raw.trim();
+			if (candidate.isEmpty()) {
+				continue;
+			}
+			User invitee = findUser(candidate).orElseThrow(() ->
+				new IllegalArgumentException("User not found: " + candidate)
+			);
+			String username = invitee.getUsername();
+			if (booking.isAttendee(username)) {
+				continue;
+			}
+			AttendanceStatus status = autoAccept
+				? AttendanceStatus.ACCEPTED
+				: AttendanceStatus.PENDING;
+			LocalDateTime respondedAt = autoAccept ? LocalDateTime.now() : null;
+			booking.setAttendance(username, status, respondedAt);
+			invited.add(username);
+		}
+		if (invited.isEmpty()) {
+			return;
+		}
+		persist();
+		for (String invitee : invited) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.BOOKING,
+				bookingId.toString(),
+				"INVITE",
+				invitee,
+				null,
+				autoAccept
+					? AttendanceStatus.ACCEPTED.name()
+					: AttendanceStatus.PENDING.name()
+			);
+		}
+		notificationService.notifyBookingInvitation(
+			booking,
+			actingUser,
+			invited,
+			autoAccept
+		);
+	}
+
+	public void respondToInvitation(
+		User actingUser,
+		UUID bookingId,
+		AttendanceStatus status
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(bookingId, "bookingId");
+		Objects.requireNonNull(status, "status");
+		Booking booking = findBooking(bookingId);
+		String username = actingUser.getUsername();
+		if (!booking.isAttendee(username)) {
+			throw new SecurityException("You are not invited to this booking");
+		}
+		AttendanceStatus previous = booking.getAttendanceStatus(username);
+		if (previous == status) {
+			return;
+		}
+		booking.setAttendance(username, status, LocalDateTime.now());
+		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.BOOKING,
+			bookingId.toString(),
+			"RSVP",
+			username,
+			previous == null ? null : previous.name(),
+			status.name()
+		);
+		notificationService.notifyRsvpUpdate(
+			booking,
+			username,
+			status,
+			actingUser
+		);
+	}
+
+	public void sendBookingReminder(
+		User actingUser,
+		UUID bookingId,
+		boolean includePending,
+		String note
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(bookingId, "bookingId");
+		Booking booking = findBooking(bookingId);
+		ensureBookingManagement(actingUser, booking);
+		LinkedHashSet<String> recipients = new LinkedHashSet<>();
+		for (Map.Entry<String, Attendance> entry : booking
+			.getAttendees()
+			.entrySet()) {
+			AttendanceStatus status = entry.getValue().status();
+			if (
+				status == AttendanceStatus.ACCEPTED ||
+				(includePending && status == AttendanceStatus.PENDING)
+			) {
+				recipients.add(entry.getKey());
+			}
+		}
+		if (recipients.isEmpty()) {
+			throw new IllegalStateException("No attendees to remind");
+		}
+		notificationService.notifyBookingReminder(
+			booking,
+			actingUser,
+			recipients,
+			note
+		);
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.BOOKING,
+			bookingId.toString(),
+			"REMINDER",
+			includePending ? "ACCEPTED,PENDING" : "ACCEPTED",
+			null,
+			String.join(",", recipients)
 		);
 	}
 
@@ -329,6 +520,18 @@ public final class SchedulerSystem {
 			)
 			.filter(entry -> entry.getTargetId().equalsIgnoreCase(target))
 			.toList();
+	}
+
+	public List<NotificationMessage> listNotifications(User actingUser) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		return notificationService.listInAppNotifications(
+			actingUser.getUsername()
+		);
+	}
+
+	public void clearNotifications(User actingUser) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		notificationService.clearInAppNotifications(actingUser.getUsername());
 	}
 
 	public int exportBookings(User actingUser, Path targetFile)
@@ -560,6 +763,7 @@ public final class SchedulerSystem {
 					null,
 					describeBooking(booking)
 				);
+				notificationService.notifyBookingApproved(booking, actingUser);
 			}
 		}
 		return new BulkImportResult(
@@ -586,6 +790,7 @@ public final class SchedulerSystem {
 			previousState,
 			null
 		);
+		notificationService.notifyBookingCancelled(booking, actingUser, null);
 	}
 
 	public Booking updateBooking(
@@ -624,6 +829,14 @@ public final class SchedulerSystem {
 				"end",
 				previousEnd.toString(),
 				end.toString()
+			);
+		}
+		if (startChanged || endChanged) {
+			notificationService.notifyBookingUpdated(
+				booking,
+				actingUser,
+				previousStart,
+				previousEnd
 			);
 		}
 		return booking;
@@ -812,6 +1025,11 @@ public final class SchedulerSystem {
 					"booking",
 					describeBooking(conflict),
 					null
+				);
+				notificationService.notifyBookingCancelled(
+					conflict,
+					actingUser,
+					"Removed during overwrite"
 				);
 			}
 		}
@@ -1025,6 +1243,32 @@ public final class SchedulerSystem {
 			)
 			.sorted(Comparator.comparing(Booking::getStart))
 			.toList();
+	}
+
+	private boolean canViewAttendees(User actingUser, Booking booking) {
+		return (
+			actingUser.getRole().canManageAllBookings() ||
+			booking.isOwnedBy(actingUser.getUsername()) ||
+			booking.isAttendee(actingUser.getUsername())
+		);
+	}
+
+	private void ensureBookingManagement(User actingUser, Booking booking) {
+		if (
+			actingUser.getRole().canManageAllBookings() ||
+			booking.isOwnedBy(actingUser.getUsername())
+		) {
+			return;
+		}
+		throw new SecurityException("Cannot modify attendees for this booking");
+	}
+
+	private int attendancePriority(AttendanceStatus status) {
+		return switch (status) {
+			case ACCEPTED -> 0;
+			case PENDING -> 1;
+			case DECLINED -> 2;
+		};
 	}
 
 	private void recordAudit(
