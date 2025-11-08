@@ -1,43 +1,48 @@
 # Scheduler Copilot Instructions
 
-## System Overview
+## Architecture
 
--   `scheduler.service.SchedulerSystem` is the shared backbone for CLI (`scheduler.Main`) and JavaFX (`scheduler.ui.SchedulerApp` via `GuiLauncher`). Put new business logic here so both fronts stay in sync.
--   `SchedulerSystem` caches `users/rooms/bookings` loaded from `FileManager`; mutations tweak the in-memory lists then call the private `persist()` helper to flush.
--   `SchedulerSystem.ensureDefaultAdmin()` seeds `admin/admin` if no admin exists—respect this when touching user lifecycle code.
+-   `scheduler.service.SchedulerSystem` is the hub shared by CLI (`scheduler.Main`) and JavaFX (`scheduler.ui.SchedulerApp` via `GuiLauncher`); add business logic here so both UIs stay consistent.
+-   `SchedulerSystem` keeps in-memory `users/rooms/bookings/auditEntries` sourced from `scheduler.persistence.FileManager`; every mutation ends by calling the private `persist()` helper.
+-   Notification hooks live inside `SchedulerSystem` and delegate to `scheduler.notification.NotificationService` (default channels: in-app queue + `EmailNotificationChannel` logger-backed stub).
 
-## Persistence
+## Persistence & Audit
 
--   `scheduler.persistence.FileManager` targets SQLite at `data/scheduler.db`, recreating `users/rooms/bookings` tables on every `persistAll` (it wipes tables then bulk-inserts). Always give it the full current lists.
--   `FileManager` constructs JDBC URLs lazily and throws a descriptive error if `sqlite-jdbc.jar` is missing; keep the jar under `lib/sqlite-jdbc.jar` or adjust the classpath.
--   Passwords stay encapsulated on `scheduler.user.User`; `FileManager` reaches the private `password` via reflection. Avoid renaming the field unless you update both extractor and model.
+-   `FileManager` writes to `data/scheduler.db` and on `persistAll` truncates then bulk-inserts the complete user/room/booking lists plus attendee rows; never hand it partial collections.
+-   Audit entries go through `SchedulerSystem.recordAudit` → `FileManager.appendAuditEntry`; new rows land in memory at the front of `auditEntries` for UI consumption.
+-   Passwords stay encapsulated on `scheduler.user.User`; `FileManager` accesses the private `password` via reflection, so renames must update both sides.
+-   `SchedulerSystem.ensureDefaultAdmin()` seeds `admin/admin` whenever no admin exists—preserve it during user lifecycle changes.
 
-## Roles & Access
+## Booking & Scheduling Patterns
 
--   `scheduler.Role` exposes booleans that gate features. Use `SchedulerSystem.requirePermission`, `requireBookingCreationPermission`, and `ensureBookingAccess` instead of ad-hoc checks.
--   `SchedulerSystem.instantiateUser` and the mirror method in `FileManager` create concrete subclasses (`Admin`, `Scheduler`, `RegularUser`, `Guest`). Extend both switches if you add a role.
--   `SchedulerSystem.listBookings` returns all bookings only for roles with `canManageAllBookings()` or guests; others get per-user filtering.
+-   Use `scheduler.util.ConflictChecker.findConflicts` or the service wrappers before modifying time ranges; pass the existing booking ID when editing to skip self-conflicts.
+-   `scheduler.model.Booking` locks `room/id` immutably and enforces `start.isBefore(end)`; adjust times via setters or reuse `createBookings` with `scheduler.model.TimeSlot` collections.
+-   Recurrence helpers (`generateRecurringSlots`, `scheduler.model.RecurrencePattern`) assume chronologically ordered inputs and auto-cap indefinite ranges at 26 weeks (see CLI `collectRecurringSlots`).
+-   `SchedulerSystem.listBookings` only returns all records for roles with `Role.canManageAllBookings()` or guests; others are filtered to the acting user.
+-   `SchedulerSystem.summarizeRoomUsage` builds `scheduler.model.RoomUsageSnapshot` windows for analytics—reuse that pipeline when adding dashboard metrics.
 
-## Booking Flow
+## Bulk Import/Export
 
--   Use `scheduler.util.ConflictChecker.findConflicts` (or the wrapper `SchedulerSystem.findConflicts`) before creating/updating bookings; pass the booking ID to exclude self-overlaps when editing.
--   `scheduler.model.Booking` enforces immutable `room/id` and `start.isBefore(end)`; setters only touch times. Reuse `SchedulerSystem.createBookings` and `generateRecurringSlots` when adding series logic.
--   Recurring slot helpers demand ordered input: `generateRecurringSlots` validates date ranges, day-of-week sets, and default-expands indefinite ranges to 26 weeks (see CLI `collectRecurringSlots`).
+-   `SchedulerSystem.exportBookings` emits CSV/XLSX through `scheduler.service.bulk.BulkScheduleIO.write` with `yyyy-MM-dd HH:mm` timestamps.
+-   `SchedulerSystem.importBookings` consumes CSV/XLSX via `BulkScheduleIO.read`, normalizes header variants, stages validated bookings, and reports issues through `BulkImportResult` (errors halt creation; warnings still persist). Always surface both lists to end users.
 
-## UI Patterns
+## Notifications & Attendance
 
--   CLI prompts live in `scheduler.Main`; reuse `promptDateTime`, `promptTime`, etc., to keep validation consistent.
--   `SchedulerApp` builds `ObservableList`-backed tables; always call `refreshRooms/refreshBookings/refreshUsers` (on the FX thread) after service mutations so views update.
--   JavaFX assets under `src/main/resources/images` are referenced with `/images/...`; the compile script copies them into `out/`.
+-   Invitation, RSVP, update, cancellation, and reminder flows emit audit rows and call `NotificationService` methods—keep these in sync for any new booking states.
+-   `NotificationService` aggregates recipients from booking owners + non-declined attendees unless explicit recipients are passed; inject a custom service in tests to capture outbound traffic.
+-   `scheduler.notification.InAppNotificationChannel` stores the last N messages per user; `SchedulerSystem.clearNotifications` empties the acting user’s inbox.
+-   `scheduler.service.testing.AttendeeFlowScenario` is an executable smoke test that spins up a temp DB and verifies invite/RVSP/reminder notifications: `java -cp "out;lib/sqlite-jdbc.jar" scheduler.service.testing.AttendeeFlowScenario`.
 
 ## Build & Run
 
--   Use the VS Code task **Compile Scheduler** (`scripts/compile-scheduler.ps1`). It locates JavaFX (`$env:JAVAFX_HOME/lib`, `lib/javafx`, or `src/main/java/lib/javafx`), compiles with `--add-modules javafx.controls,javafx.fxml`, and syncs resources.
--   Run the CLI with `java -cp "out;lib/sqlite-jdbc.jar" scheduler.Main`. Launch the GUI by adding `--module-path <javafx-lib> --add-modules javafx.controls,javafx.fxml scheduler.ui.GuiLauncher`.
--   Delete `data/scheduler.db` to wipe state; the next boot recreates tables and reseeds the default admin.
+-   Prefer the VS Code task **Compile Scheduler** (`scripts/compile-scheduler.ps1`); it discovers JavaFX under `$env:JAVAFX_HOME/lib`, `lib/javafx`, or `src/main/java/lib/javafx` and copies `src/main/resources` to `out/`.
+-   Run the CLI with `java -cp "out;lib/sqlite-jdbc.jar" scheduler.Main`; launch the GUI by adding `--module-path <javafx-lib> --add-modules javafx.controls,javafx.fxml scheduler.ui.GuiLauncher`.
+-   Remove `data/scheduler.db` to reset state; the next launch rebuilds tables and reseeds the default admin.
+-   `scheduler.util.Logger` drives console output; tune verbosity via JVM property `-Dscheduler.logLevel=TRACE` or env `SCHEDULER_LOG_LEVEL`.
 
-## Working Conventions
+## Conventions
 
--   Follow the existing pattern: every mutating `SchedulerSystem` method calls `persist()` before returning. If you add new mutations, do the same or you will desync memory vs. DB.
--   Keep `serialVersionUID` constants in `scheduler.model` and `scheduler.user` classes untouched to preserve serialized compatibility.
--   When altering persistence locations, prefer instantiating `new FileManager(Path customDir)` rather than hardcoding paths elsewhere.
+-   Extend `scheduler.Role` by updating the factory switches in both `SchedulerSystem.instantiateUser` and `FileManager.instantiateUser` mirrors.
+-   Keep `serialVersionUID` values in `scheduler.model` and `scheduler.user` records untouched for serialization compatibility.
+-   Follow the pattern of recording audit entries + notifications in every booking mutation to keep persistence, logs, and UI indicators aligned.
+-   Prefer constructing `new FileManager(Path customDir)` over hardcoding alternate data paths when testing or scripting auxiliary tools.
