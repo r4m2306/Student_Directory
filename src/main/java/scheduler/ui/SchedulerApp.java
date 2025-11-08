@@ -13,11 +13,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import javafx.animation.RotateTransition;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -34,6 +36,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.SelectionMode;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -65,6 +68,7 @@ import scheduler.model.RoomUsageSnapshot;
 import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.persistence.FileManager;
+import scheduler.service.BulkCancellationResult;
 import scheduler.service.SchedulerSystem;
 import scheduler.service.bulk.BulkImportResult;
 import scheduler.user.User;
@@ -129,6 +133,7 @@ public final class SchedulerApp extends Application {
 	private Label usageSummaryLabel;
 	private Label usageDetailPlaceholder;
 	private Label usageAlertPlaceholder;
+	private Button bulkCancelButton;
 	private Button inviteAttendeesButton;
 	private Button remindAttendeesButton;
 	private Button acceptInviteButton;
@@ -693,6 +698,9 @@ public final class SchedulerApp extends Application {
 		bookingTable.setColumnResizePolicy(
 			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
 		);
+		bookingTable
+			.getSelectionModel()
+			.setSelectionMode(SelectionMode.MULTIPLE);
 
 		TableColumn<Booking, String> scheduleCol = new TableColumn<>(
 			"Schedule"
@@ -742,6 +750,12 @@ public final class SchedulerApp extends Application {
 				loadBookingAudit(newSelection);
 				loadAttendees(newSelection);
 			});
+		bookingTable
+			.getSelectionModel()
+			.getSelectedItems()
+			.addListener(
+				(ListChangeListener<Booking>) change -> updateBulkActions()
+			);
 
 		attendeeTable = new TableView<>();
 		attendeeTable.setItems(attendeeItems);
@@ -968,6 +982,10 @@ public final class SchedulerApp extends Application {
 			}
 		});
 
+		bulkCancelButton = new Button("Cancel Selected");
+		bulkCancelButton.setOnAction(event -> handleBulkCancelBookings());
+		bulkCancelButton.setDisable(true);
+
 		Button exportCsv = new Button("Export CSV");
 		exportCsv.setOnAction(event -> handleExport(".csv", "CSV Files (*.csv)")
 		);
@@ -1005,6 +1023,7 @@ public final class SchedulerApp extends Application {
 		} else {
 			edit.setDisable(true);
 			delete.setDisable(true);
+			bulkCancelButton.setDisable(true);
 		}
 
 		exportCsv
@@ -1019,6 +1038,7 @@ public final class SchedulerApp extends Application {
 			add,
 			edit,
 			delete,
+			bulkCancelButton,
 			new Separator(),
 			exportCsv,
 			exportXlsx,
@@ -1036,6 +1056,7 @@ public final class SchedulerApp extends Application {
 
 		Tab tab = new Tab("Bookings", content);
 		tab.setClosable(false);
+		updateBulkActions();
 		return tab;
 	}
 
@@ -1548,6 +1569,7 @@ public final class SchedulerApp extends Application {
 		}
 		refreshNotifications();
 		rerunUsageAnalysis();
+		updateBulkActions();
 	}
 
 	private void refreshUsers() {
@@ -2329,6 +2351,180 @@ public final class SchedulerApp extends Application {
 					}
 				}
 			});
+	}
+
+	private void handleBulkCancelBookings() {
+		if (bookingTable == null || currentUser == null) {
+			return;
+		}
+		List<Booking> selected = new ArrayList<>(
+			bookingTable.getSelectionModel().getSelectedItems()
+		);
+		if (selected.isEmpty()) {
+			return;
+		}
+		List<Booking> eligible = new ArrayList<>();
+		List<Booking> omitted = new ArrayList<>();
+		for (Booking candidate : selected) {
+			if (candidate == null) {
+				continue;
+			}
+			if (canBulkCancel(candidate)) {
+				eligible.add(candidate);
+			} else {
+				omitted.add(candidate);
+			}
+		}
+		if (eligible.isEmpty()) {
+			Alert info = new Alert(Alert.AlertType.INFORMATION);
+			info.setTitle("Bulk Cancel");
+			info.setHeaderText("No bookings can be cancelled together.");
+			info.setContentText(
+				"Selected bookings require individual attention."
+			);
+			info.showAndWait();
+			return;
+		}
+		Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+		confirm.setTitle("Cancel Bookings");
+		confirm.setHeaderText(
+			"Cancel " +
+			eligible.size() +
+			(eligible.size() == 1 ? " booking?" : " bookings?")
+		);
+		StringBuilder message = new StringBuilder();
+		message
+			.append("The following bookings will be cancelled:")
+			.append(System.lineSeparator());
+		appendBookings(message, eligible);
+		if (!omitted.isEmpty()) {
+			message.append(System.lineSeparator());
+			message
+				.append("Omitting ")
+				.append(omitted.size())
+				.append(omitted.size() == 1 ? " booking" : " bookings")
+				.append(" that require individual attention.");
+		}
+		confirm.setContentText(message.toString().trim());
+		confirm
+			.showAndWait()
+			.ifPresent(response -> {
+				if (response == ButtonType.OK) {
+					List<UUID> ids = eligible
+						.stream()
+						.map(Booking::getId)
+						.toList();
+					try {
+						BulkCancellationResult result =
+							schedulerSystem.cancelBookings(currentUser, ids);
+						refreshBookings();
+						bookingTable.getSelectionModel().clearSelection();
+						updateBulkActions();
+						int cancelledCount = result.cancelled().size();
+						int skippedCount = result.skipped().size();
+						int omittedCount = omitted.size();
+						StringBuilder status = new StringBuilder();
+						status
+							.append("Cancelled ")
+							.append(cancelledCount)
+							.append(
+								cancelledCount == 1 ? " booking" : " bookings"
+							);
+						if (skippedCount > 0 || omittedCount > 0) {
+							List<String> parts = new ArrayList<>();
+							if (skippedCount > 0) {
+								parts.add(skippedCount + " skipped");
+							}
+							if (omittedCount > 0) {
+								parts.add(omittedCount + " omitted");
+							}
+							status
+								.append(" (")
+								.append(String.join(", ", parts))
+								.append(')');
+						}
+						setStatus(status.toString());
+						if (skippedCount > 0 || omittedCount > 0) {
+							Alert summary = new Alert(
+								Alert.AlertType.INFORMATION
+							);
+							summary.setTitle("Bulk Cancellation Summary");
+							summary.setHeaderText(
+								"Bulk cancellation completed with additional notes."
+							);
+							StringBuilder details = new StringBuilder();
+							if (cancelledCount > 0) {
+								details
+									.append("Cancelled:")
+									.append(System.lineSeparator());
+								appendBookings(details, result.cancelled());
+								details.append(System.lineSeparator());
+							}
+							if (skippedCount > 0) {
+								details
+									.append("Skipped:")
+									.append(System.lineSeparator());
+								result
+									.skipped()
+									.forEach((uuid, reason) ->
+										details
+											.append("  - ")
+											.append(uuid)
+											.append(" | ")
+											.append(
+												reason ==
+													BulkCancellationResult.SkippedReason.NOT_FOUND
+													? "Booking no longer exists"
+													: "Insufficient permissions"
+											)
+											.append(System.lineSeparator())
+									);
+							}
+							if (omittedCount > 0) {
+								details.append(System.lineSeparator());
+								details
+									.append("Requires individual attention:")
+									.append(System.lineSeparator());
+								appendBookings(details, omitted);
+							}
+							summary.setContentText(details.toString().trim());
+							summary.showAndWait();
+						}
+					} catch (RuntimeException ex) {
+						showError("Unable to cancel bookings", ex.getMessage());
+					}
+				}
+			});
+	}
+
+	private boolean canBulkCancel(Booking booking) {
+		if (booking == null || currentUser == null) {
+			return false;
+		}
+		if (currentUser.getRole().canManageAllBookings()) {
+			return true;
+		}
+		return booking.isOwnedBy(currentUser.getUsername());
+	}
+
+	private void updateBulkActions() {
+		if (bulkCancelButton == null || bookingTable == null) {
+			return;
+		}
+		if (currentUser == null || currentUser.getRole() == Role.GUEST) {
+			bulkCancelButton.setDisable(true);
+			return;
+		}
+		boolean hasEligible = false;
+		for (Booking booking : bookingTable
+			.getSelectionModel()
+			.getSelectedItems()) {
+			if (booking != null && canBulkCancel(booking)) {
+				hasEligible = true;
+				break;
+			}
+		}
+		bulkCancelButton.setDisable(!hasEligible);
 	}
 
 	private void showUserDialog() {

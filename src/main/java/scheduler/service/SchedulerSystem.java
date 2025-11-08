@@ -934,6 +934,68 @@ public final class SchedulerSystem {
 		notificationService.notifyBookingCancelled(booking, actingUser, null);
 	}
 
+	public BulkCancellationResult cancelBookings(
+		User actingUser,
+		List<UUID> bookingIds
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(bookingIds, "bookingIds");
+		LinkedHashSet<UUID> uniqueIds = new LinkedHashSet<>();
+		for (UUID id : bookingIds) {
+			if (id != null) {
+				uniqueIds.add(id);
+			}
+		}
+		List<Booking> toCancel = new ArrayList<>();
+		LinkedHashMap<UUID, BulkCancellationResult.SkippedReason> skipped =
+			new LinkedHashMap<>();
+		LinkedHashMap<UUID, String> previousStates = new LinkedHashMap<>();
+		for (UUID id : uniqueIds) {
+			Booking booking = bookings
+				.stream()
+				.filter(candidate -> candidate.getId().equals(id))
+				.findFirst()
+				.orElse(null);
+			if (booking == null) {
+				skipped.put(id, BulkCancellationResult.SkippedReason.NOT_FOUND);
+				continue;
+			}
+			try {
+				ensureBookingAccess(actingUser, booking);
+			} catch (SecurityException ignored) {
+				skipped.put(
+					id,
+					BulkCancellationResult.SkippedReason.NOT_MANAGEABLE
+				);
+				continue;
+			}
+			toCancel.add(booking);
+			previousStates.put(id, describeBooking(booking));
+		}
+		if (!toCancel.isEmpty()) {
+			bookings.removeAll(toCancel);
+			persist();
+			for (Booking booking : toCancel) {
+				UUID id = booking.getId();
+				recordAudit(
+					actingUser,
+					AuditLogEntry.TargetType.BOOKING,
+					id.toString(),
+					"DELETE",
+					"booking",
+					previousStates.get(id),
+					null
+				);
+				notificationService.notifyBookingCancelled(
+					booking,
+					actingUser,
+					null
+				);
+			}
+		}
+		return new BulkCancellationResult(List.copyOf(toCancel), skipped);
+	}
+
 	public Booking updateBooking(
 		User actingUser,
 		UUID bookingId,
