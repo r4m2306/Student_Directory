@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import scheduler.Role;
+import scheduler.model.AuditLogEntry;
 import scheduler.model.Booking;
 import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
@@ -44,6 +45,7 @@ public final class SchedulerSystem {
 	private final List<User> users;
 	private final List<Room> rooms;
 	private final List<Booking> bookings;
+	private final List<AuditLogEntry> auditEntries;
 
 	private static final DateTimeFormatter BULK_DATE_TIME_FORMAT =
 		DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -78,6 +80,7 @@ public final class SchedulerSystem {
 		this.users = new ArrayList<>(fileManager.loadUsers());
 		this.rooms = new ArrayList<>(fileManager.loadRooms());
 		this.bookings = new ArrayList<>(fileManager.loadBookings());
+		this.auditEntries = new ArrayList<>(fileManager.loadAuditLog());
 		ensureDefaultAdmin();
 	}
 
@@ -100,6 +103,15 @@ public final class SchedulerSystem {
 		User newcomer = instantiateUser(role, username, password);
 		users.add(newcomer);
 		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.USER,
+			newcomer.getUsername(),
+			"CREATE",
+			"role",
+			null,
+			newcomer.getRole().name()
+		);
 		return newcomer;
 	}
 
@@ -113,8 +125,19 @@ public final class SchedulerSystem {
 				"Cannot remove the last admin user"
 			);
 		}
+		String targetId = target.getUsername();
+		String previousRole = target.getRole().name();
 		users.remove(target);
 		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.USER,
+			targetId,
+			"DELETE",
+			"role",
+			previousRole,
+			null
+		);
 	}
 
 	public List<User> listUsers(User actingUser) {
@@ -190,6 +213,15 @@ public final class SchedulerSystem {
 		);
 		bookings.add(booking);
 		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.BOOKING,
+			booking.getId().toString(),
+			"CREATE",
+			"booking",
+			null,
+			describeBooking(booking)
+		);
 		return booking;
 	}
 
@@ -220,6 +252,17 @@ public final class SchedulerSystem {
 		}
 		bookings.addAll(newBookings);
 		persist();
+		for (Booking booking : newBookings) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.BOOKING,
+				booking.getId().toString(),
+				"CREATE",
+				"booking",
+				null,
+				describeBooking(booking)
+			);
+		}
 		return List.copyOf(newBookings);
 	}
 
@@ -236,6 +279,56 @@ public final class SchedulerSystem {
 				.filter(booking -> booking.isOwnedBy(actingUser.getUsername()))
 				.toList()
 		);
+	}
+
+	public List<AuditLogEntry> getAuditHistoryForBooking(
+		User actingUser,
+		UUID bookingId
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(bookingId, "bookingId");
+		Optional<Booking> match = bookings
+			.stream()
+			.filter(b -> b.getId().equals(bookingId))
+			.findFirst();
+		if (match.isPresent()) {
+			ensureBookingAccess(actingUser, match.get());
+		} else if (!actingUser.getRole().canManageAllBookings()) {
+			throw new SecurityException(
+				"Cannot view history for booking " + bookingId
+			);
+		}
+		String target = bookingId.toString();
+		return auditEntries
+			.stream()
+			.filter(
+				entry ->
+					entry.getTargetType() == AuditLogEntry.TargetType.BOOKING
+			)
+			.filter(entry -> entry.getTargetId().equalsIgnoreCase(target))
+			.toList();
+	}
+
+	public List<AuditLogEntry> getAuditHistoryForUser(
+		User actingUser,
+		String username
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(username, "username");
+		boolean canView =
+			actingUser.getRole().canManageUsers() ||
+			actingUser.getUsername().equalsIgnoreCase(username);
+		if (!canView) {
+			throw new SecurityException("Cannot view user audit history");
+		}
+		String target = username;
+		return auditEntries
+			.stream()
+			.filter(
+				entry -> entry.getTargetType() == AuditLogEntry.TargetType.USER
+			)
+			.filter(entry -> entry.getTargetId().equalsIgnoreCase(target))
+			.toList();
 	}
 
 	public int exportBookings(User actingUser, Path targetFile)
@@ -457,6 +550,17 @@ public final class SchedulerSystem {
 		if (!staged.isEmpty()) {
 			bookings.addAll(staged);
 			persist();
+			for (Booking booking : staged) {
+				recordAudit(
+					actingUser,
+					AuditLogEntry.TargetType.BOOKING,
+					booking.getId().toString(),
+					"CREATE",
+					"booking",
+					null,
+					describeBooking(booking)
+				);
+			}
 		}
 		return new BulkImportResult(
 			table.format(),
@@ -470,8 +574,18 @@ public final class SchedulerSystem {
 	public void cancelBooking(User actingUser, UUID bookingId) {
 		Booking booking = findBooking(bookingId);
 		ensureBookingAccess(actingUser, booking);
+		String previousState = describeBooking(booking);
 		bookings.remove(booking);
 		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.BOOKING,
+			bookingId.toString(),
+			"DELETE",
+			"booking",
+			previousState,
+			null
+		);
 	}
 
 	public Booking updateBooking(
@@ -483,9 +597,35 @@ public final class SchedulerSystem {
 		Booking booking = findBooking(bookingId);
 		ensureBookingAccess(actingUser, booking);
 		ensureNoConflict(booking.getRoom(), start, end, booking.getId());
+		LocalDateTime previousStart = booking.getStart();
+		LocalDateTime previousEnd = booking.getEnd();
+		boolean startChanged = !previousStart.equals(start);
+		boolean endChanged = !previousEnd.equals(end);
 		booking.setStart(start);
 		booking.setEnd(end);
 		persist();
+		if (startChanged) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.BOOKING,
+				bookingId.toString(),
+				"UPDATE",
+				"start",
+				previousStart.toString(),
+				start.toString()
+			);
+		}
+		if (endChanged) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.BOOKING,
+				bookingId.toString(),
+				"UPDATE",
+				"end",
+				previousEnd.toString(),
+				end.toString()
+			);
+		}
 		return booking;
 	}
 
@@ -663,6 +803,17 @@ public final class SchedulerSystem {
 		);
 		if (removed) {
 			persist();
+			for (Booking conflict : conflicts) {
+				recordAudit(
+					actingUser,
+					AuditLogEntry.TargetType.BOOKING,
+					conflict.getId().toString(),
+					"DELETE",
+					"booking",
+					describeBooking(conflict),
+					null
+				);
+			}
 		}
 	}
 
@@ -874,6 +1025,45 @@ public final class SchedulerSystem {
 			)
 			.sorted(Comparator.comparing(Booking::getStart))
 			.toList();
+	}
+
+	private void recordAudit(
+		User actor,
+		AuditLogEntry.TargetType targetType,
+		String targetId,
+		String action,
+		String fieldName,
+		String oldValue,
+		String newValue
+	) {
+		Objects.requireNonNull(targetType, "targetType");
+		Objects.requireNonNull(targetId, "targetId");
+		Objects.requireNonNull(action, "action");
+		String actorName = actor == null ? "system" : actor.getUsername();
+		AuditLogEntry entry = AuditLogEntry.newEntry(
+			targetType,
+			targetId,
+			action,
+			fieldName,
+			oldValue,
+			newValue,
+			actorName,
+			LocalDateTime.now()
+		);
+		AuditLogEntry persisted = fileManager.appendAuditEntry(entry);
+		auditEntries.add(0, persisted);
+	}
+
+	private String describeBooking(Booking booking) {
+		return (
+			booking.getRoom().getName() +
+			" | " +
+			booking.getStart() +
+			" -> " +
+			booking.getEnd() +
+			" | " +
+			booking.getBookedBy()
+		);
 	}
 
 	private void requirePermission(

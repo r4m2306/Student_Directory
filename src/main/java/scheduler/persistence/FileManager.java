@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import scheduler.Role;
+import scheduler.model.AuditLogEntry;
 import scheduler.model.Booking;
 import scheduler.model.Room;
 import scheduler.user.Admin;
@@ -154,6 +155,82 @@ public final class FileManager {
 		return results;
 	}
 
+	public List<AuditLogEntry> loadAuditLog() {
+		List<AuditLogEntry> results = new ArrayList<>();
+		String sql =
+			"SELECT id, target_type, target_id, action, field_name, old_value, new_value, actor, occurred_at " +
+			"FROM audit_log ORDER BY occurred_at DESC, id DESC";
+		try (
+			Connection conn = getConnection();
+			PreparedStatement ps = conn.prepareStatement(sql)
+		) {
+			enableForeignKeys(conn);
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					AuditLogEntry.TargetType targetType =
+						AuditLogEntry.TargetType.valueOf(
+							rs.getString("target_type")
+						);
+					String occurredAt = rs.getString("occurred_at");
+					results.add(
+						AuditLogEntry.newEntry(
+							targetType,
+							rs.getString("target_id"),
+							rs.getString("action"),
+							rs.getString("field_name"),
+							rs.getString("old_value"),
+							rs.getString("new_value"),
+							rs.getString("actor"),
+							LocalDateTime.parse(occurredAt)
+						).withId(rs.getLong("id"))
+					);
+				}
+			}
+		} catch (SQLException e) {
+			throw new IllegalStateException(
+				"Unable to load audit log entries from database",
+				e
+			);
+		}
+		return results;
+	}
+
+	public AuditLogEntry appendAuditEntry(AuditLogEntry entry) {
+		Objects.requireNonNull(entry, "entry");
+		String sql =
+			"INSERT INTO audit_log (target_type, target_id, action, field_name, old_value, new_value, actor, occurred_at) " +
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+		try (
+			Connection conn = getConnection();
+			PreparedStatement ps = conn.prepareStatement(sql);
+			Statement idLookup = conn.createStatement()
+		) {
+			enableForeignKeys(conn);
+			ps.setString(1, entry.getTargetType().name());
+			ps.setString(2, entry.getTargetId());
+			ps.setString(3, entry.getAction());
+			ps.setString(4, entry.getFieldName());
+			ps.setString(5, entry.getOldValue());
+			ps.setString(6, entry.getNewValue());
+			ps.setString(7, entry.getActor());
+			ps.setString(8, entry.getOccurredAt().toString());
+			ps.executeUpdate();
+			try (
+				ResultSet rs = idLookup.executeQuery(
+					"SELECT last_insert_rowid()"
+				)
+			) {
+				if (rs.next()) {
+					long id = rs.getLong(1);
+					return entry.withId(id);
+				}
+			}
+		} catch (SQLException e) {
+			throw new IllegalStateException("Unable to append audit entry", e);
+		}
+		return entry;
+	}
+
 	public void saveUsers(List<User> users) {
 		persistAll(users, loadRooms(), loadBookings());
 	}
@@ -243,6 +320,19 @@ public final class FileManager {
 				"booked_by TEXT NOT NULL," +
 				"FOREIGN KEY(room_name) REFERENCES rooms(name) ON DELETE CASCADE," +
 				"FOREIGN KEY(booked_by) REFERENCES users(username) ON DELETE CASCADE" +
+				")"
+			);
+			stmt.executeUpdate(
+				"CREATE TABLE IF NOT EXISTS audit_log (" +
+				"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+				"target_type TEXT NOT NULL," +
+				"target_id TEXT NOT NULL," +
+				"action TEXT NOT NULL," +
+				"field_name TEXT," +
+				"old_value TEXT," +
+				"new_value TEXT," +
+				"actor TEXT NOT NULL," +
+				"occurred_at TEXT NOT NULL" +
 				")"
 			);
 		} catch (SQLException e) {

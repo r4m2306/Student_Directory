@@ -51,6 +51,7 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import scheduler.Role;
+import scheduler.model.AuditLogEntry;
 import scheduler.model.Booking;
 import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
@@ -80,6 +81,8 @@ public final class SchedulerApp extends Application {
 	private TableView<Room> roomTable;
 	private TableView<Booking> bookingTable;
 	private TableView<User> userTable;
+	private TableView<AuditLogEntry> bookingAuditTable;
+	private TableView<AuditLogEntry> userAuditTable;
 
 	private final ObservableList<Room> roomItems =
 		FXCollections.observableArrayList();
@@ -87,8 +90,14 @@ public final class SchedulerApp extends Application {
 		FXCollections.observableArrayList();
 	private final ObservableList<User> userItems =
 		FXCollections.observableArrayList();
+	private final ObservableList<AuditLogEntry> bookingAuditItems =
+		FXCollections.observableArrayList();
+	private final ObservableList<AuditLogEntry> userAuditItems =
+		FXCollections.observableArrayList();
 
 	private Label statusLabel;
+	private Label bookingAuditPlaceholder;
+	private Label userAuditPlaceholder;
 
 	@Override
 	public void start(Stage stage) {
@@ -680,6 +689,93 @@ public final class SchedulerApp extends Application {
 		bookingTable
 			.getColumns()
 			.setAll(List.of(idCol, roomCol, startCol, endCol, ownerCol));
+		bookingTable
+			.getSelectionModel()
+			.selectedItemProperty()
+			.addListener((obs, oldSelection, newSelection) ->
+				loadBookingAudit(newSelection)
+			);
+
+		bookingAuditTable = new TableView<>();
+		bookingAuditTable.setItems(bookingAuditItems);
+		bookingAuditTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+		bookingAuditPlaceholder = new Label(
+			"Select a booking to view history."
+		);
+		bookingAuditTable.setPlaceholder(bookingAuditPlaceholder);
+
+		TableColumn<AuditLogEntry, String> changedCol = new TableColumn<>(
+			"Changed"
+		);
+		changedCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getOccurredAt().format(DATE_TIME_FORMAT)
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> auditActorCol = new TableColumn<>(
+			"Actor"
+		);
+		auditActorCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getActor()
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> auditActionCol = new TableColumn<>(
+			"Action"
+		);
+		auditActionCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getAction()
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> fieldCol = new TableColumn<>(
+			"Field"
+		);
+		fieldCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				nullToEmpty(data.getValue().getFieldName())
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> oldValueCol = new TableColumn<>(
+			"Old Value"
+		);
+		oldValueCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				nullToEmpty(data.getValue().getOldValue())
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> newValueCol = new TableColumn<>(
+			"New Value"
+		);
+		newValueCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				nullToEmpty(data.getValue().getNewValue())
+			)
+		);
+
+		bookingAuditTable
+			.getColumns()
+			.setAll(
+				List.of(
+					changedCol,
+					auditActorCol,
+					auditActionCol,
+					fieldCol,
+					oldValueCol,
+					newValueCol
+				)
+			);
+		Label auditHeader = new Label("Audit History");
+		auditHeader.setStyle("-fx-font-weight: bold;");
+		VBox auditSection = new VBox(6, auditHeader, bookingAuditTable);
+		bookingAuditTable.setPrefHeight(180);
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshBookings());
@@ -764,7 +860,7 @@ public final class SchedulerApp extends Application {
 			importButton
 		);
 
-		VBox content = new VBox(12, bookingTable, actions);
+		VBox content = new VBox(12, bookingTable, auditSection, actions);
 		VBox.setVgrow(bookingTable, Priority.ALWAYS);
 
 		Tab tab = new Tab("Bookings", content);
@@ -801,6 +897,95 @@ public final class SchedulerApp extends Application {
 		);
 
 		userTable.getColumns().setAll(List.of(roleCol, usernameCol));
+		userTable
+			.getSelectionModel()
+			.selectedItemProperty()
+			.addListener((obs, oldSelection, newSelection) ->
+				loadUserAudit(newSelection)
+			);
+
+		userAuditTable = new TableView<>();
+		userAuditTable.setItems(userAuditItems);
+		userAuditTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+		userAuditPlaceholder = new Label(
+			currentUser.getRole().canManageUsers()
+				? "Select a user to view history."
+				: "Select a user to view personal history."
+		);
+		userAuditTable.setPlaceholder(userAuditPlaceholder);
+
+		TableColumn<AuditLogEntry, String> userChangedCol = new TableColumn<>(
+			"Changed"
+		);
+		userChangedCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getOccurredAt().format(DATE_TIME_FORMAT)
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> userActorCol = new TableColumn<>(
+			"Actor"
+		);
+		userActorCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getActor()
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> userActionCol = new TableColumn<>(
+			"Action"
+		);
+		userActionCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getAction()
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> userFieldCol = new TableColumn<>(
+			"Field"
+		);
+		userFieldCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				nullToEmpty(data.getValue().getFieldName())
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> userOldCol = new TableColumn<>(
+			"Old Value"
+		);
+		userOldCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				nullToEmpty(data.getValue().getOldValue())
+			)
+		);
+
+		TableColumn<AuditLogEntry, String> userNewCol = new TableColumn<>(
+			"New Value"
+		);
+		userNewCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				nullToEmpty(data.getValue().getNewValue())
+			)
+		);
+
+		userAuditTable
+			.getColumns()
+			.setAll(
+				List.of(
+					userChangedCol,
+					userActorCol,
+					userActionCol,
+					userFieldCol,
+					userOldCol,
+					userNewCol
+				)
+			);
+		Label userAuditHeader = new Label("Audit History");
+		userAuditHeader.setStyle("-fx-font-weight: bold;");
+		VBox userAuditSection = new VBox(6, userAuditHeader, userAuditTable);
+		userAuditTable.setPrefHeight(180);
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshUsers());
@@ -833,7 +1018,7 @@ public final class SchedulerApp extends Application {
 
 		ToolBar actions = new ToolBar(refresh, add, delete);
 
-		VBox content = new VBox(12, userTable, actions);
+		VBox content = new VBox(12, userTable, userAuditSection, actions);
 		VBox.setVgrow(userTable, Priority.ALWAYS);
 
 		Tab tab = new Tab("Users", content);
@@ -847,6 +1032,11 @@ public final class SchedulerApp extends Application {
 
 	private void refreshBookings() {
 		bookingItems.setAll(schedulerSystem.listBookings(currentUser));
+		if (bookingTable != null) {
+			loadBookingAudit(
+				bookingTable.getSelectionModel().getSelectedItem()
+			);
+		}
 	}
 
 	private void refreshUsers() {
@@ -856,6 +1046,7 @@ public final class SchedulerApp extends Application {
 			} catch (SecurityException ignored) {
 				userItems.clear();
 			}
+			loadUserAudit(userTable.getSelectionModel().getSelectedItem());
 		}
 	}
 
@@ -1421,6 +1612,71 @@ public final class SchedulerApp extends Application {
 		if (statusLabel != null) {
 			statusLabel.setText(message);
 		}
+	}
+
+	private void loadBookingAudit(Booking booking) {
+		if (bookingAuditTable == null) {
+			return;
+		}
+		bookingAuditPlaceholder.setText("Select a booking to view history.");
+		if (booking == null) {
+			bookingAuditItems.clear();
+			return;
+		}
+		try {
+			bookingAuditItems.setAll(
+				schedulerSystem.getAuditHistoryForBooking(
+					currentUser,
+					booking.getId()
+				)
+			);
+			if (bookingAuditItems.isEmpty()) {
+				bookingAuditPlaceholder.setText("No changes recorded yet.");
+			}
+		} catch (SecurityException ex) {
+			bookingAuditItems.clear();
+			bookingAuditPlaceholder.setText(
+				"You do not have permission to view this history."
+			);
+		}
+	}
+
+	private void loadUserAudit(User user) {
+		if (userAuditTable == null) {
+			return;
+		}
+		if (currentUser != null) {
+			boolean canManage = currentUser.getRole().canManageUsers();
+			userAuditPlaceholder.setText(
+				canManage
+					? "Select a user to view history."
+					: "Select a user to view personal history."
+			);
+		}
+		if (user == null) {
+			userAuditItems.clear();
+			return;
+		}
+		try {
+			userAuditItems.setAll(
+				schedulerSystem.getAuditHistoryForUser(
+					currentUser,
+					user.getUsername()
+				)
+			);
+			if (userAuditItems.isEmpty()) {
+				userAuditPlaceholder.setText("No changes recorded yet.");
+			}
+		} catch (SecurityException ex) {
+			userAuditItems.clear();
+			userAuditPlaceholder.setText(
+				"You do not have permission to view this history."
+			);
+		}
+	}
+
+	private String nullToEmpty(String value) {
+		return value == null ? "" : value;
 	}
 
 	private void handleBookingConflict(
