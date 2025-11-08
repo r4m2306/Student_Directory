@@ -8,6 +8,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -36,6 +37,7 @@ import javafx.scene.control.Separator;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -58,6 +60,7 @@ import scheduler.model.Booking;
 import scheduler.model.Booking.AttendanceStatus;
 import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
+import scheduler.model.RoomUsageSnapshot;
 import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.persistence.FileManager;
@@ -89,6 +92,9 @@ public final class SchedulerApp extends Application {
 	private TableView<AuditLogEntry> userAuditTable;
 	private ListView<NotificationMessage> notificationList;
 	private TableView<AttendanceSnapshot> attendeeTable;
+	private TableView<RoomUsageSnapshot> usageTable;
+	private TableView<RoomUsageSnapshot.BookingSlice> usageDetailTable;
+	private ListView<String> usageAlertList;
 
 	private final ObservableList<Room> roomItems =
 		FXCollections.observableArrayList();
@@ -104,18 +110,32 @@ public final class SchedulerApp extends Application {
 		FXCollections.observableArrayList();
 	private final ObservableList<AttendanceSnapshot> attendeeItems =
 		FXCollections.observableArrayList();
+	private final ObservableList<RoomUsageSnapshot> usageItems =
+		FXCollections.observableArrayList();
+	private final ObservableList<
+		RoomUsageSnapshot.BookingSlice
+	> usageDetailItems = FXCollections.observableArrayList();
+	private final ObservableList<String> usageAlertItems =
+		FXCollections.observableArrayList();
 
 	private Label statusLabel;
 	private Label bookingAuditPlaceholder;
 	private Label userAuditPlaceholder;
 	private Label notificationPlaceholder;
 	private Label attendeePlaceholder;
+	private Label usageSummaryLabel;
+	private Label usageDetailPlaceholder;
+	private Label usageAlertPlaceholder;
 	private Button inviteAttendeesButton;
 	private Button remindAttendeesButton;
 	private Button acceptInviteButton;
 	private Button declineInviteButton;
 	private boolean currentUserIsAttendee;
 	private AttendanceStatus currentUserAttendanceStatus;
+	private LocalDate usageStartDateValue;
+	private LocalDate usageEndDateValue;
+	private LocalTime usageStartTimeValue;
+	private LocalTime usageEndTimeValue;
 
 	@Override
 	public void start(Stage stage) {
@@ -196,7 +216,6 @@ public final class SchedulerApp extends Application {
 			icon.setFitHeight(24);
 			icon.setPreserveRatio(true);
 
-			// Add swing animation
 			RotateTransition swingAnimation = new RotateTransition(
 				Duration.seconds(2),
 				icon
@@ -537,6 +556,7 @@ public final class SchedulerApp extends Application {
 		TabPane tabPane = new TabPane();
 		tabPane.getTabs().add(buildRoomsTab());
 		tabPane.getTabs().add(buildBookingsTab());
+		tabPane.getTabs().add(buildUsageTab());
 		Tab usersTab = buildUsersTab();
 		if (usersTab != null) {
 			tabPane.getTabs().add(usersTab);
@@ -1013,6 +1033,293 @@ public final class SchedulerApp extends Application {
 		return tab;
 	}
 
+	private Tab buildUsageTab() {
+		usageTable = new TableView<>();
+		usageTable.setItems(usageItems);
+		usageTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+
+		TableColumn<RoomUsageSnapshot, String> roomCol = new TableColumn<>(
+			"Room"
+		);
+		roomCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().room().getName()
+			)
+		);
+
+		TableColumn<RoomUsageSnapshot, Integer> capacityCol = new TableColumn<>(
+			"Capacity"
+		);
+		capacityCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleIntegerProperty(
+				data.getValue().room().getCapacity()
+			).asObject()
+		);
+
+		TableColumn<RoomUsageSnapshot, Integer> bookingCountCol =
+			new TableColumn<>("Bookings");
+		bookingCountCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleIntegerProperty(
+				data.getValue().bookingCount()
+			).asObject()
+		);
+
+		TableColumn<RoomUsageSnapshot, String> occupiedCol = new TableColumn<>(
+			"Occupied"
+		);
+		occupiedCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				formatDurationMinutes(data.getValue().occupiedMinutes())
+			)
+		);
+
+		TableColumn<RoomUsageSnapshot, String> idleCol = new TableColumn<>(
+			"Idle"
+		);
+		idleCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				formatDurationMinutes(data.getValue().idleMinutes())
+			)
+		);
+
+		TableColumn<RoomUsageSnapshot, String> utilizationCol =
+			new TableColumn<>("Utilization");
+		utilizationCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				formatPercentage(data.getValue().utilizationFraction())
+			)
+		);
+
+		TableColumn<RoomUsageSnapshot, Integer> peakCol = new TableColumn<>(
+			"Peak Concurrent"
+		);
+		peakCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleIntegerProperty(
+				data.getValue().maxConcurrentBookings()
+			).asObject()
+		);
+
+		usageTable
+			.getColumns()
+			.setAll(
+				List.of(
+					roomCol,
+					capacityCol,
+					bookingCountCol,
+					occupiedCol,
+					idleCol,
+					utilizationCol,
+					peakCol
+				)
+			);
+		usageTable
+			.getSelectionModel()
+			.selectedItemProperty()
+			.addListener((obs, oldSelection, newSelection) ->
+				populateUsageDetails(newSelection)
+			);
+		usageTable.setRowFactory(table ->
+			new TableRow<>() {
+				@Override
+				protected void updateItem(
+					RoomUsageSnapshot item,
+					boolean empty
+				) {
+					super.updateItem(item, empty);
+					if (empty || item == null) {
+						setStyle("");
+						return;
+					}
+					if (item.hasOverlaps()) {
+						setStyle("-fx-background-color: rgba(244,67,54,0.15);");
+						return;
+					}
+					if (
+						item.windowMinutes() > 0 &&
+						item.utilizationFraction() < 0.25
+					) {
+						setStyle(
+							"-fx-background-color: rgba(25,118,210,0.12);"
+						);
+					} else {
+						setStyle("");
+					}
+				}
+			}
+		);
+
+		usageDetailTable = new TableView<>();
+		usageDetailTable.setItems(usageDetailItems);
+		usageDetailTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+		usageDetailPlaceholder = new Label(
+			"Select a room to inspect bookings."
+		);
+		usageDetailTable.setPlaceholder(usageDetailPlaceholder);
+		usageDetailTable.setPrefHeight(180);
+
+		TableColumn<RoomUsageSnapshot.BookingSlice, String> detailIdCol =
+			new TableColumn<>("Booking");
+		detailIdCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().booking().getId().toString()
+			)
+		);
+
+		TableColumn<RoomUsageSnapshot.BookingSlice, String> detailWindowCol =
+			new TableColumn<>("Window");
+		detailWindowCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().sliceStart().format(DATE_TIME_FORMAT) +
+				" -> " +
+				data.getValue().sliceEnd().format(DATE_TIME_FORMAT)
+			)
+		);
+
+		TableColumn<RoomUsageSnapshot.BookingSlice, String> detailOwnerCol =
+			new TableColumn<>("Booked By");
+		detailOwnerCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().booking().getBookedBy()
+			)
+		);
+
+		TableColumn<RoomUsageSnapshot.BookingSlice, String> detailStatusCol =
+			new TableColumn<>("Status");
+		detailStatusCol.setCellValueFactory(data -> {
+			boolean clipStart = data.getValue().clippedStart();
+			boolean clipEnd = data.getValue().clippedEnd();
+			String status;
+			if (clipStart && clipEnd) {
+				status = "Trimmed ends";
+			} else if (clipStart) {
+				status = "Trimmed start";
+			} else if (clipEnd) {
+				status = "Trimmed end";
+			} else {
+				status = "";
+			}
+			return new javafx.beans.property.SimpleStringProperty(status);
+		});
+
+		usageDetailTable
+			.getColumns()
+			.setAll(
+				List.of(
+					detailIdCol,
+					detailWindowCol,
+					detailOwnerCol,
+					detailStatusCol
+				)
+			);
+
+		usageAlertList = new ListView<>();
+		usageAlertList.setItems(usageAlertItems);
+		usageAlertPlaceholder = new Label("Run analysis to view alerts.");
+		usageAlertList.setPlaceholder(usageAlertPlaceholder);
+		usageAlertList.setPrefHeight(120);
+
+		DatePicker startPicker = new DatePicker(LocalDate.now());
+		DatePicker endPicker = new DatePicker(LocalDate.now());
+		TextField startTimeField = new TextField("08:00");
+		TextField endTimeField = new TextField("18:00");
+		Button analyzeButton = new Button("Analyze");
+		Label errorLabel = new Label();
+		errorLabel.setStyle("-fx-text-fill: red;");
+
+		analyzeButton.setOnAction(event -> {
+			try {
+				LocalDate startDate = Optional.ofNullable(
+					startPicker.getValue()
+				).orElseThrow(() ->
+					new IllegalArgumentException("Start date required")
+				);
+				LocalDate endDate = Optional.ofNullable(
+					endPicker.getValue()
+				).orElseThrow(() ->
+					new IllegalArgumentException("End date required")
+				);
+				LocalTime startTime = parseTime(startTimeField.getText());
+				LocalTime endTime = parseTime(endTimeField.getText());
+				runUsageAnalysis(startDate, endDate, startTime, endTime);
+				errorLabel.setText("");
+			} catch (RuntimeException ex) {
+				errorLabel.setText(ex.getMessage());
+			}
+		});
+
+		HBox controls = new HBox(8);
+		controls.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+		controls
+			.getChildren()
+			.addAll(
+				new Label("Start Date"),
+				startPicker,
+				new Label("Start Time"),
+				startTimeField,
+				new Label("End Date"),
+				endPicker,
+				new Label("End Time"),
+				endTimeField,
+				analyzeButton
+			);
+
+		usageSummaryLabel = new Label(
+			"Choose a range and click Analyze to compare rooms."
+		);
+		usageSummaryLabel.setWrapText(true);
+
+		Label detailHeader = new Label("Room Timeline");
+		detailHeader.setStyle("-fx-font-weight: bold;");
+		VBox detailSection = new VBox(6, detailHeader, usageDetailTable);
+
+		Label alertHeader = new Label("Alerts");
+		alertHeader.setStyle("-fx-font-weight: bold;");
+		VBox alertSection = new VBox(6, alertHeader, usageAlertList);
+
+		VBox content = new VBox(
+			12,
+			controls,
+			errorLabel,
+			usageSummaryLabel,
+			usageTable,
+			detailSection,
+			alertSection
+		);
+		VBox.setVgrow(usageTable, Priority.ALWAYS);
+		VBox.setVgrow(detailSection, Priority.NEVER);
+		VBox.setVgrow(alertSection, Priority.NEVER);
+
+		Tab tab = new Tab("Timetable", content);
+		tab.setClosable(false);
+
+		Platform.runLater(() -> {
+			try {
+				if (
+					startPicker.getValue() != null &&
+					endPicker.getValue() != null
+				) {
+					runUsageAnalysis(
+						startPicker.getValue(),
+						endPicker.getValue(),
+						parseTime(startTimeField.getText()),
+						parseTime(endTimeField.getText())
+					);
+				}
+			} catch (RuntimeException ex) {
+				LOG.debug(
+					"Initial usage analysis skipped: %s",
+					ex.getMessage()
+				);
+			}
+		});
+
+		return tab;
+	}
+
 	private Tab buildUsersTab() {
 		boolean canView =
 			currentUser.getRole().canManageUsers() ||
@@ -1233,6 +1540,7 @@ public final class SchedulerApp extends Application {
 			loadAttendees(selected);
 		}
 		refreshNotifications();
+		rerunUsageAnalysis();
 	}
 
 	private void refreshUsers() {
@@ -1258,6 +1566,259 @@ public final class SchedulerApp extends Application {
 		} else {
 			notificationPlaceholder.setText("You're all caught up.");
 		}
+	}
+
+	private void runUsageAnalysis(
+		LocalDate startDate,
+		LocalDate endDate,
+		LocalTime startTime,
+		LocalTime endTime
+	) {
+		if (
+			usageTable == null ||
+			usageSummaryLabel == null ||
+			usageAlertItems == null ||
+			currentUser == null
+		) {
+			return;
+		}
+		usageStartDateValue = startDate;
+		usageEndDateValue = endDate;
+		usageStartTimeValue = startTime;
+		usageEndTimeValue = endTime;
+		List<RoomUsageSnapshot> snapshots = schedulerSystem.summarizeRoomUsage(
+			currentUser,
+			startDate,
+			endDate,
+			startTime,
+			endTime
+		);
+		usageItems.setAll(snapshots);
+		long windowMinutes = java.time.Duration.between(
+			startDate.atTime(startTime),
+			endDate.atTime(endTime)
+		).toMinutes();
+		if (!snapshots.isEmpty()) {
+			windowMinutes = snapshots.get(0).windowMinutes();
+		}
+		updateUsageAlerts(snapshots);
+		if (snapshots.isEmpty()) {
+			usageDetailItems.clear();
+			if (usageDetailPlaceholder != null) {
+				usageDetailPlaceholder.setText(
+					"No bookings within the selected window."
+				);
+			}
+			usageSummaryLabel.setText(
+				buildUsageSummary(
+					startDate,
+					endDate,
+					startTime,
+					endTime,
+					snapshots,
+					windowMinutes
+				)
+			);
+			return;
+		}
+		if (usageDetailPlaceholder != null) {
+			usageDetailPlaceholder.setText(
+				"Select a room to inspect bookings."
+			);
+		}
+		usageSummaryLabel.setText(
+			buildUsageSummary(
+				startDate,
+				endDate,
+				startTime,
+				endTime,
+				snapshots,
+				windowMinutes
+			)
+		);
+		usageTable.getSelectionModel().selectFirst();
+		setStatus("Calculated room usage insights.");
+	}
+
+	private void updateUsageAlerts(List<RoomUsageSnapshot> snapshots) {
+		usageAlertItems.clear();
+		if (snapshots.isEmpty()) {
+			if (usageAlertPlaceholder != null) {
+				usageAlertPlaceholder.setText("Run analysis to view alerts.");
+			}
+			return;
+		}
+		List<String> alerts = new ArrayList<>();
+		for (RoomUsageSnapshot snapshot : snapshots) {
+			double utilization = snapshot.utilizationFraction();
+			if (snapshot.hasOverlaps()) {
+				alerts.add(
+					snapshot.room().getName() +
+					" has overlapping bookings (peak " +
+					snapshot.maxConcurrentBookings() +
+					")."
+				);
+			}
+			if (snapshot.windowMinutes() > 0 && utilization < 0.25) {
+				alerts.add(
+					snapshot.room().getName() +
+					" utilized " +
+					formatPercentage(utilization) +
+					" across " +
+					snapshot.bookingCount() +
+					(snapshot.bookingCount() == 1 ? " booking." : " bookings.")
+				);
+			} else if (
+				snapshot.windowMinutes() > 0 &&
+				utilization > 0.85 &&
+				!snapshot.hasOverlaps()
+			) {
+				alerts.add(
+					snapshot.room().getName() +
+					" near capacity at " +
+					formatPercentage(utilization) +
+					"."
+				);
+			}
+		}
+		if (alerts.isEmpty()) {
+			if (usageAlertPlaceholder != null) {
+				usageAlertPlaceholder.setText(
+					"No alerts for the selected window."
+				);
+			}
+			return;
+		}
+		usageAlertItems.setAll(alerts);
+		if (usageAlertPlaceholder != null) {
+			usageAlertPlaceholder.setText("");
+		}
+	}
+
+	private void populateUsageDetails(RoomUsageSnapshot snapshot) {
+		if (usageDetailTable == null) {
+			return;
+		}
+		usageDetailItems.clear();
+		if (snapshot == null) {
+			if (usageDetailPlaceholder != null) {
+				usageDetailPlaceholder.setText(
+					"Select a room to inspect bookings."
+				);
+			}
+			return;
+		}
+		if (snapshot.bookingSlices().isEmpty()) {
+			if (usageDetailPlaceholder != null) {
+				usageDetailPlaceholder.setText(
+					"Room has no bookings in the selected window."
+				);
+			}
+			return;
+		}
+		usageDetailItems.setAll(snapshot.bookingSlices());
+	}
+
+	private String buildUsageSummary(
+		LocalDate startDate,
+		LocalDate endDate,
+		LocalTime startTime,
+		LocalTime endTime,
+		List<RoomUsageSnapshot> snapshots,
+		long windowMinutes
+	) {
+		String range = startDate.equals(endDate)
+			? startDate + " " + startTime + " - " + endTime
+			: startDate + " " + startTime + " to " + endDate + " " + endTime;
+		if (snapshots.isEmpty() || windowMinutes <= 0) {
+			return "No bookings found for " + range + ".";
+		}
+		double averageUtilization = snapshots
+			.stream()
+			.mapToDouble(RoomUsageSnapshot::utilizationFraction)
+			.average()
+			.orElse(0.0);
+		int overlapCount = (int) snapshots
+			.stream()
+			.filter(RoomUsageSnapshot::hasOverlaps)
+			.count();
+		RoomUsageSnapshot lowest = snapshots
+			.stream()
+			.min(
+				Comparator.comparingDouble(
+					RoomUsageSnapshot::utilizationFraction
+				)
+			)
+			.orElse(null);
+		StringBuilder builder = new StringBuilder();
+		builder
+			.append("Window: ")
+			.append(range)
+			.append(". Avg utilization ")
+			.append(formatPercentage(averageUtilization))
+			.append(". ");
+		if (lowest != null) {
+			builder
+				.append("Lowest: ")
+				.append(lowest.room().getName())
+				.append(" at ")
+				.append(formatPercentage(lowest.utilizationFraction()))
+				.append(". ");
+		}
+		if (overlapCount > 0) {
+			builder
+				.append(overlapCount)
+				.append(" room")
+				.append(overlapCount == 1 ? "" : "s")
+				.append(" with overlaps.");
+		} else {
+			builder.append("No overlapping bookings detected.");
+		}
+		return builder.toString().trim();
+	}
+
+	private void rerunUsageAnalysis() {
+		if (
+			usageStartDateValue == null ||
+			usageEndDateValue == null ||
+			usageStartTimeValue == null ||
+			usageEndTimeValue == null
+		) {
+			return;
+		}
+		try {
+			runUsageAnalysis(
+				usageStartDateValue,
+				usageEndDateValue,
+				usageStartTimeValue,
+				usageEndTimeValue
+			);
+		} catch (RuntimeException ex) {
+			LOG.debug("Usage analysis refresh skipped: %s", ex.getMessage());
+		}
+	}
+
+	private String formatDurationMinutes(long minutes) {
+		if (minutes <= 0) {
+			return "0m";
+		}
+		long hours = minutes / 60;
+		long remaining = minutes % 60;
+		if (hours > 0 && remaining > 0) {
+			return hours + "h " + remaining + "m";
+		}
+		if (hours > 0) {
+			return hours + "h";
+		}
+		return remaining + "m";
+	}
+
+	private String formatPercentage(double fraction) {
+		double percentage = Math.max(0.0, fraction) * 100.0;
+		if (percentage >= 100.0) {
+			return String.format(Locale.ROOT, "%.0f%%", percentage);
+		}
+		return String.format(Locale.ROOT, "%.1f%%", percentage);
 	}
 
 	private void handleExport(String extension, String description) {

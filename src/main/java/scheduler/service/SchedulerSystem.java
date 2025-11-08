@@ -30,6 +30,7 @@ import scheduler.model.Booking.Attendance;
 import scheduler.model.Booking.AttendanceStatus;
 import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.Room;
+import scheduler.model.RoomUsageSnapshot;
 import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.notification.NotificationService;
@@ -527,6 +528,146 @@ public final class SchedulerSystem {
 		return notificationService.listInAppNotifications(
 			actingUser.getUsername()
 		);
+	}
+
+	public List<RoomUsageSnapshot> summarizeRoomUsage(
+		User actingUser,
+		LocalDate startDate,
+		LocalDate endDate,
+		LocalTime windowStart,
+		LocalTime windowEnd
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(startDate, "startDate");
+		Objects.requireNonNull(endDate, "endDate");
+		Objects.requireNonNull(windowStart, "windowStart");
+		Objects.requireNonNull(windowEnd, "windowEnd");
+		if (endDate.isBefore(startDate)) {
+			throw new IllegalArgumentException(
+				"End date cannot be before start date"
+			);
+		}
+		if (!windowStart.isBefore(windowEnd)) {
+			throw new IllegalArgumentException(
+				"Start time must be before end time"
+			);
+		}
+		LocalDateTime rangeStart = LocalDateTime.of(startDate, windowStart);
+		LocalDateTime rangeEnd = LocalDateTime.of(endDate, windowEnd);
+		if (!rangeStart.isBefore(rangeEnd)) {
+			throw new IllegalArgumentException(
+				"Selected window must span a positive duration"
+			);
+		}
+		long windowMinutes = Duration.between(rangeStart, rangeEnd).toMinutes();
+		List<Booking> accessible = listBookings(actingUser);
+		List<RoomUsageSnapshot> snapshots = new ArrayList<>();
+		for (Room room : rooms) {
+			List<RoomUsageSnapshot.BookingSlice> slices = new ArrayList<>();
+			for (Booking booking : accessible) {
+				if (
+					!booking
+						.getRoom()
+						.getName()
+						.equalsIgnoreCase(room.getName())
+				) {
+					continue;
+				}
+				if (!booking.getEnd().isAfter(rangeStart)) {
+					continue;
+				}
+				if (!booking.getStart().isBefore(rangeEnd)) {
+					continue;
+				}
+				LocalDateTime sliceStart = booking
+						.getStart()
+						.isBefore(rangeStart)
+					? rangeStart
+					: booking.getStart();
+				LocalDateTime sliceEnd = booking.getEnd().isAfter(rangeEnd)
+					? rangeEnd
+					: booking.getEnd();
+				if (!sliceStart.isBefore(sliceEnd)) {
+					continue;
+				}
+				boolean clippedStart = booking.getStart().isBefore(sliceStart);
+				boolean clippedEnd = booking.getEnd().isAfter(sliceEnd);
+				RoomUsageSnapshot.BookingSlice slice =
+					new RoomUsageSnapshot.BookingSlice(
+						booking,
+						sliceStart,
+						sliceEnd,
+						clippedStart,
+						clippedEnd
+					);
+				slices.add(slice);
+			}
+			slices.sort(
+				Comparator.comparing(RoomUsageSnapshot.BookingSlice::sliceStart)
+			);
+			long totalMinutes = 0L;
+			long occupiedMinutes = 0L;
+			LocalDateTime blockStart = null;
+			LocalDateTime blockEnd = null;
+			List<TimelineEvent> events = new ArrayList<>();
+			for (RoomUsageSnapshot.BookingSlice slice : slices) {
+				long sliceMinutes = slice.sliceMinutes();
+				if (sliceMinutes <= 0) {
+					continue;
+				}
+				totalMinutes += sliceMinutes;
+				events.add(new TimelineEvent(slice.sliceStart(), +1));
+				events.add(new TimelineEvent(slice.sliceEnd(), -1));
+				if (blockStart == null) {
+					blockStart = slice.sliceStart();
+					blockEnd = slice.sliceEnd();
+					continue;
+				}
+				if (!slice.sliceStart().isAfter(blockEnd)) {
+					if (slice.sliceEnd().isAfter(blockEnd)) {
+						blockEnd = slice.sliceEnd();
+					}
+					continue;
+				}
+				occupiedMinutes += Duration.between(
+					blockStart,
+					blockEnd
+				).toMinutes();
+				blockStart = slice.sliceStart();
+				blockEnd = slice.sliceEnd();
+			}
+			if (blockStart != null && blockEnd != null) {
+				occupiedMinutes += Duration.between(
+					blockStart,
+					blockEnd
+				).toMinutes();
+			}
+			events.sort(
+				Comparator.comparing(TimelineEvent::moment).thenComparingInt(
+					TimelineEvent::delta
+				)
+			);
+			int concurrent = 0;
+			int peakConcurrent = 0;
+			for (TimelineEvent event : events) {
+				concurrent += event.delta();
+				if (concurrent > peakConcurrent) {
+					peakConcurrent = concurrent;
+				}
+			}
+			snapshots.add(
+				new RoomUsageSnapshot(
+					room,
+					windowMinutes,
+					occupiedMinutes,
+					totalMinutes,
+					slices.size(),
+					peakConcurrent,
+					slices
+				)
+			);
+		}
+		return snapshots;
 	}
 
 	public void clearNotifications(User actingUser) {
@@ -1360,4 +1501,6 @@ public final class SchedulerSystem {
 			case GUEST -> new Guest(username, password);
 		};
 	}
+
+	private record TimelineEvent(LocalDateTime moment, int delta) {}
 }
