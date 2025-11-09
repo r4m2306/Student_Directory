@@ -1,10 +1,18 @@
 package scheduler.ui;
 
+import java.util.Objects;
+import javafx.animation.PauseTransition;
 import javafx.application.Application;
+import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 import scheduler.service.Database;
 import scheduler.service.SchedulerSystem;
 import scheduler.user.User;
@@ -31,7 +39,7 @@ public final class SchedulerApp extends Application {
 		primaryStage.setMinHeight(1000);
 		loadWindowIcon();
 
-		showLogin();
+		showSplashThenLogin();
 		primaryStage.show();
 	}
 
@@ -44,6 +52,14 @@ public final class SchedulerApp extends Application {
 		} catch (Exception ex) {
 			LOG.warn("Could not load window icon: %s", ex.getMessage());
 		}
+	}
+
+	private void showSplashThenLogin() {
+		Parent splashRoot = buildSplashRoot();
+		setSceneRoot(splashRoot);
+		PauseTransition delay = new PauseTransition(Duration.seconds(2.4));
+		delay.setOnFinished(event -> showLogin());
+		delay.play();
 	}
 
 	private void showLogin() {
@@ -77,6 +93,28 @@ public final class SchedulerApp extends Application {
 	private void handleLogout() {
 		currentUser = null;
 		showLogin();
+	}
+
+	private Parent buildSplashRoot() {
+		StackPane container = new StackPane();
+		container.setStyle("-fx-background-color: #ffffff;");
+
+		Image logoImage = new Image(
+			Objects.requireNonNull(
+				SchedulerApp.class.getResource("/images/logo.png")
+			).toExternalForm()
+		);
+		ImageView logoView = new ImageView(logoImage);
+		logoView.setFitWidth(260);
+		logoView.setPreserveRatio(true);
+		logoView.setSmooth(true);
+
+		VBox content = new VBox(18, logoView);
+		content.setAlignment(Pos.CENTER);
+
+		container.getChildren().add(content);
+		StackPane.setAlignment(content, Pos.CENTER);
+		return container;
 	}
 
 	private void setSceneRoot(Parent root) {
