@@ -45,7 +45,7 @@ public final class SchedulerLoginView {
 	private BorderPane buildRoot() {
 		BorderPane container = new BorderPane();
 		container.setPadding(new Insets(32));
-		container.setStyle(UiStyles.APP_BACKGROUND_STYLE);
+		container.setStyle(UIStyles.APP_BACKGROUND_STYLE);
 
 		VBox introCard = buildLoginIntroCard();
 		StackPane formStack = createLoginPanel();
@@ -59,7 +59,7 @@ public final class SchedulerLoginView {
 		FlowPane.setMargin(introCard, new Insets(16));
 		FlowPane.setMargin(formStack, new Insets(16));
 
-		var scroller = UiStyles.wrapInScroll(layout);
+		var scroller = UIStyles.wrapInScroll(layout);
 		scroller.setFitToHeight(true);
 		scroller.setPadding(Insets.EMPTY);
 		container.setCenter(scroller);
@@ -122,7 +122,7 @@ public final class SchedulerLoginView {
 		);
 		content.setFillWidth(true);
 
-		VBox card = UiStyles.createCard("Scheduler System", content);
+		VBox card = UIStyles.createCard("Scheduler System", content);
 		card.setPrefWidth(340);
 		card.setMaxWidth(360);
 		return card;
@@ -267,7 +267,7 @@ public final class SchedulerLoginView {
 		);
 		formContent.setFillWidth(true);
 
-		VBox card = UiStyles.createCard("Sign In", formContent);
+		VBox card = UIStyles.createCard("Sign In", formContent);
 		card.setPrefWidth(420);
 		card.setMaxWidth(420);
 		return card;
@@ -457,7 +457,7 @@ public final class SchedulerLoginView {
 		);
 		formContent.setFillWidth(true);
 
-		VBox card = UiStyles.createCard("Create Account", formContent);
+		VBox card = UIStyles.createCard("Create Account", formContent);
 		card.setPrefWidth(420);
 		card.setMaxWidth(420);
 		return card;

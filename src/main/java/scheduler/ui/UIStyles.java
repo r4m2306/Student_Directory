@@ -11,7 +11,7 @@ import javafx.scene.layout.VBox;
 /**
  * Shared UI styling helpers for Scheduler views.
  */
-public final class UiStyles {
+public final class UIStyles {
 
 	public static final String APP_BACKGROUND_STYLE =
 		"-fx-background-color: #f5f5f5;";
@@ -28,7 +28,7 @@ public final class UiStyles {
 		"-fx-text-fill: #666666; -fx-font-size: 12px;";
 	public static final Insets CARD_PADDING = new Insets(18);
 
-	private UiStyles() {
+	private UIStyles() {
 		// Utility class
 	}
 

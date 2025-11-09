@@ -195,7 +195,7 @@ public final class SchedulerMainView {
 	private BorderPane buildRoot() {
 		BorderPane container = new BorderPane();
 		container.setPadding(new Insets(12));
-		container.setStyle(UiStyles.APP_BACKGROUND_STYLE);
+		container.setStyle(UIStyles.APP_BACKGROUND_STYLE);
 
 		container.setTop(buildHeader());
 
@@ -549,13 +549,13 @@ public final class SchedulerMainView {
 			"-fx-background-color: transparent; -fx-border-color: transparent;"
 		);
 
-		HBox actionRow = UiStyles.createActionRow(refresh, add, edit, delete);
+		HBox actionRow = UIStyles.createActionRow(refresh, add, edit, delete);
 		HBox.setHgrow(actionRow, Priority.NEVER);
 
-		VBox roomsCard = UiStyles.createCard("Rooms", roomTable, actionRow);
+		VBox roomsCard = UIStyles.createCard("Rooms", roomTable, actionRow);
 		VBox.setVgrow(roomTable, Priority.ALWAYS);
 
-		VBox content = UiStyles.createPageContainer(roomsCard);
+		VBox content = UIStyles.createPageContainer(roomsCard);
 
 		Tab tab = new Tab("Rooms", content);
 		tab.setClosable(false);
@@ -729,7 +729,7 @@ public final class SchedulerMainView {
 			}
 		});
 
-		HBox attendeeActions = UiStyles.createActionRow(
+		HBox attendeeActions = UIStyles.createActionRow(
 			refreshAttendeesButton,
 			inviteAttendeesButton,
 			acceptInviteButton,
@@ -896,7 +896,7 @@ public final class SchedulerMainView {
 			.disableProperty()
 			.bind(Bindings.isEmpty(bookingTable.getItems()));
 
-		HBox bookingActions = UiStyles.createActionRow(
+		HBox bookingActions = UIStyles.createActionRow(
 			refresh,
 			add,
 			edit,
@@ -907,26 +907,26 @@ public final class SchedulerMainView {
 			importButton
 		);
 
-		VBox bookingsCard = UiStyles.createCard(
+		VBox bookingsCard = UIStyles.createCard(
 			"Bookings",
 			bookingTable,
 			bookingActions
 		);
 		VBox.setVgrow(bookingTable, Priority.ALWAYS);
 
-		VBox attendeesCard = UiStyles.createCard(
+		VBox attendeesCard = UIStyles.createCard(
 			"Attendees",
 			attendeeTable,
 			attendeeActions
 		);
 		VBox.setVgrow(attendeeTable, Priority.ALWAYS);
-		VBox auditCard = UiStyles.createCard(
+		VBox auditCard = UIStyles.createCard(
 			"Audit History",
 			bookingAuditTable
 		);
 		VBox.setVgrow(bookingAuditTable, Priority.ALWAYS);
 
-		VBox content = UiStyles.createPageContainer(
+		VBox content = UIStyles.createPageContainer(
 			bookingsCard,
 			attendeesCard,
 			auditCard
@@ -1187,22 +1187,22 @@ public final class SchedulerMainView {
 		);
 		usageSummaryLabel.setWrapText(true);
 
-		VBox controlsCard = UiStyles.createCard(
+		VBox controlsCard = UIStyles.createCard(
 			"Analysis",
 			controls,
 			errorLabel,
 			usageSummaryLabel
 		);
-		VBox usageCard = UiStyles.createCard("Usage Overview", usageTable);
+		VBox usageCard = UIStyles.createCard("Usage Overview", usageTable);
 		VBox.setVgrow(usageTable, Priority.ALWAYS);
 		VBox.setVgrow(usageCard, Priority.ALWAYS);
-		VBox detailCard = UiStyles.createCard(
+		VBox detailCard = UIStyles.createCard(
 			"Room Timeline",
 			usageDetailTable
 		);
-		VBox alertCard = UiStyles.createCard("Alerts", usageAlertList);
+		VBox alertCard = UIStyles.createCard("Alerts", usageAlertList);
 
-		VBox content = UiStyles.createPageContainer(
+		VBox content = UIStyles.createPageContainer(
 			controlsCard,
 			usageCard,
 			detailCard,
@@ -1404,19 +1404,19 @@ public final class SchedulerMainView {
 			delete.setDisable(true);
 		}
 
-		HBox actionRow = UiStyles.createActionRow(
+		HBox actionRow = UIStyles.createActionRow(
 			refresh,
 			add,
 			changeRole,
 			delete
 		);
 
-		VBox usersCard = UiStyles.createCard("Users", userTable, actionRow);
+		VBox usersCard = UIStyles.createCard("Users", userTable, actionRow);
 		VBox.setVgrow(userTable, Priority.ALWAYS);
-		VBox auditCard = UiStyles.createCard("Audit History", userAuditTable);
+		VBox auditCard = UIStyles.createCard("Audit History", userAuditTable);
 		VBox.setVgrow(userAuditTable, Priority.ALWAYS);
 
-		VBox content = UiStyles.createPageContainer(usersCard, auditCard);
+		VBox content = UIStyles.createPageContainer(usersCard, auditCard);
 
 		Tab tab = new Tab("Users", content);
 		tab.setClosable(false);
@@ -1464,16 +1464,16 @@ public final class SchedulerMainView {
 			}
 		});
 
-		HBox toolbar = UiStyles.createActionRow(refreshButton, markAllRead);
+		HBox toolbar = UIStyles.createActionRow(refreshButton, markAllRead);
 
-		VBox notificationsCard = UiStyles.createCard(
+		VBox notificationsCard = UIStyles.createCard(
 			"Notifications",
 			notificationList,
 			toolbar
 		);
 		VBox.setVgrow(notificationList, Priority.ALWAYS);
 
-		VBox content = UiStyles.createPageContainer(notificationsCard);
+		VBox content = UIStyles.createPageContainer(notificationsCard);
 
 		Tab tab = new Tab("Notifications", content);
 		tab.setClosable(false);
@@ -1886,16 +1886,16 @@ public final class SchedulerMainView {
 			"-fx-text-fill: #111111; -fx-font-size: 12px; -fx-font-weight: bold;"
 		);
 		Label caption = new Label(subtitle);
-		caption.setStyle(UiStyles.CARD_CAPTION_STYLE);
+		caption.setStyle(UIStyles.CARD_CAPTION_STYLE);
 		VBox card = new VBox(8, heading, valueLabel, caption);
-		card.setPadding(UiStyles.CARD_PADDING);
-		card.setStyle(UiStyles.CARD_STYLE);
+		card.setPadding(UIStyles.CARD_PADDING);
+		card.setStyle(UIStyles.CARD_STYLE);
 		card.setMinWidth(220);
 		return card;
 	}
 
 	private VBox createContentCard(String title) {
-		return UiStyles.createCard(title);
+		return UIStyles.createCard(title);
 	}
 
 	private Label createDashboardPlaceholder(String message) {
