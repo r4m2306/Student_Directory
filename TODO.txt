@@ -2,15 +2,15 @@ Must-Haves
 
 -   [X] Automated conflict resolution assistant that suggests alternate rooms/times when a request collides
 -   [X] Bulk import/export of schedules via CSV/Excel with validation feedback
--   [ ] Audit history per booking/user showing who changed what and when
--   [ ] Notification framework (email/app) for booking approvals, updates, and cancellations
--   [ ] Role-based dashboards with key metrics (upcoming bookings, pending approvals, utilization)
+-   [X] Audit history per booking/user showing who changed what and when
+-   [X] Notification framework (email/app) for booking approvals, updates, and cancellations
+-   [X] Role-based dashboards with key metrics (upcoming bookings, pending approvals, utilization)
 
 Good-To-Haves
 
 -   [ ] Drag-and-drop calendar UI with week/day timeline views for quick rescheduling
 -   [ ] Rule engine for school policies (room capacities, equipment requirements, teacher availability)
--   [ ] Cross-room timetable comparison to spot underused or overbooked spaces
+-   [X] Cross-room timetable comparison to spot underused or overbooked spaces
 -   [ ] Attachment support for lesson plans or room setup instructions linked to bookings
 -   [ ] Mobile-friendly responsive UI or companion app for on-the-go updates
 
@@ -21,3 +21,12 @@ Niche
 -   [ ] Predictive analytics forecasting room demand and recommending future resource investments
 -   [ ] Voice assistant integration for hands-free booking inquiries and quick updates
 -   [ ] Public-facing read-only portal for students to view class schedules filtered by program/level
+
+UX Enhancements
+
+-   [ ] Role-aware onboarding with school SSO and guided tours for new users
+-   [X] Personalized dashboards tuned to each role with quick filters and actionable cards
+-   [ ] Wizard-driven booking flow that clarifies required info and surfaces conflict resolutions
+-   [ ] Responsive layout with collapsible panels and consistent visual hierarchy across devices
+-   [ ] In-app feedback loop including toasts, inline validation, and a notification drawer
+-   [ ] Accessibility improvements covering larger text modes, keyboard support, and clear booking summaries
