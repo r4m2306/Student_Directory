@@ -84,6 +84,9 @@ public final class SchedulerSystem {
 		"username"
 	);
 
+	private static final int DASHBOARD_UPCOMING_LIMIT = 5;
+	private static final int DASHBOARD_PENDING_LIMIT = 8;
+
 	public SchedulerSystem(FileManager fileManager) {
 		this(fileManager, NotificationService.createDefault());
 	}
@@ -668,6 +671,164 @@ public final class SchedulerSystem {
 			);
 		}
 		return snapshots;
+	}
+
+	public DashboardMetrics getDashboardMetrics(User actingUser) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		LocalDate rangeStart = LocalDate.now();
+		LocalDate rangeEnd = rangeStart.plusDays(6);
+		LocalDateTime now = LocalDateTime.now();
+		LocalDateTime horizon = now.plusDays(7);
+		List<Booking> accessible = new ArrayList<>(listBookings(actingUser));
+		Set<UUID> seen = accessible
+			.stream()
+			.map(Booking::getId)
+			.collect(Collectors.toCollection(LinkedHashSet::new));
+		String username = actingUser.getUsername();
+		if (
+			!actingUser.getRole().canManageAllBookings() &&
+			actingUser.getRole() != Role.GUEST
+		) {
+			for (Booking booking : bookings) {
+				if (booking.isAttendee(username) && seen.add(booking.getId())) {
+					accessible.add(booking);
+				}
+			}
+		}
+		List<Booking> upcoming = accessible
+			.stream()
+			.filter(booking -> !booking.getStart().isBefore(now))
+			.filter(booking -> booking.getStart().isBefore(horizon))
+			.sorted(Comparator.comparing(Booking::getStart))
+			.limit(DASHBOARD_UPCOMING_LIMIT)
+			.toList();
+		List<DashboardMetrics.PendingApproval> pendingApprovals =
+			new ArrayList<>();
+		for (Booking booking : accessible) {
+			if (!booking.getEnd().isAfter(now)) {
+				continue;
+			}
+			if (booking.getStart().isAfter(horizon)) {
+				continue;
+			}
+			Booking.Attendance attendance = booking.getAttendance(username);
+			if (
+				attendance != null &&
+				attendance.status() == AttendanceStatus.PENDING
+			) {
+				pendingApprovals.add(
+					new DashboardMetrics.PendingApproval(booking, 1, true)
+				);
+			}
+			boolean canManageBooking =
+				actingUser.getRole().canManageAllBookings() ||
+				booking.isOwnedBy(username);
+			if (!canManageBooking) {
+				continue;
+			}
+			int pendingOthers = (int) booking
+				.getAttendees()
+				.entrySet()
+				.stream()
+				.filter(
+					entry ->
+						entry.getValue().status() == AttendanceStatus.PENDING
+				)
+				.filter(entry -> !entry.getKey().equalsIgnoreCase(username))
+				.count();
+			if (pendingOthers > 0) {
+				pendingApprovals.add(
+					new DashboardMetrics.PendingApproval(
+						booking,
+						pendingOthers,
+						false
+					)
+				);
+			}
+		}
+		pendingApprovals.sort(
+			Comparator.comparing(pa -> pa.booking().getStart())
+		);
+		if (pendingApprovals.size() > DASHBOARD_PENDING_LIMIT) {
+			pendingApprovals = new ArrayList<>(
+				pendingApprovals.subList(0, DASHBOARD_PENDING_LIMIT)
+			);
+		}
+		LocalTime windowStart = LocalTime.MIDNIGHT;
+		LocalTime windowEnd = LocalTime.of(23, 59);
+		List<RoomUsageSnapshot> usageSnapshots = summarizeRoomUsage(
+			actingUser,
+			rangeStart,
+			rangeEnd,
+			windowStart,
+			windowEnd
+		);
+		List<RoomUsageSnapshot> filteredUsage = usageSnapshots;
+		if (
+			!actingUser.getRole().canManageAllBookings() &&
+			actingUser.getRole() != Role.GUEST
+		) {
+			filteredUsage = usageSnapshots
+				.stream()
+				.filter(snapshot -> snapshot.bookingCount() > 0)
+				.toList();
+		}
+		long occupiedMinutes = filteredUsage
+			.stream()
+			.mapToLong(RoomUsageSnapshot::occupiedMinutes)
+			.sum();
+		long idleMinutes = filteredUsage
+			.stream()
+			.mapToLong(RoomUsageSnapshot::idleMinutes)
+			.sum();
+		double averageUtilization = filteredUsage.isEmpty()
+			? 0.0
+			: filteredUsage
+				.stream()
+				.mapToDouble(RoomUsageSnapshot::utilizationFraction)
+				.average()
+				.orElse(0.0);
+		int totalUsers = users.size();
+		int totalRooms = rooms.size();
+		int schedulesToday = (int) bookings
+			.stream()
+			.filter(booking ->
+				booking.getStart().toLocalDate().equals(rangeStart)
+			)
+			.count();
+		int currentCapacity = bookings
+			.stream()
+			.filter(booking -> !booking.getStart().isAfter(now))
+			.filter(booking -> booking.getEnd().isAfter(now))
+			.mapToInt(booking -> booking.getRoom().getCapacity())
+			.sum();
+		int maxCapacity = rooms.stream().mapToInt(Room::getCapacity).sum();
+		int schedulesCreatedToday = (int) auditEntries
+			.stream()
+			.filter(
+				entry ->
+					entry.getTargetType() == AuditLogEntry.TargetType.BOOKING
+			)
+			.filter(entry -> "CREATE".equalsIgnoreCase(entry.getAction()))
+			.filter(entry ->
+				entry.getOccurredAt().toLocalDate().equals(rangeStart)
+			)
+			.count();
+		return new DashboardMetrics(
+			rangeStart,
+			rangeEnd,
+			upcoming,
+			pendingApprovals,
+			Math.max(occupiedMinutes, 0L),
+			Math.max(idleMinutes, 0L),
+			averageUtilization,
+			totalUsers,
+			totalRooms,
+			schedulesToday,
+			schedulesCreatedToday,
+			Math.max(currentCapacity, 0),
+			Math.max(maxCapacity, 0)
+		);
 	}
 
 	public void clearNotifications(User actingUser) {

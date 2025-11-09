@@ -23,7 +23,9 @@ import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
+import javafx.geometry.VPos;
 import javafx.scene.Scene;
+import javafx.scene.chart.PieChart;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
@@ -50,6 +52,7 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -69,6 +72,7 @@ import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.persistence.FileManager;
 import scheduler.service.BulkCancellationResult;
+import scheduler.service.DashboardMetrics;
 import scheduler.service.SchedulerSystem;
 import scheduler.service.bulk.BulkImportResult;
 import scheduler.user.User;
@@ -124,6 +128,11 @@ public final class SchedulerApp extends Application {
 	> usageDetailItems = FXCollections.observableArrayList();
 	private final ObservableList<String> usageAlertItems =
 		FXCollections.observableArrayList();
+	private final ObservableList<Booking> dashboardUpcomingItems =
+		FXCollections.observableArrayList();
+	private final ObservableList<
+		DashboardMetrics.PendingApproval
+	> dashboardPendingItems = FXCollections.observableArrayList();
 
 	private Label statusLabel;
 	private Label bookingAuditPlaceholder;
@@ -144,6 +153,23 @@ public final class SchedulerApp extends Application {
 	private LocalDate usageEndDateValue;
 	private LocalTime usageStartTimeValue;
 	private LocalTime usageEndTimeValue;
+	private Label dashboardRangeLabel;
+	private Label dashboardUpcomingCountLabel;
+	private Label dashboardPendingCountLabel;
+	private Label dashboardUtilizationLabel;
+	private Label dashboardUserCountLabel;
+	private Label dashboardRoomCountLabel;
+	private Label dashboardTodayBookingsLabel;
+	private Label dashboardTodayCreatedLabel;
+	private Label dashboardCapacityLabel;
+	private Label dashboardUtilizationDetailLabel;
+	private ListView<Booking> dashboardUpcomingList;
+	private ListView<DashboardMetrics.PendingApproval> dashboardPendingList;
+	private Label dashboardUpcomingPlaceholder;
+	private Label dashboardPendingPlaceholder;
+	private PieChart utilizationPieChart;
+	private PieChart.Data dashboardBookedSlice;
+	private PieChart.Data dashboardIdleSlice;
 
 	@Override
 	public void start(Stage stage) {
@@ -558,10 +584,13 @@ public final class SchedulerApp extends Application {
 	private void showDashboard() {
 		BorderPane root = new BorderPane();
 		root.setPadding(new Insets(12));
+		root.setStyle("-fx-background-color: #f5f5f5;");
 
 		root.setTop(buildHeader());
 
 		TabPane tabPane = new TabPane();
+		tabPane.setStyle("-fx-background-color: transparent;");
+		tabPane.getTabs().add(buildDashboardTab());
 		tabPane.getTabs().add(buildRoomsTab());
 		tabPane.getTabs().add(buildBookingsTab());
 		tabPane.getTabs().add(buildUsageTab());
@@ -608,6 +637,239 @@ public final class SchedulerApp extends Application {
 
 		header.getChildren().addAll(userLabel, logout, exit);
 		return header;
+	}
+
+	private Tab buildDashboardTab() {
+		VBox root = new VBox(24);
+		root.setPadding(new Insets(18, 18, 24, 18));
+		root.setStyle("-fx-background-color: transparent;");
+
+		dashboardRangeLabel = new Label("Overview");
+		dashboardRangeLabel.setStyle(
+			"-fx-text-fill: #111111; -fx-font-size: 14px; -fx-font-weight: bold;"
+		);
+		root.getChildren().add(dashboardRangeLabel);
+
+		dashboardUpcomingCountLabel = createMetricValueLabel();
+		dashboardPendingCountLabel = createMetricValueLabel();
+		dashboardUtilizationLabel = createMetricValueLabel();
+		dashboardUserCountLabel = createMetricValueLabel();
+		dashboardRoomCountLabel = createMetricValueLabel();
+		dashboardTodayBookingsLabel = createMetricValueLabel();
+		dashboardTodayCreatedLabel = createMetricValueLabel();
+		dashboardCapacityLabel = createMetricValueLabel();
+
+		FlowPane statRow = new FlowPane();
+		statRow.setHgap(16);
+		statRow.setVgap(16);
+		statRow.setPrefWrapLength(960);
+		statRow.setRowValignment(VPos.TOP);
+		statRow
+			.getChildren()
+			.addAll(
+				createStatCard(
+					"Upcoming bookings",
+					dashboardUpcomingCountLabel,
+					"Next 7 days"
+				),
+				createStatCard(
+					"Pending approvals",
+					dashboardPendingCountLabel,
+					"Invites awaiting action"
+				),
+				createStatCard(
+					"Utilization",
+					dashboardUtilizationLabel,
+					"Average (7-day window)"
+				)
+			);
+		switch (currentUser.getRole()) {
+			case ADMIN -> {
+				statRow
+					.getChildren()
+					.add(
+						createStatCard(
+							"Total users",
+							dashboardUserCountLabel,
+							"Active accounts"
+						)
+					);
+				statRow
+					.getChildren()
+					.add(
+						createStatCard(
+							"Total rooms",
+							dashboardRoomCountLabel,
+							"Rooms managed"
+						)
+					);
+				statRow
+					.getChildren()
+					.add(
+						createStatCard(
+							"Schedules today",
+							dashboardTodayBookingsLabel,
+							"Bookings happening today"
+						)
+					);
+				statRow
+					.getChildren()
+					.add(
+						createStatCard(
+							"Capacity in use",
+							dashboardCapacityLabel,
+							"Current vs total capacity"
+						)
+					);
+			}
+			case SCHEDULER -> {
+				statRow
+					.getChildren()
+					.add(
+						createStatCard(
+							"Total rooms",
+							dashboardRoomCountLabel,
+							"Rooms managed"
+						)
+					);
+				statRow
+					.getChildren()
+					.add(
+						createStatCard(
+							"Schedules today",
+							dashboardTodayBookingsLabel,
+							"Bookings happening today"
+						)
+					);
+				statRow
+					.getChildren()
+					.add(
+						createStatCard(
+							"Schedules created today",
+							dashboardTodayCreatedLabel,
+							"New bookings logged"
+						)
+					);
+				statRow
+					.getChildren()
+					.add(
+						createStatCard(
+							"Capacity in use",
+							dashboardCapacityLabel,
+							"Current vs total capacity"
+						)
+					);
+			}
+			case MEMBER, GUEST -> {
+				// Members and guests keep the base cards only.
+			}
+		}
+		root.getChildren().add(statRow);
+
+		HBox contentRow = new HBox(16);
+		contentRow.setAlignment(javafx.geometry.Pos.TOP_LEFT);
+
+		VBox upcomingCard = createContentCard("Upcoming schedule");
+		dashboardUpcomingPlaceholder = createDashboardPlaceholder(
+			"No upcoming bookings in the next 7 days."
+		);
+		dashboardUpcomingList = new ListView<>(dashboardUpcomingItems);
+		dashboardUpcomingList.setPlaceholder(dashboardUpcomingPlaceholder);
+		configureDashboardListView(dashboardUpcomingList);
+		dashboardUpcomingList.setCellFactory(list ->
+			new ListCell<>() {
+				@Override
+				protected void updateItem(Booking item, boolean empty) {
+					super.updateItem(item, empty);
+					if (empty || item == null) {
+						setText(null);
+						setGraphic(null);
+						return;
+					}
+					StringBuilder builder = new StringBuilder();
+					builder.append(bookingDisplayName(item));
+					builder.append(System.lineSeparator());
+					builder
+						.append(item.getRoom().getName())
+						.append(" - Owner: ")
+						.append(item.getBookedBy());
+					setText(builder.toString());
+					setGraphic(null);
+					setStyle(
+						"-fx-text-fill: #111111; -fx-padding: 6 0 6 0; -fx-background-color: transparent;"
+					);
+				}
+			}
+		);
+		VBox.setVgrow(dashboardUpcomingList, Priority.ALWAYS);
+		upcomingCard.getChildren().add(dashboardUpcomingList);
+		HBox.setHgrow(upcomingCard, Priority.ALWAYS);
+
+		VBox pendingCard = createContentCard("Pending approvals");
+		dashboardPendingPlaceholder = createDashboardPlaceholder(
+			"No pending approvals right now."
+		);
+		dashboardPendingList = new ListView<>(dashboardPendingItems);
+		dashboardPendingList.setPlaceholder(dashboardPendingPlaceholder);
+		configureDashboardListView(dashboardPendingList);
+		dashboardPendingList.setCellFactory(list ->
+			new ListCell<>() {
+				@Override
+				protected void updateItem(
+					DashboardMetrics.PendingApproval item,
+					boolean empty
+				) {
+					super.updateItem(item, empty);
+					if (empty || item == null) {
+						setText(null);
+						setGraphic(null);
+						return;
+					}
+					setText(describePending(item));
+					setGraphic(null);
+					setStyle(
+						"-fx-text-fill: #111111; -fx-padding: 6 0 6 0; -fx-background-color: transparent;"
+					);
+				}
+			}
+		);
+		VBox.setVgrow(dashboardPendingList, Priority.ALWAYS);
+		pendingCard.getChildren().add(dashboardPendingList);
+		HBox.setHgrow(pendingCard, Priority.ALWAYS);
+
+		VBox chartCard = createContentCard("Utilization mix");
+		utilizationPieChart = new PieChart();
+		dashboardBookedSlice = new PieChart.Data("Booked", 0);
+		dashboardIdleSlice = new PieChart.Data("Idle", 0);
+		utilizationPieChart
+			.getData()
+			.setAll(dashboardBookedSlice, dashboardIdleSlice);
+		utilizationPieChart.setLegendVisible(false);
+		utilizationPieChart.setLabelsVisible(false);
+		utilizationPieChart.setClockwise(true);
+		utilizationPieChart.setStartAngle(90);
+		utilizationPieChart.setStyle("-fx-background-color: transparent;");
+		utilizationPieChart.setMinHeight(220);
+		VBox.setVgrow(utilizationPieChart, Priority.ALWAYS);
+		dashboardUtilizationDetailLabel = new Label(
+			"No utilization data for this window."
+		);
+		dashboardUtilizationDetailLabel.setStyle(
+			"-fx-text-fill: #444444; -fx-font-size: 12px;"
+		);
+		chartCard
+			.getChildren()
+			.addAll(utilizationPieChart, dashboardUtilizationDetailLabel);
+		HBox.setHgrow(chartCard, Priority.SOMETIMES);
+
+		contentRow.getChildren().addAll(upcomingCard, pendingCard, chartCard);
+		root.getChildren().add(contentRow);
+
+		Tab tab = new Tab("Overview", root);
+		tab.setClosable(false);
+		applyPieChartMonochromeStyle(utilizationPieChart);
+		refreshDashboardMetrics();
+		return tab;
 	}
 
 	private Tab buildRoomsTab() {
@@ -1570,6 +1832,7 @@ public final class SchedulerApp extends Application {
 		refreshNotifications();
 		rerunUsageAnalysis();
 		updateBulkActions();
+		refreshDashboardMetrics();
 	}
 
 	private void refreshUsers() {
@@ -1594,6 +1857,84 @@ public final class SchedulerApp extends Application {
 			notificationPlaceholder.setText("No notifications yet.");
 		} else {
 			notificationPlaceholder.setText("You're all caught up.");
+		}
+	}
+
+	private void refreshDashboardMetrics() {
+		if (
+			schedulerSystem == null ||
+			currentUser == null ||
+			dashboardUpcomingCountLabel == null
+		) {
+			return;
+		}
+		DashboardMetrics metrics = schedulerSystem.getDashboardMetrics(
+			currentUser
+		);
+		if (dashboardRangeLabel != null) {
+			String rangeText =
+				"Window: " +
+				metrics.rangeStart().format(DISPLAY_DATE_FORMAT) +
+				" -> " +
+				metrics.rangeEnd().format(DISPLAY_DATE_FORMAT);
+			dashboardRangeLabel.setText(rangeText);
+		}
+		dashboardUpcomingCountLabel.setText(
+			Integer.toString(metrics.upcomingCount())
+		);
+		dashboardPendingCountLabel.setText(
+			Integer.toString(metrics.pendingCount())
+		);
+		dashboardUtilizationLabel.setText(
+			formatPercentage(metrics.averageUtilization())
+		);
+		dashboardUpcomingItems.setAll(metrics.upcomingBookings());
+		dashboardPendingItems.setAll(metrics.pendingApprovals());
+		long bookedMinutes = metrics.occupiedMinutes();
+		long idleMinutes = metrics.idleMinutes();
+		long totalMinutes = bookedMinutes + idleMinutes;
+		if (dashboardUserCountLabel != null) {
+			dashboardUserCountLabel.setText(
+				Integer.toString(metrics.totalUsers())
+			);
+		}
+		if (dashboardRoomCountLabel != null) {
+			dashboardRoomCountLabel.setText(
+				Integer.toString(metrics.totalRooms())
+			);
+		}
+		if (dashboardTodayBookingsLabel != null) {
+			dashboardTodayBookingsLabel.setText(
+				Integer.toString(metrics.schedulesToday())
+			);
+		}
+		if (dashboardTodayCreatedLabel != null) {
+			dashboardTodayCreatedLabel.setText(
+				Integer.toString(metrics.schedulesCreatedToday())
+			);
+		}
+		if (dashboardCapacityLabel != null) {
+			String capacityText =
+				metrics.currentCapacity() + " / " + metrics.maxCapacity();
+			dashboardCapacityLabel.setText(capacityText);
+		}
+		if (dashboardUtilizationDetailLabel != null) {
+			String detail = totalMinutes <= 0
+				? "No utilization data for this window."
+				: "Booked " +
+				formatDurationMinutes(bookedMinutes) +
+				" - Idle " +
+				formatDurationMinutes(idleMinutes);
+			dashboardUtilizationDetailLabel.setText(detail);
+		}
+		if (dashboardBookedSlice != null) {
+			dashboardBookedSlice.setPieValue(Math.max(bookedMinutes, 0L));
+		}
+		if (dashboardIdleSlice != null) {
+			dashboardIdleSlice.setPieValue(Math.max(idleMinutes, 0L));
+		}
+		if (utilizationPieChart != null) {
+			applyPieChartMonochromeStyle(utilizationPieChart);
 		}
 	}
 
@@ -1848,6 +2189,122 @@ public final class SchedulerApp extends Application {
 			return String.format(Locale.ROOT, "%.0f%%", percentage);
 		}
 		return String.format(Locale.ROOT, "%.1f%%", percentage);
+	}
+
+	private Label createMetricValueLabel() {
+		Label value = new Label("--");
+		value.setStyle(
+			"-fx-text-fill: #000000; -fx-font-size: 32px; -fx-font-weight: bold;"
+		);
+		return value;
+	}
+
+	private VBox createStatCard(
+		String title,
+		Label valueLabel,
+		String subtitle
+	) {
+		Label heading = new Label(title);
+		heading.setStyle(
+			"-fx-text-fill: #111111; -fx-font-size: 12px; -fx-font-weight: bold;"
+		);
+		Label caption = new Label(subtitle);
+		caption.setStyle("-fx-text-fill: #666666; -fx-font-size: 12px;");
+		VBox card = new VBox(8, heading, valueLabel, caption);
+		card.setPadding(new Insets(18));
+		card.setStyle(
+			"-fx-background-color: #ffffff;" +
+			"-fx-border-color: #000000;" +
+			"-fx-border-width: 1;" +
+			"-fx-background-radius: 0;" +
+			"-fx-border-radius: 0;" +
+			"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 18, 0, 0, 8);"
+		);
+		card.setMinWidth(220);
+		return card;
+	}
+
+	private VBox createContentCard(String title) {
+		Label heading = new Label(title);
+		heading.setStyle(
+			"-fx-text-fill: #000000; -fx-font-size: 14px; -fx-font-weight: bold;"
+		);
+		VBox container = new VBox(12);
+		container.setPadding(new Insets(18));
+		container.setStyle(
+			"-fx-background-color: #ffffff;" +
+			"-fx-border-color: #000000;" +
+			"-fx-border-width: 1;" +
+			"-fx-background-radius: 0;" +
+			"-fx-border-radius: 0;" +
+			"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 18, 0, 0, 8);"
+		);
+		container.getChildren().add(heading);
+		return container;
+	}
+
+	private Label createDashboardPlaceholder(String message) {
+		Label placeholder = new Label(message);
+		placeholder.setStyle("-fx-text-fill: #666666; -fx-font-size: 12px;");
+		placeholder.setWrapText(true);
+		return placeholder;
+	}
+
+	private void configureDashboardListView(ListView<?> list) {
+		list.setPrefHeight(260);
+		list.setFocusTraversable(false);
+		list.setStyle(
+			"-fx-background-color: transparent;" +
+			"-fx-control-inner-background: #ffffff;" +
+			"-fx-border-color: transparent;" +
+			"-fx-selection-bar: #111111;" +
+			"-fx-selection-bar-text: #ffffff;"
+		);
+	}
+
+	private void applyPieChartMonochromeStyle(PieChart chart) {
+		if (chart == null) {
+			return;
+		}
+		Platform.runLater(() -> {
+			String[] palette = { "#111111", "#666666", "#b0b0b0", "#dedede" };
+			int index = 0;
+			for (PieChart.Data slice : chart.getData()) {
+				if (slice.getNode() != null) {
+					String color = palette[index % palette.length];
+					slice.getNode().setStyle("-fx-pie-color: " + color + ";");
+				}
+				index++;
+			}
+		});
+	}
+
+	private String describePending(DashboardMetrics.PendingApproval entry) {
+		StringBuilder builder = new StringBuilder();
+		if (entry.awaitingUserResponse()) {
+			builder.append("Awaiting your response");
+		} else {
+			builder
+				.append(entry.pendingCount())
+				.append(" pending ")
+				.append(entry.pendingCount() == 1 ? "approval" : "approvals");
+		}
+		builder.append(System.lineSeparator());
+		builder.append(bookingDisplayName(entry.booking()));
+		String owner = entry.booking().getBookedBy();
+		if (
+			entry.awaitingUserResponse() &&
+			currentUser != null &&
+			owner.equalsIgnoreCase(currentUser.getUsername())
+		) {
+			return builder.toString();
+		}
+		builder.append(System.lineSeparator());
+		builder.append(
+			entry.awaitingUserResponse() ? "Organized by " : "Owner: "
+		);
+		builder.append(owner);
+		return builder.toString();
 	}
 
 	private void handleExport(String extension, String description) {
