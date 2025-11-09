@@ -35,7 +35,6 @@ import scheduler.model.RoomUsageSnapshot;
 import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.notification.NotificationService;
-import scheduler.persistence.FileManager;
 import scheduler.service.bulk.BulkImportResult;
 import scheduler.service.bulk.BulkScheduleIO;
 import scheduler.user.Admin;
@@ -50,7 +49,7 @@ import scheduler.util.ConflictChecker;
  */
 public final class SchedulerSystem {
 
-	private final FileManager fileManager;
+	private final Database fileManager;
 	private final List<User> users;
 	private final List<Room> rooms;
 	private final List<Booking> bookings;
@@ -89,12 +88,12 @@ public final class SchedulerSystem {
 	private static final int DASHBOARD_PENDING_LIMIT = 8;
 	private static final Field USER_PASSWORD_FIELD = initPasswordField();
 
-	public SchedulerSystem(FileManager fileManager) {
+	public SchedulerSystem(Database fileManager) {
 		this(fileManager, NotificationService.createDefault());
 	}
 
 	public SchedulerSystem(
-		FileManager fileManager,
+		Database fileManager,
 		NotificationService notificationService
 	) {
 		this.fileManager = Objects.requireNonNull(fileManager, "fileManager");

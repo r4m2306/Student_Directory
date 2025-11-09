@@ -1,4 +1,4 @@
-package scheduler.persistence;
+package scheduler.service;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -35,7 +35,7 @@ import scheduler.user.User;
 /**
  * Persists users, rooms, and bookings using an embedded SQLite database.
  */
-public final class FileManager {
+public final class Database {
 
 	private static final String DATABASE_NAME = "scheduler.db";
 
@@ -43,11 +43,11 @@ public final class FileManager {
 	private final Path databaseFile;
 	private final String jdbcUrl;
 
-	public FileManager() {
+	public Database() {
 		this(Paths.get("data"));
 	}
 
-	public FileManager(Path dataDirectory) {
+	public Database(Path dataDirectory) {
 		this.dataDirectory = dataDirectory;
 		ensureDirectory();
 		this.databaseFile = dataDirectory.resolve(DATABASE_NAME);

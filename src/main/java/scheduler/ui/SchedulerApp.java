@@ -5,7 +5,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
-import scheduler.persistence.FileManager;
+import scheduler.service.Database;
 import scheduler.service.SchedulerSystem;
 import scheduler.user.User;
 import scheduler.util.Logger;
@@ -24,7 +24,7 @@ public final class SchedulerApp extends Application {
 
 	@Override
 	public void start(Stage stage) {
-		schedulerSystem = new SchedulerSystem(new FileManager());
+		schedulerSystem = new SchedulerSystem(new Database());
 		primaryStage = stage;
 		primaryStage.setTitle("Scheduler System");
 		primaryStage.setMinWidth(1440);
