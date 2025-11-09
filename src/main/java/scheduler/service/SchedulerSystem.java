@@ -35,6 +35,7 @@ import scheduler.model.RoomUsageSnapshot;
 import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.notification.NotificationService;
+import scheduler.service.bulk.BulkCancellationResult;
 import scheduler.service.bulk.BulkImportResult;
 import scheduler.service.bulk.BulkScheduleIO;
 import scheduler.user.Admin;

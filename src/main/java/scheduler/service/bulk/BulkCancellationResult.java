@@ -1,4 +1,4 @@
-package scheduler.service;
+package scheduler.service.bulk;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
