@@ -5,7 +5,7 @@
 			"type": "java",
 			"name": "Run",
 			"request": "launch",
-			"mainClass": "scheduler.ui.GuiLauncher",
+			"mainClass": "scheduler.Main",
 			"projectName": "Scheduler",
 			"classPaths": [
 				"${workspaceFolder}/out",

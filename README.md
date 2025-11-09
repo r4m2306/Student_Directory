@@ -41,7 +41,7 @@ java -cp out scheduler.Main
 
 ```pwsh
 $modulePath = "$env:JAVAFX_HOME/lib"
-java --module-path $modulePath --add-modules "javafx.controls,javafx.fxml" -cp out scheduler.ui.GuiLauncher
+java --module-path $modulePath --add-modules "javafx.controls,javafx.fxml" -cp out scheduler.Main
 ```
 
 Set `$modulePath` to `lib/javafx` if you copied the SDK into the repository.

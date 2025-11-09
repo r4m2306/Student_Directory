@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
-import javafx.animation.RotateTransition;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -24,6 +23,8 @@ import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.VPos;
+import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.chart.PieChart;
 import javafx.scene.control.Alert;
@@ -38,8 +39,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SelectionMode;
-import javafx.scene.control.Separator;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
@@ -47,10 +48,8 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToolBar;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
@@ -60,7 +59,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
-import javafx.util.Duration;
 import scheduler.Role;
 import scheduler.model.AttendanceSnapshot;
 import scheduler.model.AuditLogEntry;
@@ -95,6 +93,7 @@ public final class SchedulerApp extends Application {
 
 	private SchedulerSystem schedulerSystem;
 	private Stage primaryStage;
+	private Scene primaryScene;
 	private User currentUser;
 
 	private TableView<Room> roomTable;
@@ -172,11 +171,28 @@ public final class SchedulerApp extends Application {
 	private PieChart.Data dashboardBookedSlice;
 	private PieChart.Data dashboardIdleSlice;
 
+	private static final String APP_BACKGROUND_STYLE =
+		"-fx-background-color: #f5f5f5;";
+	private static final String CARD_STYLE =
+		"-fx-background-color: #ffffff;" +
+		"-fx-border-color: #111111;" +
+		"-fx-border-width: 1;" +
+		"-fx-background-radius: 0;" +
+		"-fx-border-radius: 0;" +
+		"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 16, 0, 0, 6);";
+	private static final String CARD_HEADER_STYLE =
+		"-fx-text-fill: #111111; -fx-font-size: 14px; -fx-font-weight: bold;";
+	private static final String CARD_CAPTION_STYLE =
+		"-fx-text-fill: #666666; -fx-font-size: 12px;";
+	private static final Insets CARD_PADDING = new Insets(18);
+
 	@Override
 	public void start(Stage stage) {
 		schedulerSystem = new SchedulerSystem(new FileManager());
 		primaryStage = stage;
 		primaryStage.setTitle("Scheduler System");
+		primaryStage.setMinWidth(1440);
+		primaryStage.setMinHeight(1000);
 
 		// Set window icon to calendar
 		try {
@@ -193,215 +209,36 @@ public final class SchedulerApp extends Application {
 	}
 
 	private void showLoginScene() {
-		// Main container with gradient background and image overlay
 		BorderPane root = new BorderPane();
+		root.setPadding(new Insets(32));
+		root.setStyle(APP_BACKGROUND_STYLE);
 
-		// Use the correct approach for JavaFX CSS background images
-		root.setStyle(
-			"-fx-background-color: linear-gradient(to bottom, #f2f3f4, #f2f3f4);" +
-			"-fx-background-image: url('/images/background.png');" +
-			"-fx-background-size: cover;" +
-			"-fx-background-position: center;" +
-			"-fx-background-repeat: no-repeat;"
-		);
+		VBox introCard = buildLoginIntroCard();
+		StackPane formStack = createLoginPanel();
+		formStack.setMaxWidth(Double.MAX_VALUE);
 
-		LOG.debug(
-			"Applied background style with image: %s",
-			"/images/background.png"
-		);
+		FlowPane layout = new FlowPane(32, 32);
+		layout.setAlignment(javafx.geometry.Pos.CENTER);
+		layout.setRowValignment(VPos.TOP);
+		layout.setPrefWrapLength(900);
+		layout.getChildren().addAll(introCard, formStack);
+		FlowPane.setMargin(introCard, new Insets(16));
+		FlowPane.setMargin(formStack, new Insets(16));
 
-		// Option 2: If you want to use the image as a full background cover instead:
-		// root.setStyle("-fx-background-image: url('/images/background.jpg');" +
-		//               "-fx-background-size: cover;" +
-		//               "-fx-background-position: center;");
+		ScrollPane scroller = wrapInScroll(layout);
+		scroller.setFitToHeight(true);
+		scroller.setPadding(Insets.EMPTY);
+		root.setCenter(scroller);
 
-		// Left side - Inspiration and tips panel
-		VBox leftPanel = createLeftPanel();
-
-		// Right side - Login form panel
-		VBox rightPanel = createLoginPanel();
-
-		root.setLeft(leftPanel);
-		root.setRight(rightPanel);
-
-		// Header with app title
-		HBox header = createHeader();
-		root.setTop(header);
-
-		Scene scene = new Scene(root, 1400, 800);
-		primaryStage.setScene(scene);
-		primaryStage.setMinWidth(1400);
-		primaryStage.setMinHeight(800);
+		setSceneRoot(root);
 	}
 
-	private HBox createHeader() {
-		HBox header = new HBox(10);
-		header.setPadding(new Insets(20));
-		header.setStyle("-fx-background-color: rgba(255, 255, 255, 0.9);");
-
-		// App calendar icon
-		ImageView icon = new ImageView();
-		try {
-			icon.setImage(
-				new Image(
-					getClass().getResourceAsStream("/images/icons/calendar.png")
-				)
-			);
-			icon.setFitWidth(24);
-			icon.setFitHeight(24);
-			icon.setPreserveRatio(true);
-
-			RotateTransition swingAnimation = new RotateTransition(
-				Duration.seconds(2),
-				icon
-			);
-			swingAnimation.setFromAngle(-15); // Swing left 15 degrees
-			swingAnimation.setToAngle(15); // Swing right 15 degrees
-			swingAnimation.setAutoReverse(true); // Swing back
-			swingAnimation.setCycleCount(RotateTransition.INDEFINITE); // Loop forever
-			swingAnimation.play(); // Start the animation
-		} catch (Exception e) {
-			LOG.warn("Could not load calendar icon: %s", e.getMessage());
-			// Fallback to text if image fails to load
-			Label fallback = new Label("📅");
-			fallback.setStyle("-fx-font-size: 24px;");
-			header.getChildren().add(fallback);
-		}
-
-		// App title
-		Label title = new Label("Scheduler System");
-		title.setStyle(
-			"-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #1976d2;"
-		);
-
-		// Student Edition subtitle
-		Label subtitle = new Label("Student Edition");
-		subtitle.setStyle("-fx-font-size: 14px; -fx-text-fill: #666;");
-
-		header.getChildren().addAll(icon, title, subtitle);
-		return header;
-	}
-
-	private VBox createLeftPanel() {
-		VBox leftPanel = new VBox(30);
-		leftPanel.setPadding(new Insets(50, 40, 50, 50));
-		leftPanel.setPrefWidth(500);
-
-		// Add decorative background elements from image file
-		// leftPanel.setStyle("-fx-background-image: url('/images/notes-bg.png');" +
-		//                    "-fx-background-repeat: repeat;" +
-		//                    "-fx-background-size: auto;");
-
-		// Temporary: Use a simple background color until you add notes-bg.png
-		leftPanel.setStyle("-fx-background-color: rgba(255, 255, 255, 0.1);");
-
-		// Daily Inspiration section
-		VBox inspirationBox = new VBox(15);
-		inspirationBox.setStyle(
-			"-fx-background-color: rgba(255, 255, 255, 0.95); " +
-			"-fx-background-radius: 15; -fx-padding: 25;" +
-			"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 2);" +
-			"-fx-border-color: rgba(25, 118, 210, 0.1);" +
-			"-fx-border-width: 1; -fx-border-radius: 15;"
-		);
-
-		HBox inspirationHeader = new HBox(10);
-		ImageView inspirationIcon = new ImageView();
-		try {
-			inspirationIcon.setImage(
-				new Image(
-					getClass()
-						.getResourceAsStream("/images/icons/lightbulb.png")
-				)
-			);
-			inspirationIcon.setFitWidth(20);
-			inspirationIcon.setFitHeight(20);
-			inspirationIcon.setPreserveRatio(true);
-		} catch (Exception e) {
-			LOG.warn("Could not load lightbulb icon: %s", e.getMessage());
-		}
-		Label inspirationTitle = new Label("Daily Inspiration");
-		inspirationTitle.setStyle(
-			"-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #1976d2;"
-		);
-		inspirationHeader
-			.getChildren()
-			.addAll(inspirationIcon, inspirationTitle);
-
-		Label quote = new Label(
-			"\"Success is the sum of small efforts repeated day in and day out.\""
-		);
-		quote.setStyle(
-			"-fx-font-size: 14px; -fx-text-fill: #333; -fx-wrap-text: true;"
-		);
-		quote.setWrapText(true);
-
-		Label author = new Label("— Robert Collier");
-		author.setStyle(
-			"-fx-font-size: 12px; -fx-text-fill: #666; -fx-font-style: italic;"
-		);
-
-		inspirationBox.getChildren().addAll(inspirationHeader, quote, author);
-
-		// Study Smart section
-		VBox studyBox = new VBox(15);
-		studyBox.setStyle(
-			"-fx-background-color: rgba(100, 181, 246, 0.25); " +
-			"-fx-background-radius: 15; -fx-padding: 25;" +
-			"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 2);" +
-			"-fx-border-color: rgba(100, 181, 246, 0.3);" +
-			"-fx-border-width: 1; -fx-border-radius: 15;"
-		);
-
-		HBox studyHeader = new HBox(10);
-		ImageView studyIcon = new ImageView();
-		try {
-			studyIcon.setImage(
-				new Image(
-					getClass()
-						.getResourceAsStream("/images/icons/brainstorm.png")
-				)
-			);
-			studyIcon.setFitWidth(20);
-			studyIcon.setFitHeight(20);
-			studyIcon.setPreserveRatio(true);
-		} catch (Exception e) {
-			LOG.warn("Could not load brainstorm icon: %s", e.getMessage());
-		}
-		Label studyTitle = new Label("Study Smart");
-		studyTitle.setStyle(
-			"-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #1976d2;"
-		);
-		studyHeader.getChildren().addAll(studyIcon, studyTitle);
-
-		VBox tipsList = new VBox(8);
-		String[] tips = {
-			"• Plan your week every Sunday",
-			"• Take breaks every 25 minutes",
-			"• Review notes within 24 hours",
-		};
-
-		for (String tip : tips) {
-			Label tipLabel = new Label(tip);
-			tipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #444;");
-			tipsList.getChildren().add(tipLabel);
-		}
-
-		studyBox.getChildren().addAll(studyHeader, tipsList);
-
-		leftPanel.getChildren().addAll(inspirationBox, studyBox);
-		return leftPanel;
-	}
-
-	private VBox createLoginPanel() {
-		VBox rightPanel = new VBox();
-		rightPanel.setPadding(new Insets(30));
-		rightPanel.setPrefWidth(600);
-		rightPanel.setMinWidth(500);
-		rightPanel.setMaxWidth(700);
-		rightPanel.setAlignment(javafx.geometry.Pos.CENTER);
-
+	private StackPane createLoginPanel() {
 		StackPane formContainer = new StackPane();
+		formContainer.setAlignment(javafx.geometry.Pos.TOP_LEFT);
+		formContainer.setPrefWidth(440);
+		formContainer.setMaxWidth(460);
+
 		final VBox[] loginHolder = new VBox[1];
 		final VBox[] registerHolder = new VBox[1];
 		Runnable showLogin = () -> swapForms(loginHolder[0], registerHolder[0]);
@@ -411,85 +248,120 @@ public final class SchedulerApp extends Application {
 		registerHolder[0] = buildRegisterForm(showLogin);
 		formContainer.getChildren().addAll(registerHolder[0], loginHolder[0]);
 		swapForms(loginHolder[0], registerHolder[0]);
-		rightPanel.getChildren().add(formContainer);
-		return rightPanel;
+		return formContainer;
+	}
+
+	private VBox buildLoginIntroCard() {
+		Label headline = new Label("Plan with confidence");
+		headline.setStyle(
+			"-fx-text-fill: #111111; -fx-font-size: 18px; -fx-font-weight: bold;"
+		);
+
+		Label blurb = new Label(
+			"Keep bookings, rooms, and attendance aligned from a single dashboard."
+		);
+		blurb.setStyle("-fx-text-fill: #333333; -fx-font-size: 12px;");
+		blurb.setWrapText(true);
+		blurb.setMaxWidth(280);
+
+		Label pointOne = new Label("• Review upcoming schedules at a glance");
+		Label pointTwo = new Label("• Coordinate rooms without conflicts");
+		Label pointThree = new Label(
+			"• Track invites, RSVPs, and audit trails"
+		);
+		for (Label point : List.of(pointOne, pointTwo, pointThree)) {
+			point.setStyle("-fx-text-fill: #555555; -fx-font-size: 12px;");
+			point.setWrapText(true);
+		}
+
+		Label footer = new Label("Sign in to stay on top of every booking.");
+		footer.setStyle("-fx-text-fill: #333333; -fx-font-size: 12px;");
+		footer.setWrapText(true);
+
+		VBox content = new VBox(
+			16,
+			headline,
+			blurb,
+			pointOne,
+			pointTwo,
+			pointThree,
+			footer
+		);
+		content.setFillWidth(true);
+
+		VBox card = createCard("Scheduler System", content);
+		card.setPrefWidth(340);
+		card.setMaxWidth(360);
+		return card;
 	}
 
 	private VBox buildLoginForm(Runnable showRegister) {
-		VBox loginForm = new VBox(30);
-		loginForm.setStyle(
-			"-fx-background-color: white; -fx-background-radius: 20; " +
-			"-fx-padding: 50; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 10, 0, 0, 5);"
-		);
-		loginForm.setMaxWidth(500);
-		loginForm.setMinWidth(400);
-		loginForm.setPrefWidth(450);
-		loginForm.setAlignment(javafx.geometry.Pos.CENTER);
+		final String baseFieldStyle =
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #111111; " +
+			"-fx-border-width: 1; -fx-background-color: #ffffff; -fx-background-radius: 0; -fx-border-radius: 0;";
+		final String focusFieldStyle =
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #000000; " +
+			"-fx-border-width: 2; -fx-background-color: #f7f7f7; -fx-background-radius: 0; -fx-border-radius: 0;";
+		final String errorFieldStyle =
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #b3261e; " +
+			"-fx-border-width: 1.5; -fx-background-color: #ffffff; -fx-background-radius: 0; -fx-border-radius: 0;";
 
-		VBox headerSection = createAuthHeader(
-			"Sign in",
-			"Welcome to your creative study space"
-		);
+		Label subtitle = new Label("Access your schedules and notifications.");
+		subtitle.setStyle("-fx-text-fill: #333333; -fx-font-size: 12px;");
+		subtitle.setWrapText(true);
 
-		VBox inputSection = new VBox(20);
-
-		String baseFieldStyle =
-			"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
-			"-fx-border-radius: 8; -fx-background-radius: 8;";
-
-		VBox usernameGroup = new VBox(8);
-		Label usernameLabel = new Label("Username or Email");
+		Label usernameLabel = new Label("Username or email");
 		usernameLabel.setStyle(
-			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+			"-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"
 		);
 		TextField usernameField = new TextField();
 		usernameField.setPromptText("Enter your username or email");
 		usernameField.setStyle(baseFieldStyle);
-		usernameField.setPrefHeight(55);
+		usernameField.setPrefHeight(44);
 		usernameField.setMaxWidth(Double.MAX_VALUE);
-		usernameGroup.getChildren().addAll(usernameLabel, usernameField);
+		VBox usernameGroup = new VBox(6, usernameLabel, usernameField);
+		usernameGroup.setFillWidth(true);
 
-		VBox passwordGroup = new VBox(8);
 		Label passwordLabel = new Label("Password");
 		passwordLabel.setStyle(
-			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+			"-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"
 		);
 		PasswordField passwordField = new PasswordField();
 		passwordField.setPromptText("Enter your password");
 		passwordField.setStyle(baseFieldStyle);
-		passwordField.setPrefHeight(55);
+		passwordField.setPrefHeight(44);
 		passwordField.setMaxWidth(Double.MAX_VALUE);
-		passwordGroup.getChildren().addAll(passwordLabel, passwordField);
+		VBox passwordGroup = new VBox(6, passwordLabel, passwordField);
+		passwordGroup.setFillWidth(true);
 
-		inputSection.getChildren().addAll(usernameGroup, passwordGroup);
+		VBox inputSection = new VBox(12, usernameGroup, passwordGroup);
+		inputSection.setFillWidth(true);
 
-		Button loginButton = new Button("Login to Your Study Hub");
+		Button loginButton = new Button("Sign In");
 		loginButton.setDefaultButton(true);
 		loginButton.setStyle(
-			"-fx-background-color: #4285f4; -fx-text-fill: white; " +
-			"-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 18; " +
-			"-fx-background-radius: 8; -fx-cursor: hand;"
+			"-fx-background-color: #111111; -fx-text-fill: #ffffff; -fx-font-size: 14px; " +
+			"-fx-font-weight: bold; -fx-padding: 12; -fx-background-radius: 0;"
 		);
 		loginButton.setMaxWidth(Double.MAX_VALUE);
-		loginButton.setPrefHeight(60);
 
-		Button registerButton = new Button("Create a New Account");
+		Button registerButton = new Button("Create an account");
 		registerButton.setStyle(
-			"-fx-background-color: transparent; -fx-border-color: #4285f4; " +
-			"-fx-text-fill: #4285f4; -fx-font-size: 16px; -fx-font-weight: bold; " +
-			"-fx-padding: 15; -fx-border-radius: 8; -fx-background-radius: 8; -fx-cursor: hand;"
+			"-fx-background-color: transparent; -fx-border-color: #111111; -fx-border-width: 1; " +
+			"-fx-text-fill: #111111; -fx-font-size: 14px; -fx-padding: 12; -fx-background-radius: 0; -fx-border-radius: 0;"
 		);
 		registerButton.setMaxWidth(Double.MAX_VALUE);
-		registerButton.setPrefHeight(54);
+		registerButton.setFocusTraversable(false);
 
 		Label feedback = new Label();
-		feedback.setStyle("-fx-text-fill: #d32f2f; -fx-font-size: 12px;");
+		feedback.setStyle("-fx-text-fill: #b3261e; -fx-font-size: 12px;");
+		feedback.setWrapText(true);
 
 		Label bottomText = new Label(
-			"Ready to organize your academic journey?"
+			"Need an account? Create one to start booking rooms."
 		);
-		bottomText.setStyle("-fx-font-size: 12px; -fx-text-fill: #888;");
-		bottomText.setAlignment(javafx.geometry.Pos.CENTER);
+		bottomText.setStyle("-fx-text-fill: #666666; -fx-font-size: 12px;");
+		bottomText.setWrapText(true);
 
 		loginButton.setOnAction(event -> {
 			String username = usernameField.getText().trim();
@@ -500,16 +372,15 @@ public final class SchedulerApp extends Application {
 			);
 			if (authenticated.isPresent()) {
 				currentUser = authenticated.get();
+				feedback.setText("");
+				usernameField.setStyle(baseFieldStyle);
+				passwordField.setStyle(baseFieldStyle);
 				showDashboard();
 				setStatus("Logged in as " + currentUser.getUsername());
 			} else {
 				feedback.setText("Invalid credentials. Please try again.");
-				usernameField.setStyle(
-					baseFieldStyle + "; -fx-border-color: #d32f2f;"
-				);
-				passwordField.setStyle(
-					baseFieldStyle + "; -fx-border-color: #d32f2f;"
-				);
+				usernameField.setStyle(errorFieldStyle);
+				passwordField.setStyle(errorFieldStyle);
 			}
 		});
 
@@ -526,11 +397,14 @@ public final class SchedulerApp extends Application {
 			.focusedProperty()
 			.addListener((obs, oldVal, newVal) -> {
 				if (newVal) {
-					usernameField.setStyle(
-						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
-						"-fx-border-radius: 8; -fx-background-radius: 8;"
-					);
+					usernameField.setStyle(focusFieldStyle);
 					feedback.setText("");
+				} else {
+					usernameField.setStyle(
+						feedback.getText().isEmpty()
+							? baseFieldStyle
+							: errorFieldStyle
+					);
 				}
 			});
 
@@ -538,117 +412,120 @@ public final class SchedulerApp extends Application {
 			.focusedProperty()
 			.addListener((obs, oldVal, newVal) -> {
 				if (newVal) {
-					passwordField.setStyle(
-						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
-						"-fx-border-radius: 8; -fx-background-radius: 8;"
-					);
+					passwordField.setStyle(focusFieldStyle);
 					feedback.setText("");
+				} else {
+					passwordField.setStyle(
+						feedback.getText().isEmpty()
+							? baseFieldStyle
+							: errorFieldStyle
+					);
 				}
 			});
 
-		loginForm
-			.getChildren()
-			.addAll(
-				headerSection,
-				inputSection,
-				loginButton,
-				registerButton,
-				feedback,
-				bottomText
-			);
-		StackPane.setAlignment(loginForm, javafx.geometry.Pos.CENTER);
-		return loginForm;
+		VBox formContent = new VBox(
+			18,
+			subtitle,
+			inputSection,
+			loginButton,
+			registerButton,
+			feedback,
+			bottomText
+		);
+		formContent.setFillWidth(true);
+
+		VBox card = createCard("Sign In", formContent);
+		card.setPrefWidth(420);
+		card.setMaxWidth(420);
+		return card;
 	}
 
 	private VBox buildRegisterForm(Runnable showLogin) {
-		VBox registerForm = new VBox(30);
-		registerForm.setStyle(
-			"-fx-background-color: white; -fx-background-radius: 20; " +
-			"-fx-padding: 50; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 10, 0, 0, 5);"
+		final String baseFieldStyle =
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #111111; " +
+			"-fx-border-width: 1; -fx-background-color: #ffffff; -fx-background-radius: 0; -fx-border-radius: 0;";
+		final String focusFieldStyle =
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #000000; " +
+			"-fx-border-width: 2; -fx-background-color: #f7f7f7; -fx-background-radius: 0; -fx-border-radius: 0;";
+		final String errorFieldStyle =
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #b3261e; " +
+			"-fx-border-width: 1.5; -fx-background-color: #ffffff; -fx-background-radius: 0; -fx-border-radius: 0;";
+
+		Label subtitle = new Label(
+			"Create a guest account to start scheduling."
 		);
-		registerForm.setMaxWidth(500);
-		registerForm.setMinWidth(400);
-		registerForm.setPrefWidth(450);
-		registerForm.setAlignment(javafx.geometry.Pos.CENTER);
+		subtitle.setStyle("-fx-text-fill: #333333; -fx-font-size: 12px;");
+		subtitle.setWrapText(true);
 
-		VBox headerSection = createAuthHeader(
-			"Create account",
-			"Join the scheduler community"
-		);
-
-		String baseFieldStyle =
-			"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
-			"-fx-border-radius: 8; -fx-background-radius: 8;";
-
-		VBox inputSection = new VBox(20);
-
-		VBox usernameGroup = new VBox(8);
 		Label usernameLabel = new Label("Username");
 		usernameLabel.setStyle(
-			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+			"-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"
 		);
 		TextField usernameField = new TextField();
 		usernameField.setPromptText("Choose a username");
 		usernameField.setStyle(baseFieldStyle);
-		usernameField.setPrefHeight(55);
+		usernameField.setPrefHeight(44);
 		usernameField.setMaxWidth(Double.MAX_VALUE);
-		usernameGroup.getChildren().addAll(usernameLabel, usernameField);
+		VBox usernameGroup = new VBox(6, usernameLabel, usernameField);
+		usernameGroup.setFillWidth(true);
 
-		VBox passwordGroup = new VBox(8);
 		Label passwordLabel = new Label("Password");
 		passwordLabel.setStyle(
-			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+			"-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"
 		);
 		PasswordField passwordField = new PasswordField();
 		passwordField.setPromptText("Create a password");
 		passwordField.setStyle(baseFieldStyle);
-		passwordField.setPrefHeight(55);
+		passwordField.setPrefHeight(44);
 		passwordField.setMaxWidth(Double.MAX_VALUE);
-		passwordGroup.getChildren().addAll(passwordLabel, passwordField);
+		VBox passwordGroup = new VBox(6, passwordLabel, passwordField);
+		passwordGroup.setFillWidth(true);
 
-		VBox confirmGroup = new VBox(8);
-		Label confirmLabel = new Label("Confirm Password");
+		Label confirmLabel = new Label("Confirm password");
 		confirmLabel.setStyle(
-			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+			"-fx-text-fill: #555555; -fx-font-size: 12px; -fx-font-weight: bold;"
 		);
 		PasswordField confirmField = new PasswordField();
 		confirmField.setPromptText("Re-enter your password");
 		confirmField.setStyle(baseFieldStyle);
-		confirmField.setPrefHeight(55);
+		confirmField.setPrefHeight(44);
 		confirmField.setMaxWidth(Double.MAX_VALUE);
-		confirmGroup.getChildren().addAll(confirmLabel, confirmField);
+		VBox confirmGroup = new VBox(6, confirmLabel, confirmField);
+		confirmGroup.setFillWidth(true);
 
-		inputSection
-			.getChildren()
-			.addAll(usernameGroup, passwordGroup, confirmGroup);
+		VBox inputSection = new VBox(
+			12,
+			usernameGroup,
+			passwordGroup,
+			confirmGroup
+		);
+		inputSection.setFillWidth(true);
 
 		Button createAccountButton = new Button("Create Account");
 		createAccountButton.setDefaultButton(true);
 		createAccountButton.setStyle(
-			"-fx-background-color: #4285f4; -fx-text-fill: white; " +
-			"-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 18; " +
-			"-fx-background-radius: 8; -fx-cursor: hand;"
+			"-fx-background-color: #111111; -fx-text-fill: #ffffff; -fx-font-size: 14px; " +
+			"-fx-font-weight: bold; -fx-padding: 12; -fx-background-radius: 0;"
 		);
 		createAccountButton.setMaxWidth(Double.MAX_VALUE);
-		createAccountButton.setPrefHeight(60);
 
-		Button backToLoginButton = new Button("Back to Sign In");
+		Button backToLoginButton = new Button("Back to sign in");
 		backToLoginButton.setStyle(
-			"-fx-background-color: transparent; -fx-border-color: #4285f4; " +
-			"-fx-text-fill: #4285f4; -fx-font-size: 16px; -fx-font-weight: bold; " +
-			"-fx-padding: 15; -fx-border-radius: 8; -fx-background-radius: 8; -fx-cursor: hand;"
+			"-fx-background-color: transparent; -fx-border-color: #111111; -fx-border-width: 1; " +
+			"-fx-text-fill: #111111; -fx-font-size: 14px; -fx-padding: 12; -fx-background-radius: 0; -fx-border-radius: 0;"
 		);
 		backToLoginButton.setMaxWidth(Double.MAX_VALUE);
-		backToLoginButton.setPrefHeight(54);
+		backToLoginButton.setFocusTraversable(false);
 
 		Label feedback = new Label();
-		feedback.setStyle("-fx-text-fill: #d32f2f; -fx-font-size: 12px;");
+		feedback.setStyle("-fx-text-fill: #b3261e; -fx-font-size: 12px;");
+		feedback.setWrapText(true);
 
 		Label bottomText = new Label(
-			"Already have an account? Sign in to continue."
+			"Already registered? Sign in with your credentials."
 		);
-		bottomText.setStyle("-fx-font-size: 12px; -fx-text-fill: #888;");
-		bottomText.setAlignment(javafx.geometry.Pos.CENTER);
+		bottomText.setStyle("-fx-text-fill: #666666; -fx-font-size: 12px;");
+		bottomText.setWrapText(true);
 
 		createAccountButton.setOnAction(event -> {
 			try {
@@ -667,21 +544,16 @@ public final class SchedulerApp extends Application {
 					);
 				}
 				currentUser = schedulerSystem.registerGuest(username, password);
+				feedback.setText("");
 				setStatus(
 					"Account created. Logged in as " + currentUser.getUsername()
 				);
 				showDashboard();
 			} catch (RuntimeException ex) {
 				feedback.setText(ex.getMessage());
-				usernameField.setStyle(
-					baseFieldStyle + "; -fx-border-color: #d32f2f;"
-				);
-				passwordField.setStyle(
-					baseFieldStyle + "; -fx-border-color: #d32f2f;"
-				);
-				confirmField.setStyle(
-					baseFieldStyle + "; -fx-border-color: #d32f2f;"
-				);
+				usernameField.setStyle(errorFieldStyle);
+				passwordField.setStyle(errorFieldStyle);
+				confirmField.setStyle(errorFieldStyle);
 			}
 		});
 
@@ -700,11 +572,14 @@ public final class SchedulerApp extends Application {
 			.focusedProperty()
 			.addListener((obs, oldVal, newVal) -> {
 				if (newVal) {
-					usernameField.setStyle(
-						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
-						"-fx-border-radius: 8; -fx-background-radius: 8;"
-					);
+					usernameField.setStyle(focusFieldStyle);
 					feedback.setText("");
+				} else {
+					usernameField.setStyle(
+						feedback.getText().isEmpty()
+							? baseFieldStyle
+							: errorFieldStyle
+					);
 				}
 			});
 
@@ -712,11 +587,14 @@ public final class SchedulerApp extends Application {
 			.focusedProperty()
 			.addListener((obs, oldVal, newVal) -> {
 				if (newVal) {
-					passwordField.setStyle(
-						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
-						"-fx-border-radius: 8; -fx-background-radius: 8;"
-					);
+					passwordField.setStyle(focusFieldStyle);
 					feedback.setText("");
+				} else {
+					passwordField.setStyle(
+						feedback.getText().isEmpty()
+							? baseFieldStyle
+							: errorFieldStyle
+					);
 				}
 			});
 
@@ -724,75 +602,35 @@ public final class SchedulerApp extends Application {
 			.focusedProperty()
 			.addListener((obs, oldVal, newVal) -> {
 				if (newVal) {
-					confirmField.setStyle(
-						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
-						"-fx-border-radius: 8; -fx-background-radius: 8;"
-					);
+					confirmField.setStyle(focusFieldStyle);
 					feedback.setText("");
+				} else {
+					confirmField.setStyle(
+						feedback.getText().isEmpty()
+							? baseFieldStyle
+							: errorFieldStyle
+					);
 				}
 			});
 
-		registerForm
-			.getChildren()
-			.addAll(
-				headerSection,
-				inputSection,
-				createAccountButton,
-				backToLoginButton,
-				feedback,
-				bottomText
-			);
-		StackPane.setAlignment(registerForm, javafx.geometry.Pos.CENTER);
-		return registerForm;
+		VBox formContent = new VBox(
+			18,
+			subtitle,
+			inputSection,
+			createAccountButton,
+			backToLoginButton,
+			feedback,
+			bottomText
+		);
+		formContent.setFillWidth(true);
+
+		VBox card = createCard("Create Account", formContent);
+		card.setPrefWidth(420);
+		card.setMaxWidth(420);
+		return card;
 	}
 
-	private VBox createAuthHeader(String title, String subtitle) {
-		VBox headerSection = new VBox(15);
-		headerSection.setAlignment(javafx.geometry.Pos.CENTER);
-
-		VBox userIconContainer = new VBox();
-		userIconContainer.setStyle(
-			"-fx-background-color: #4285f4; " +
-			"-fx-background-radius: 50px; " +
-			"-fx-min-width: 80px; -fx-min-height: 80px; " +
-			"-fx-max-width: 80px; -fx-max-height: 80px; " +
-			"-fx-alignment: center;"
-		);
-		userIconContainer.setAlignment(javafx.geometry.Pos.CENTER);
-
-		ImageView userIcon = new ImageView();
-		try {
-			userIcon.setImage(
-				new Image(
-					getClass().getResourceAsStream("/images/icons/profile.png")
-				)
-			);
-			userIcon.setFitWidth(40);
-			userIcon.setFitHeight(40);
-			userIcon.setPreserveRatio(true);
-			userIconContainer.getChildren().add(userIcon);
-		} catch (Exception e) {
-			LOG.warn("Could not load profile icon: %s", e.getMessage());
-			Label fallback = new Label("👤");
-			fallback.setStyle("-fx-font-size: 36px; -fx-text-fill: white;");
-			userIconContainer.getChildren().add(fallback);
-		}
-
-		Label titleLabel = new Label(title);
-		titleLabel.setStyle(
-			"-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #333;"
-		);
-
-		Label subtitleLabel = new Label(subtitle);
-		subtitleLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #666;");
-
-		headerSection
-			.getChildren()
-			.addAll(userIconContainer, titleLabel, subtitleLabel);
-		return headerSection;
-	}
-
-	private void swapForms(VBox toShow, VBox toHide) {
+	private void swapForms(Node toShow, Node toHide) {
 		if (toShow != null) {
 			toShow.setVisible(true);
 			toShow.setManaged(true);
@@ -806,7 +644,7 @@ public final class SchedulerApp extends Application {
 	private void showDashboard() {
 		BorderPane root = new BorderPane();
 		root.setPadding(new Insets(12));
-		root.setStyle("-fx-background-color: #f5f5f5;");
+		root.setStyle(APP_BACKGROUND_STYLE);
 
 		root.setTop(buildHeader());
 
@@ -832,8 +670,27 @@ public final class SchedulerApp extends Application {
 		refreshUsers();
 		refreshNotifications();
 
-		Scene scene = new Scene(root, 960, 600);
-		primaryStage.setScene(scene);
+		setSceneRoot(root);
+	}
+
+	private void setSceneRoot(Parent root) {
+		if (primaryScene == null) {
+			primaryScene = new Scene(root, 1180, 720);
+			primaryStage.setScene(primaryScene);
+		} else {
+			primaryScene.setRoot(root);
+		}
+	}
+
+	private ScrollPane wrapInScroll(Node content) {
+		ScrollPane scrollPane = new ScrollPane(content);
+		scrollPane.setFitToWidth(true);
+		scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+		scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+		scrollPane.setStyle(
+			"-fx-background-color: transparent; -fx-background: transparent;"
+		);
+		return scrollPane;
 	}
 
 	private HBox buildHeader() {
@@ -1166,10 +1023,17 @@ public final class SchedulerApp extends Application {
 			delete.setDisable(true);
 		}
 
-		ToolBar actions = new ToolBar(refresh, add, edit, delete);
+		roomTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
 
-		VBox content = new VBox(12, roomTable, actions);
+		HBox actionRow = createActionRow(refresh, add, edit, delete);
+		HBox.setHgrow(actionRow, Priority.NEVER);
+
+		VBox roomsCard = createCard("Rooms", roomTable, actionRow);
 		VBox.setVgrow(roomTable, Priority.ALWAYS);
+
+		VBox content = createPageContainer(roomsCard);
 
 		Tab tab = new Tab("Rooms", content);
 		tab.setClosable(false);
@@ -1240,6 +1104,9 @@ public final class SchedulerApp extends Application {
 			.addListener(
 				(ListChangeListener<Booking>) change -> updateBulkActions()
 			);
+		bookingTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
 
 		attendeeTable = new TableView<>();
 		attendeeTable.setItems(attendeeItems);
@@ -1295,9 +1162,6 @@ public final class SchedulerApp extends Application {
 				)
 			);
 
-		Label attendeeHeader = new Label("Attendees");
-		attendeeHeader.setStyle("-fx-font-weight: bold;");
-
 		Button refreshAttendeesButton = new Button("Refresh Attendees");
 		refreshAttendeesButton.setOnAction(event ->
 			loadAttendees(bookingTable.getSelectionModel().getSelectedItem())
@@ -1343,19 +1207,12 @@ public final class SchedulerApp extends Application {
 			}
 		});
 
-		ToolBar attendeeActions = new ToolBar(
+		HBox attendeeActions = createActionRow(
 			refreshAttendeesButton,
 			inviteAttendeesButton,
 			acceptInviteButton,
 			declineInviteButton,
 			remindAttendeesButton
-		);
-
-		VBox attendeeSection = new VBox(
-			6,
-			attendeeHeader,
-			attendeeTable,
-			attendeeActions
 		);
 		updateAttendeeButtons(null);
 
@@ -1368,6 +1225,9 @@ public final class SchedulerApp extends Application {
 			"Select a booking to view history."
 		);
 		bookingAuditTable.setPlaceholder(bookingAuditPlaceholder);
+		bookingAuditTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
 
 		TableColumn<AuditLogEntry, String> changedCol = new TableColumn<>(
 			"Changed"
@@ -1435,9 +1295,6 @@ public final class SchedulerApp extends Application {
 					newValueCol
 				)
 			);
-		Label auditHeader = new Label("Audit History");
-		auditHeader.setStyle("-fx-font-weight: bold;");
-		VBox auditSection = new VBox(6, auditHeader, bookingAuditTable);
 		bookingAuditTable.setPrefHeight(180);
 
 		Button refresh = new Button("Refresh");
@@ -1517,26 +1374,38 @@ public final class SchedulerApp extends Application {
 			.disableProperty()
 			.bind(Bindings.isEmpty(bookingTable.getItems()));
 
-		ToolBar actions = new ToolBar(
+		HBox bookingActions = createActionRow(
 			refresh,
 			add,
 			edit,
 			delete,
 			bulkCancelButton,
-			new Separator(),
 			exportCsv,
 			exportXlsx,
 			importButton
 		);
 
-		VBox content = new VBox(
-			12,
+		VBox bookingsCard = createCard(
+			"Bookings",
 			bookingTable,
-			attendeeSection,
-			auditSection,
-			actions
+			bookingActions
 		);
 		VBox.setVgrow(bookingTable, Priority.ALWAYS);
+
+		VBox attendeesCard = createCard(
+			"Attendees",
+			attendeeTable,
+			attendeeActions
+		);
+		VBox.setVgrow(attendeeTable, Priority.ALWAYS);
+		VBox auditCard = createCard("Audit History", bookingAuditTable);
+		VBox.setVgrow(bookingAuditTable, Priority.ALWAYS);
+
+		VBox content = createPageContainer(
+			bookingsCard,
+			attendeesCard,
+			auditCard
+		);
 
 		Tab tab = new Tab("Bookings", content);
 		tab.setClosable(false);
@@ -1660,6 +1529,9 @@ public final class SchedulerApp extends Application {
 				}
 			}
 		);
+		usageTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
 
 		usageDetailTable = new TableView<>();
 		usageDetailTable.setItems(usageDetailItems);
@@ -1671,6 +1543,9 @@ public final class SchedulerApp extends Application {
 		);
 		usageDetailTable.setPlaceholder(usageDetailPlaceholder);
 		usageDetailTable.setPrefHeight(180);
+		usageDetailTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
 
 		TableColumn<RoomUsageSnapshot.BookingSlice, String> detailIdCol =
 			new TableColumn<>("Booking");
@@ -1733,6 +1608,9 @@ public final class SchedulerApp extends Application {
 		usageAlertPlaceholder = new Label("Run analysis to view alerts.");
 		usageAlertList.setPlaceholder(usageAlertPlaceholder);
 		usageAlertList.setPrefHeight(120);
+		usageAlertList.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
 
 		DatePicker startPicker = new DatePicker(LocalDate.now());
 		DatePicker endPicker = new DatePicker(LocalDate.now());
@@ -1784,26 +1662,24 @@ public final class SchedulerApp extends Application {
 		);
 		usageSummaryLabel.setWrapText(true);
 
-		Label detailHeader = new Label("Room Timeline");
-		detailHeader.setStyle("-fx-font-weight: bold;");
-		VBox detailSection = new VBox(6, detailHeader, usageDetailTable);
-
-		Label alertHeader = new Label("Alerts");
-		alertHeader.setStyle("-fx-font-weight: bold;");
-		VBox alertSection = new VBox(6, alertHeader, usageAlertList);
-
-		VBox content = new VBox(
-			12,
+		VBox controlsCard = createCard(
+			"Analysis",
 			controls,
 			errorLabel,
-			usageSummaryLabel,
-			usageTable,
-			detailSection,
-			alertSection
+			usageSummaryLabel
 		);
+		VBox usageCard = createCard("Usage Overview", usageTable);
 		VBox.setVgrow(usageTable, Priority.ALWAYS);
-		VBox.setVgrow(detailSection, Priority.NEVER);
-		VBox.setVgrow(alertSection, Priority.NEVER);
+		VBox.setVgrow(usageCard, Priority.ALWAYS);
+		VBox detailCard = createCard("Room Timeline", usageDetailTable);
+		VBox alertCard = createCard("Alerts", usageAlertList);
+
+		VBox content = createPageContainer(
+			controlsCard,
+			usageCard,
+			detailCard,
+			alertCard
+		);
 
 		Tab tab = new Tab("Timetable", content);
 		tab.setClosable(false);
@@ -1844,6 +1720,9 @@ public final class SchedulerApp extends Application {
 		userTable.setItems(userItems);
 		userTable.setColumnResizePolicy(
 			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+		userTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
 		);
 
 		TableColumn<User, String> roleCol = new TableColumn<>("Role");
@@ -1946,10 +1825,10 @@ public final class SchedulerApp extends Application {
 					userNewCol
 				)
 			);
-		Label userAuditHeader = new Label("Audit History");
-		userAuditHeader.setStyle("-fx-font-weight: bold;");
-		VBox userAuditSection = new VBox(6, userAuditHeader, userAuditTable);
 		userAuditTable.setPrefHeight(180);
+		userAuditTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshUsers());
@@ -1997,10 +1876,14 @@ public final class SchedulerApp extends Application {
 			delete.setDisable(true);
 		}
 
-		ToolBar actions = new ToolBar(refresh, add, changeRole, delete);
+		HBox actionRow = createActionRow(refresh, add, changeRole, delete);
 
-		VBox content = new VBox(12, userTable, userAuditSection, actions);
+		VBox usersCard = createCard("Users", userTable, actionRow);
 		VBox.setVgrow(userTable, Priority.ALWAYS);
+		VBox auditCard = createCard("Audit History", userAuditTable);
+		VBox.setVgrow(userAuditTable, Priority.ALWAYS);
+
+		VBox content = createPageContainer(usersCard, auditCard);
 
 		Tab tab = new Tab("Users", content);
 		tab.setClosable(false);
@@ -2033,6 +1916,9 @@ public final class SchedulerApp extends Application {
 		notificationPlaceholder = new Label("No notifications yet.");
 		notificationList.setPlaceholder(notificationPlaceholder);
 		notificationList.setPrefHeight(360);
+		notificationList.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
 
 		Button refreshButton = new Button("Refresh");
 		refreshButton.setOnAction(event -> refreshNotifications());
@@ -2045,10 +1931,16 @@ public final class SchedulerApp extends Application {
 			}
 		});
 
-		ToolBar toolbar = new ToolBar(refreshButton, markAllRead);
+		HBox toolbar = createActionRow(refreshButton, markAllRead);
 
-		VBox content = new VBox(12, notificationList, toolbar);
+		VBox notificationsCard = createCard(
+			"Notifications",
+			notificationList,
+			toolbar
+		);
 		VBox.setVgrow(notificationList, Priority.ALWAYS);
+
+		VBox content = createPageContainer(notificationsCard);
 
 		Tab tab = new Tab("Notifications", content);
 		tab.setClosable(false);
@@ -2461,38 +2353,44 @@ public final class SchedulerApp extends Application {
 			"-fx-text-fill: #111111; -fx-font-size: 12px; -fx-font-weight: bold;"
 		);
 		Label caption = new Label(subtitle);
-		caption.setStyle("-fx-text-fill: #666666; -fx-font-size: 12px;");
+		caption.setStyle(CARD_CAPTION_STYLE);
 		VBox card = new VBox(8, heading, valueLabel, caption);
-		card.setPadding(new Insets(18));
-		card.setStyle(
-			"-fx-background-color: #ffffff;" +
-			"-fx-border-color: #000000;" +
-			"-fx-border-width: 1;" +
-			"-fx-background-radius: 0;" +
-			"-fx-border-radius: 0;" +
-			"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 18, 0, 0, 8);"
-		);
+		card.setPadding(CARD_PADDING);
+		card.setStyle(CARD_STYLE);
 		card.setMinWidth(220);
 		return card;
 	}
 
 	private VBox createContentCard(String title) {
+		return createCard(title);
+	}
+
+	private VBox createCard(String title, Node... body) {
 		Label heading = new Label(title);
-		heading.setStyle(
-			"-fx-text-fill: #000000; -fx-font-size: 14px; -fx-font-weight: bold;"
-		);
+		heading.setStyle(CARD_HEADER_STYLE);
 		VBox container = new VBox(12);
-		container.setPadding(new Insets(18));
-		container.setStyle(
-			"-fx-background-color: #ffffff;" +
-			"-fx-border-color: #000000;" +
-			"-fx-border-width: 1;" +
-			"-fx-background-radius: 0;" +
-			"-fx-border-radius: 0;" +
-			"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 18, 0, 0, 8);"
-		);
+		container.setPadding(CARD_PADDING);
+		container.setStyle(CARD_STYLE);
 		container.getChildren().add(heading);
+		if (body != null && body.length > 0) {
+			container.getChildren().addAll(body);
+		}
 		return container;
+	}
+
+	private VBox createPageContainer(Node... sections) {
+		VBox container = new VBox(18);
+		container.setPadding(new Insets(18));
+		container.setStyle("-fx-background-color: transparent;");
+		container.getChildren().addAll(sections);
+		return container;
+	}
+
+	private HBox createActionRow(Node... nodes) {
+		HBox row = new HBox(8);
+		row.getChildren().addAll(nodes);
+		row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+		return row;
 	}
 
 	private Label createDashboardPlaceholder(String message) {

@@ -36,7 +36,7 @@
 ## Build & Run
 
 -   Prefer the VS Code task **Compile Scheduler** (`scripts/compile-scheduler.ps1`); it discovers JavaFX under `$env:JAVAFX_HOME/lib`, `lib/javafx`, or `src/main/java/lib/javafx` and copies `src/main/resources` to `out/`.
--   Run the CLI with `java -cp "out;lib/sqlite-jdbc.jar" scheduler.Main`; launch the GUI by adding `--module-path <javafx-lib> --add-modules javafx.controls,javafx.fxml scheduler.ui.GuiLauncher`.
+-   Run the CLI with `java -cp "out;lib/sqlite-jdbc.jar" scheduler.Main`; launch the GUI by adding `--module-path <javafx-lib> --add-modules javafx.controls,javafx.fxml scheduler.Main`.
 -   Remove `data/scheduler.db` to reset state; the next launch rebuilds tables and reseeds the default admin.
 -   `scheduler.util.Logger` drives console output; tune verbosity via JVM property `-Dscheduler.logLevel=TRACE` or env `SCHEDULER_LOG_LEVEL`.
 

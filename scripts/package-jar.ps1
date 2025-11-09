@@ -115,7 +115,7 @@ $jarFiles = Get-ChildItem -Path $libDir -Filter *.jar -Recurse | ForEach-Object 
 
 $manifestLines = @(
 	"Manifest-Version: 1.0",
-	"Main-Class: scheduler.ui.GuiLauncher"
+	"Main-Class: scheduler.ui.Main"
 )
 if ($jarFiles.Count -gt 0) {
 	$manifestLines += "Class-Path: " + ($jarFiles -join " ")
