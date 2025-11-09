@@ -131,25 +131,6 @@ Remove-Item -Path $manifestPath -Force
 
 Write-Host "Packaged application to $jarPath"
 
-$runPs1Path = Join-Path $buildDir "run-gui.ps1"
-$runPs1Content = @"
-param(
-	[string]$JavaExe = "java"
-)
-
-$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-
-& $JavaExe `
-	"--module-path" "${scriptRoot}\lib\javafx" `
-	"--add-modules" "javafx.controls,javafx.fxml" `
-	"--enable-native-access=ALL-UNNAMED" `
-	"-Djava.library.path=${scriptRoot}\lib\javafx\bin" `
-	"-Dprism.order=sw" `
-	"-jar" "${scriptRoot}\Scheduler-all.jar" `
-	@args
-"@
-Set-Content -Path $runPs1Path -Value $runPs1Content -Encoding ASCII
-
 $runBatPath = Join-Path $buildDir "run-gui.bat"
 $runBatContent = @"
 @echo off
