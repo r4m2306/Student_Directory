@@ -35,10 +35,16 @@ public final class UIStyles {
 	public static VBox createCard(String title, Node... body) {
 		Label heading = new Label(title);
 		heading.setStyle(CARD_HEADER_STYLE);
+		return createCardWithHeader(heading, body);
+	}
+
+	public static VBox createCardWithHeader(Node header, Node... body) {
 		VBox container = new VBox(12);
 		container.setPadding(CARD_PADDING);
 		container.setStyle(CARD_STYLE);
-		container.getChildren().add(heading);
+		if (header != null) {
+			container.getChildren().add(header);
+		}
 		if (body != null && body.length > 0) {
 			container.getChildren().addAll(body);
 		}

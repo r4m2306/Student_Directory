@@ -26,7 +26,7 @@ public final class SchedulerApp extends Application {
 	public void start(Stage stage) {
 		schedulerSystem = new SchedulerSystem(new Database());
 		primaryStage = stage;
-		primaryStage.setTitle("Scheduler System");
+		primaryStage.setTitle("jikan — Scheduler System");
 		primaryStage.setMinWidth(1440);
 		primaryStage.setMinHeight(1000);
 		loadWindowIcon();

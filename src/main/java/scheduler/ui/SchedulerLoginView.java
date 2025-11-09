@@ -1,6 +1,7 @@
 package scheduler.ui;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.geometry.Insets;
@@ -11,6 +12,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.StackPane;
@@ -111,6 +114,16 @@ public final class SchedulerLoginView {
 		footer.setStyle("-fx-text-fill: #333333; -fx-font-size: 12px;");
 		footer.setWrapText(true);
 
+		Image logoImage = new Image(
+			Objects.requireNonNull(
+				SchedulerLoginView.class.getResource("/images/logo.png")
+			).toExternalForm()
+		);
+		ImageView logoView = new ImageView(logoImage);
+		logoView.setFitWidth(180);
+		logoView.setPreserveRatio(true);
+		logoView.setSmooth(true);
+
 		VBox content = new VBox(
 			16,
 			headline,
@@ -122,7 +135,7 @@ public final class SchedulerLoginView {
 		);
 		content.setFillWidth(true);
 
-		VBox card = UIStyles.createCard("Scheduler System", content);
+		VBox card = UIStyles.createCardWithHeader(logoView, content);
 		card.setPrefWidth(340);
 		card.setMaxWidth(360);
 		return card;
