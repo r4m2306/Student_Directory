@@ -56,6 +56,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -400,7 +401,21 @@ public final class SchedulerApp extends Application {
 		rightPanel.setMaxWidth(700);
 		rightPanel.setAlignment(javafx.geometry.Pos.CENTER);
 
-		// Login form container
+		StackPane formContainer = new StackPane();
+		final VBox[] loginHolder = new VBox[1];
+		final VBox[] registerHolder = new VBox[1];
+		Runnable showLogin = () -> swapForms(loginHolder[0], registerHolder[0]);
+		Runnable showRegister = () ->
+			swapForms(registerHolder[0], loginHolder[0]);
+		loginHolder[0] = buildLoginForm(showRegister);
+		registerHolder[0] = buildRegisterForm(showLogin);
+		formContainer.getChildren().addAll(registerHolder[0], loginHolder[0]);
+		swapForms(loginHolder[0], registerHolder[0]);
+		rightPanel.getChildren().add(formContainer);
+		return rightPanel;
+	}
+
+	private VBox buildLoginForm(Runnable showRegister) {
 		VBox loginForm = new VBox(30);
 		loginForm.setStyle(
 			"-fx-background-color: white; -fx-background-radius: 20; " +
@@ -411,70 +426,27 @@ public final class SchedulerApp extends Application {
 		loginForm.setPrefWidth(450);
 		loginForm.setAlignment(javafx.geometry.Pos.CENTER);
 
-		// User icon and title
-		VBox headerSection = new VBox(15);
-		headerSection.setAlignment(javafx.geometry.Pos.CENTER);
-
-		// Create container for profile icon with blue background
-		VBox userIconContainer = new VBox();
-		userIconContainer.setStyle(
-			"-fx-background-color: #4285f4; " +
-			"-fx-background-radius: 50px; " +
-			"-fx-min-width: 80px; -fx-min-height: 80px; " +
-			"-fx-max-width: 80px; -fx-max-height: 80px; " +
-			"-fx-alignment: center;"
-		);
-		userIconContainer.setAlignment(javafx.geometry.Pos.CENTER);
-
-		ImageView userIcon = new ImageView();
-		try {
-			userIcon.setImage(
-				new Image(
-					getClass().getResourceAsStream("/images/icons/profile.png")
-				)
-			);
-			userIcon.setFitWidth(40);
-			userIcon.setFitHeight(40);
-			userIcon.setPreserveRatio(true);
-			userIconContainer.getChildren().add(userIcon);
-		} catch (Exception e) {
-			LOG.warn("Could not load profile icon: %s", e.getMessage());
-			// Fallback to emoji if image fails
-			Label fallback = new Label("👤");
-			fallback.setStyle("-fx-font-size: 36px; -fx-text-fill: white;");
-			userIconContainer.getChildren().add(fallback);
-		}
-
-		Label signInTitle = new Label("Sign in");
-		signInTitle.setStyle(
-			"-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #333;"
+		VBox headerSection = createAuthHeader(
+			"Sign in",
+			"Welcome to your creative study space"
 		);
 
-		Label welcomeText = new Label("Welcome to your creative study space");
-		welcomeText.setStyle("-fx-font-size: 14px; -fx-text-fill: #666;");
-
-		headerSection
-			.getChildren()
-			.addAll(userIconContainer, signInTitle, welcomeText);
-
-		// Input fields section
 		VBox inputSection = new VBox(20);
+
+		String baseFieldStyle =
+			"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
+			"-fx-border-radius: 8; -fx-background-radius: 8;";
 
 		VBox usernameGroup = new VBox(8);
 		Label usernameLabel = new Label("Username or Email");
 		usernameLabel.setStyle(
 			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
 		);
-
 		TextField usernameField = new TextField();
 		usernameField.setPromptText("Enter your username or email");
-		usernameField.setStyle(
-			"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
-			"-fx-border-radius: 8; -fx-background-radius: 8;"
-		);
+		usernameField.setStyle(baseFieldStyle);
 		usernameField.setPrefHeight(55);
 		usernameField.setMaxWidth(Double.MAX_VALUE);
-
 		usernameGroup.getChildren().addAll(usernameLabel, usernameField);
 
 		VBox passwordGroup = new VBox(8);
@@ -482,21 +454,15 @@ public final class SchedulerApp extends Application {
 		passwordLabel.setStyle(
 			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
 		);
-
 		PasswordField passwordField = new PasswordField();
 		passwordField.setPromptText("Enter your password");
-		passwordField.setStyle(
-			"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
-			"-fx-border-radius: 8; -fx-background-radius: 8;"
-		);
+		passwordField.setStyle(baseFieldStyle);
 		passwordField.setPrefHeight(55);
 		passwordField.setMaxWidth(Double.MAX_VALUE);
-
 		passwordGroup.getChildren().addAll(passwordLabel, passwordField);
 
 		inputSection.getChildren().addAll(usernameGroup, passwordGroup);
 
-		// Login button
 		Button loginButton = new Button("Login to Your Study Hub");
 		loginButton.setDefaultButton(true);
 		loginButton.setStyle(
@@ -507,18 +473,24 @@ public final class SchedulerApp extends Application {
 		loginButton.setMaxWidth(Double.MAX_VALUE);
 		loginButton.setPrefHeight(60);
 
-		// Feedback label
+		Button registerButton = new Button("Create a New Account");
+		registerButton.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: #4285f4; " +
+			"-fx-text-fill: #4285f4; -fx-font-size: 16px; -fx-font-weight: bold; " +
+			"-fx-padding: 15; -fx-border-radius: 8; -fx-background-radius: 8; -fx-cursor: hand;"
+		);
+		registerButton.setMaxWidth(Double.MAX_VALUE);
+		registerButton.setPrefHeight(54);
+
 		Label feedback = new Label();
 		feedback.setStyle("-fx-text-fill: #d32f2f; -fx-font-size: 12px;");
 
-		// Bottom text
 		Label bottomText = new Label(
 			"Ready to organize your academic journey?"
 		);
 		bottomText.setStyle("-fx-font-size: 12px; -fx-text-fill: #888;");
 		bottomText.setAlignment(javafx.geometry.Pos.CENTER);
 
-		// Login button action
 		loginButton.setOnAction(event -> {
 			String username = usernameField.getText().trim();
 			String password = passwordField.getText();
@@ -532,17 +504,24 @@ public final class SchedulerApp extends Application {
 				setStatus("Logged in as " + currentUser.getUsername());
 			} else {
 				feedback.setText("Invalid credentials. Please try again.");
-				// Add shake animation effect (optional)
 				usernameField.setStyle(
-					usernameField.getStyle() + "; -fx-border-color: #d32f2f;"
+					baseFieldStyle + "; -fx-border-color: #d32f2f;"
 				);
 				passwordField.setStyle(
-					passwordField.getStyle() + "; -fx-border-color: #d32f2f;"
+					baseFieldStyle + "; -fx-border-color: #d32f2f;"
 				);
 			}
 		});
 
-		// Reset field styles on focus
+		registerButton.setOnAction(event -> {
+			feedback.setText("");
+			usernameField.setStyle(baseFieldStyle);
+			passwordField.setStyle(baseFieldStyle);
+			usernameField.clear();
+			passwordField.clear();
+			showRegister.run();
+		});
+
 		usernameField
 			.focusedProperty()
 			.addListener((obs, oldVal, newVal) -> {
@@ -573,12 +552,255 @@ public final class SchedulerApp extends Application {
 				headerSection,
 				inputSection,
 				loginButton,
+				registerButton,
 				feedback,
 				bottomText
 			);
-		rightPanel.getChildren().add(loginForm);
+		StackPane.setAlignment(loginForm, javafx.geometry.Pos.CENTER);
+		return loginForm;
+	}
 
-		return rightPanel;
+	private VBox buildRegisterForm(Runnable showLogin) {
+		VBox registerForm = new VBox(30);
+		registerForm.setStyle(
+			"-fx-background-color: white; -fx-background-radius: 20; " +
+			"-fx-padding: 50; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 10, 0, 0, 5);"
+		);
+		registerForm.setMaxWidth(500);
+		registerForm.setMinWidth(400);
+		registerForm.setPrefWidth(450);
+		registerForm.setAlignment(javafx.geometry.Pos.CENTER);
+
+		VBox headerSection = createAuthHeader(
+			"Create account",
+			"Join the scheduler community"
+		);
+
+		String baseFieldStyle =
+			"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #ddd; " +
+			"-fx-border-radius: 8; -fx-background-radius: 8;";
+
+		VBox inputSection = new VBox(20);
+
+		VBox usernameGroup = new VBox(8);
+		Label usernameLabel = new Label("Username");
+		usernameLabel.setStyle(
+			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+		);
+		TextField usernameField = new TextField();
+		usernameField.setPromptText("Choose a username");
+		usernameField.setStyle(baseFieldStyle);
+		usernameField.setPrefHeight(55);
+		usernameField.setMaxWidth(Double.MAX_VALUE);
+		usernameGroup.getChildren().addAll(usernameLabel, usernameField);
+
+		VBox passwordGroup = new VBox(8);
+		Label passwordLabel = new Label("Password");
+		passwordLabel.setStyle(
+			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+		);
+		PasswordField passwordField = new PasswordField();
+		passwordField.setPromptText("Create a password");
+		passwordField.setStyle(baseFieldStyle);
+		passwordField.setPrefHeight(55);
+		passwordField.setMaxWidth(Double.MAX_VALUE);
+		passwordGroup.getChildren().addAll(passwordLabel, passwordField);
+
+		VBox confirmGroup = new VBox(8);
+		Label confirmLabel = new Label("Confirm Password");
+		confirmLabel.setStyle(
+			"-fx-font-size: 13px; -fx-text-fill: #555; -fx-font-weight: bold;"
+		);
+		PasswordField confirmField = new PasswordField();
+		confirmField.setPromptText("Re-enter your password");
+		confirmField.setStyle(baseFieldStyle);
+		confirmField.setPrefHeight(55);
+		confirmField.setMaxWidth(Double.MAX_VALUE);
+		confirmGroup.getChildren().addAll(confirmLabel, confirmField);
+
+		inputSection
+			.getChildren()
+			.addAll(usernameGroup, passwordGroup, confirmGroup);
+
+		Button createAccountButton = new Button("Create Account");
+		createAccountButton.setDefaultButton(true);
+		createAccountButton.setStyle(
+			"-fx-background-color: #4285f4; -fx-text-fill: white; " +
+			"-fx-font-size: 18px; -fx-font-weight: bold; -fx-padding: 18; " +
+			"-fx-background-radius: 8; -fx-cursor: hand;"
+		);
+		createAccountButton.setMaxWidth(Double.MAX_VALUE);
+		createAccountButton.setPrefHeight(60);
+
+		Button backToLoginButton = new Button("Back to Sign In");
+		backToLoginButton.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: #4285f4; " +
+			"-fx-text-fill: #4285f4; -fx-font-size: 16px; -fx-font-weight: bold; " +
+			"-fx-padding: 15; -fx-border-radius: 8; -fx-background-radius: 8; -fx-cursor: hand;"
+		);
+		backToLoginButton.setMaxWidth(Double.MAX_VALUE);
+		backToLoginButton.setPrefHeight(54);
+
+		Label feedback = new Label();
+		feedback.setStyle("-fx-text-fill: #d32f2f; -fx-font-size: 12px;");
+
+		Label bottomText = new Label(
+			"Already have an account? Sign in to continue."
+		);
+		bottomText.setStyle("-fx-font-size: 12px; -fx-text-fill: #888;");
+		bottomText.setAlignment(javafx.geometry.Pos.CENTER);
+
+		createAccountButton.setOnAction(event -> {
+			try {
+				String username = usernameField.getText().trim();
+				String password = passwordField.getText();
+				String confirm = confirmField.getText();
+				if (username.isEmpty()) {
+					throw new IllegalArgumentException("Username is required");
+				}
+				if (password.isEmpty()) {
+					throw new IllegalArgumentException("Password is required");
+				}
+				if (!password.equals(confirm)) {
+					throw new IllegalArgumentException(
+						"Passwords do not match"
+					);
+				}
+				currentUser = schedulerSystem.registerGuest(username, password);
+				setStatus(
+					"Account created. Logged in as " + currentUser.getUsername()
+				);
+				showDashboard();
+			} catch (RuntimeException ex) {
+				feedback.setText(ex.getMessage());
+				usernameField.setStyle(
+					baseFieldStyle + "; -fx-border-color: #d32f2f;"
+				);
+				passwordField.setStyle(
+					baseFieldStyle + "; -fx-border-color: #d32f2f;"
+				);
+				confirmField.setStyle(
+					baseFieldStyle + "; -fx-border-color: #d32f2f;"
+				);
+			}
+		});
+
+		backToLoginButton.setOnAction(event -> {
+			feedback.setText("");
+			usernameField.setStyle(baseFieldStyle);
+			passwordField.setStyle(baseFieldStyle);
+			confirmField.setStyle(baseFieldStyle);
+			usernameField.clear();
+			passwordField.clear();
+			confirmField.clear();
+			showLogin.run();
+		});
+
+		usernameField
+			.focusedProperty()
+			.addListener((obs, oldVal, newVal) -> {
+				if (newVal) {
+					usernameField.setStyle(
+						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
+						"-fx-border-radius: 8; -fx-background-radius: 8;"
+					);
+					feedback.setText("");
+				}
+			});
+
+		passwordField
+			.focusedProperty()
+			.addListener((obs, oldVal, newVal) -> {
+				if (newVal) {
+					passwordField.setStyle(
+						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
+						"-fx-border-radius: 8; -fx-background-radius: 8;"
+					);
+					feedback.setText("");
+				}
+			});
+
+		confirmField
+			.focusedProperty()
+			.addListener((obs, oldVal, newVal) -> {
+				if (newVal) {
+					confirmField.setStyle(
+						"-fx-font-size: 16px; -fx-padding: 15; -fx-border-color: #4285f4; " +
+						"-fx-border-radius: 8; -fx-background-radius: 8;"
+					);
+					feedback.setText("");
+				}
+			});
+
+		registerForm
+			.getChildren()
+			.addAll(
+				headerSection,
+				inputSection,
+				createAccountButton,
+				backToLoginButton,
+				feedback,
+				bottomText
+			);
+		StackPane.setAlignment(registerForm, javafx.geometry.Pos.CENTER);
+		return registerForm;
+	}
+
+	private VBox createAuthHeader(String title, String subtitle) {
+		VBox headerSection = new VBox(15);
+		headerSection.setAlignment(javafx.geometry.Pos.CENTER);
+
+		VBox userIconContainer = new VBox();
+		userIconContainer.setStyle(
+			"-fx-background-color: #4285f4; " +
+			"-fx-background-radius: 50px; " +
+			"-fx-min-width: 80px; -fx-min-height: 80px; " +
+			"-fx-max-width: 80px; -fx-max-height: 80px; " +
+			"-fx-alignment: center;"
+		);
+		userIconContainer.setAlignment(javafx.geometry.Pos.CENTER);
+
+		ImageView userIcon = new ImageView();
+		try {
+			userIcon.setImage(
+				new Image(
+					getClass().getResourceAsStream("/images/icons/profile.png")
+				)
+			);
+			userIcon.setFitWidth(40);
+			userIcon.setFitHeight(40);
+			userIcon.setPreserveRatio(true);
+			userIconContainer.getChildren().add(userIcon);
+		} catch (Exception e) {
+			LOG.warn("Could not load profile icon: %s", e.getMessage());
+			Label fallback = new Label("👤");
+			fallback.setStyle("-fx-font-size: 36px; -fx-text-fill: white;");
+			userIconContainer.getChildren().add(fallback);
+		}
+
+		Label titleLabel = new Label(title);
+		titleLabel.setStyle(
+			"-fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #333;"
+		);
+
+		Label subtitleLabel = new Label(subtitle);
+		subtitleLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #666;");
+
+		headerSection
+			.getChildren()
+			.addAll(userIconContainer, titleLabel, subtitleLabel);
+		return headerSection;
+	}
+
+	private void swapForms(VBox toShow, VBox toHide) {
+		if (toShow != null) {
+			toShow.setVisible(true);
+			toShow.setManaged(true);
+		}
+		if (toHide != null) {
+			toHide.setVisible(false);
+			toHide.setManaged(false);
+		}
 	}
 
 	private void showDashboard() {
@@ -1735,6 +1957,14 @@ public final class SchedulerApp extends Application {
 		Button add = new Button("Create User");
 		add.setOnAction(event -> showUserDialog());
 
+		Button changeRole = new Button("Change Role");
+		changeRole.setOnAction(event -> {
+			User selected = userTable.getSelectionModel().getSelectedItem();
+			if (selected != null) {
+				showRoleChangeDialog(selected);
+			}
+		});
+
 		Button delete = new Button("Delete User");
 		delete.setOnAction(event -> {
 			User selected = userTable.getSelectionModel().getSelectedItem();
@@ -1746,6 +1976,14 @@ public final class SchedulerApp extends Application {
 		boolean canManageUsers = currentUser.getRole().canManageUsers();
 		add.setDisable(!canManageUsers);
 		if (canManageUsers) {
+			changeRole
+				.disableProperty()
+				.bind(
+					userTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
 			delete
 				.disableProperty()
 				.bind(
@@ -1755,10 +1993,11 @@ public final class SchedulerApp extends Application {
 						.isNull()
 				);
 		} else {
+			changeRole.setDisable(true);
 			delete.setDisable(true);
 		}
 
-		ToolBar actions = new ToolBar(refresh, add, delete);
+		ToolBar actions = new ToolBar(refresh, add, changeRole, delete);
 
 		VBox content = new VBox(12, userTable, userAuditSection, actions);
 		VBox.setVgrow(userTable, Priority.ALWAYS);
@@ -1843,6 +2082,19 @@ public final class SchedulerApp extends Application {
 				userItems.clear();
 			}
 			loadUserAudit(userTable.getSelectionModel().getSelectedItem());
+		}
+	}
+
+	private void selectUserByUsername(String username) {
+		if (userTable == null || username == null) {
+			return;
+		}
+		for (User user : userItems) {
+			if (user.getUsername().equalsIgnoreCase(username)) {
+				userTable.getSelectionModel().select(user);
+				userTable.scrollTo(user);
+				break;
+			}
 		}
 	}
 
@@ -3037,6 +3289,65 @@ public final class SchedulerApp extends Application {
 				);
 				setStatus("Created user " + username);
 				refreshUsers();
+				errorLabel.setText("");
+			} catch (RuntimeException ex) {
+				errorLabel.setText(ex.getMessage());
+				event.consume();
+			}
+		});
+
+		dialog.showAndWait();
+	}
+
+	private void showRoleChangeDialog(User target) {
+		if (!currentUser.getRole().canManageUsers()) {
+			return;
+		}
+		Dialog<ButtonType> dialog = new Dialog<>();
+		dialog.setTitle("Change Role");
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(ButtonType.OK, ButtonType.CANCEL);
+
+		ComboBox<Role> roleChoice = new ComboBox<>(
+			FXCollections.observableArrayList(Role.values())
+		);
+		roleChoice.getSelectionModel().select(target.getRole());
+
+		Label errorLabel = new Label();
+		errorLabel.setStyle("-fx-text-fill: red;");
+
+		GridPane grid = new GridPane();
+		grid.setHgap(10);
+		grid.setVgap(10);
+		grid.addRow(0, new Label("User"), new Label(target.getUsername()));
+		grid.addRow(1, new Label("Role"), roleChoice);
+		grid.add(errorLabel, 0, 2, 2, 1);
+		dialog.getDialogPane().setContent(grid);
+
+		Button okButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(ButtonType.OK);
+		okButton.addEventFilter(ActionEvent.ACTION, event -> {
+			try {
+				Role selectedRole = roleChoice.getValue();
+				if (selectedRole == null) {
+					throw new IllegalArgumentException("Role is required");
+				}
+				schedulerSystem.updateUserRole(
+					currentUser,
+					target.getUsername(),
+					selectedRole
+				);
+				refreshUsers();
+				selectUserByUsername(target.getUsername());
+				setStatus(
+					"Updated role for " +
+					target.getUsername() +
+					" to " +
+					selectedRole
+				);
 				errorLabel.setText("");
 			} catch (RuntimeException ex) {
 				errorLabel.setText(ex.getMessage());

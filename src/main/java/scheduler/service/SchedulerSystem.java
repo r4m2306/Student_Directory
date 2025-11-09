@@ -1,6 +1,7 @@
 package scheduler.service;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -86,6 +87,7 @@ public final class SchedulerSystem {
 
 	private static final int DASHBOARD_UPCOMING_LIMIT = 5;
 	private static final int DASHBOARD_PENDING_LIMIT = 8;
+	private static final Field USER_PASSWORD_FIELD = initPasswordField();
 
 	public SchedulerSystem(FileManager fileManager) {
 		this(fileManager, NotificationService.createDefault());
@@ -136,6 +138,86 @@ public final class SchedulerSystem {
 			newcomer.getRole().name()
 		);
 		return newcomer;
+	}
+
+	public User registerGuest(String username, String password) {
+		String sanitizedUsername = Objects.requireNonNull(
+			username,
+			"username"
+		).trim();
+		if (sanitizedUsername.isEmpty()) {
+			throw new IllegalArgumentException("Username is required");
+		}
+		Objects.requireNonNull(password, "password");
+		if (password.isEmpty()) {
+			throw new IllegalArgumentException("Password is required");
+		}
+		ensureUniqueUsername(sanitizedUsername);
+		User newcomer = instantiateUser(
+			Role.GUEST,
+			sanitizedUsername,
+			password
+		);
+		users.add(newcomer);
+		persist();
+		recordAudit(
+			null,
+			AuditLogEntry.TargetType.USER,
+			newcomer.getUsername(),
+			"REGISTER",
+			"role",
+			null,
+			newcomer.getRole().name()
+		);
+		return newcomer;
+	}
+
+	public User updateUserRole(User actingUser, String username, Role newRole) {
+		requirePermission(
+			actingUser,
+			Role::canManageUsers,
+			"update user roles"
+		);
+		Objects.requireNonNull(username, "username");
+		Objects.requireNonNull(newRole, "newRole");
+		User target = findUser(username).orElseThrow(() ->
+			new IllegalArgumentException("User not found: " + username)
+		);
+		Role previousRole = target.getRole();
+		if (previousRole == newRole) {
+			return target;
+		}
+		if (
+			previousRole == Role.ADMIN &&
+			newRole != Role.ADMIN &&
+			countAdmins() == 1
+		) {
+			throw new IllegalStateException(
+				"Cannot demote the last admin user"
+			);
+		}
+		String password = revealPassword(target);
+		User updated = instantiateUser(newRole, target.getUsername(), password);
+		int index = users.indexOf(target);
+		if (index >= 0) {
+			users.set(index, updated);
+		} else {
+			users.removeIf(user ->
+				user.getUsername().equalsIgnoreCase(target.getUsername())
+			);
+			users.add(updated);
+		}
+		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.USER,
+			updated.getUsername(),
+			"UPDATE",
+			"role",
+			previousRole.name(),
+			newRole.name()
+		);
+		return updated;
 	}
 
 	public void deleteUser(User actingUser, String username) {
@@ -1723,6 +1805,27 @@ public final class SchedulerSystem {
 			case MEMBER -> new Member(username, password);
 			case GUEST -> new Guest(username, password);
 		};
+	}
+
+	private static Field initPasswordField() {
+		try {
+			Field field = User.class.getDeclaredField("password");
+			field.setAccessible(true);
+			return field;
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(
+				"Unable to access user password field",
+				e
+			);
+		}
+	}
+
+	private String revealPassword(User user) {
+		try {
+			return (String) USER_PASSWORD_FIELD.get(user);
+		} catch (IllegalAccessException e) {
+			throw new IllegalStateException("Unable to read user password", e);
+		}
 	}
 
 	private record TimelineEvent(LocalDateTime moment, int delta) {}
