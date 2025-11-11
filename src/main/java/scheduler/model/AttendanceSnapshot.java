@@ -4,11 +4,11 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
- * DTO representing a booking attendee with RSVP metadata.
+ * DTO representing a schedule attendee with RSVP metadata.
  */
 public record AttendanceSnapshot(
 	String username,
-	Booking.AttendanceStatus status,
+	Schedule.AttendanceStatus status,
 	LocalDateTime respondedAt,
 	boolean owner
 ) {

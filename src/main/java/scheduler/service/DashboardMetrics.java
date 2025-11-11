@@ -3,7 +3,7 @@ package scheduler.service;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
-import scheduler.model.Booking;
+import scheduler.model.Schedule;
 
 /**
  * Snapshot of high-level scheduling insights for dashboard views.
@@ -11,7 +11,7 @@ import scheduler.model.Booking;
 public record DashboardMetrics(
 	LocalDate rangeStart,
 	LocalDate rangeEnd,
-	List<Booking> upcomingBookings,
+	List<Schedule> upcomingSchedules,
 	List<PendingApproval> pendingApprovals,
 	long occupiedMinutes,
 	long idleMinutes,
@@ -26,7 +26,7 @@ public record DashboardMetrics(
 	public DashboardMetrics {
 		Objects.requireNonNull(rangeStart, "rangeStart");
 		Objects.requireNonNull(rangeEnd, "rangeEnd");
-		upcomingBookings = List.copyOf(upcomingBookings);
+		upcomingSchedules = List.copyOf(upcomingSchedules);
 		pendingApprovals = List.copyOf(pendingApprovals);
 		if (occupiedMinutes < 0L) {
 			throw new IllegalArgumentException(
@@ -67,7 +67,7 @@ public record DashboardMetrics(
 	}
 
 	public int upcomingCount() {
-		return upcomingBookings.size();
+		return upcomingSchedules.size();
 	}
 
 	public int pendingCount() {
@@ -92,15 +92,15 @@ public record DashboardMetrics(
 	}
 
 	/**
-	 * Booking items that still require confirmation from attendees or the viewer.
+	 * Schedule items that still require confirmation from attendees or the viewer.
 	 */
 	public record PendingApproval(
-		Booking booking,
+		Schedule schedule,
 		int pendingCount,
 		boolean awaitingUserResponse
 	) {
 		public PendingApproval {
-			Objects.requireNonNull(booking, "booking");
+			Objects.requireNonNull(schedule, "schedule");
 			if (pendingCount <= 0) {
 				throw new IllegalArgumentException(
 					"pendingCount must be positive"

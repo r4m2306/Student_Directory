@@ -1,9 +1,9 @@
 package scheduler.ui.sections;
 
 import static scheduler.ui.ViewFormatters.DISPLAY_DATE_FORMAT;
-import static scheduler.ui.ViewFormatters.bookingDisplayName;
 import static scheduler.ui.ViewFormatters.formatDurationMinutes;
 import static scheduler.ui.ViewFormatters.formatPercentage;
+import static scheduler.ui.ViewFormatters.scheduleDisplayName;
 
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -20,7 +20,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import scheduler.model.Booking;
+import scheduler.model.Schedule;
 import scheduler.service.DashboardMetrics;
 import scheduler.ui.UIStyles;
 
@@ -48,7 +48,7 @@ public final class DashboardSection implements MainViewSection {
 	private PieChart.Data bookedSlice;
 	private PieChart.Data idleSlice;
 
-	private final ObservableList<Booking> upcomingItems =
+	private final ObservableList<Schedule> upcomingItems =
 		FXCollections.observableArrayList();
 	private final ObservableList<
 		DashboardMetrics.PendingApproval
@@ -90,7 +90,7 @@ public final class DashboardSection implements MainViewSection {
 		utilizationLabel.setText(
 			formatPercentage(metrics.averageUtilization())
 		);
-		upcomingItems.setAll(metrics.upcomingBookings());
+		upcomingItems.setAll(metrics.upcomingSchedules());
 		pendingItems.setAll(metrics.pendingApprovals());
 
 		long bookedMinutes = metrics.occupiedMinutes();
@@ -138,7 +138,7 @@ public final class DashboardSection implements MainViewSection {
 		if (upcomingPlaceholder != null) {
 			upcomingPlaceholder.setText(
 				upcomingItems.isEmpty()
-					? "No upcoming bookings in the next 7 days."
+					? "No upcoming schedules in the next 7 days."
 					: ""
 			);
 		}
@@ -178,7 +178,7 @@ public final class DashboardSection implements MainViewSection {
 			.getChildren()
 			.addAll(
 				createStatCard(
-					"Upcoming bookings",
+					"Upcoming schedules",
 					upcomingCountLabel,
 					"Next 7 days"
 				),
@@ -220,7 +220,7 @@ public final class DashboardSection implements MainViewSection {
 						createStatCard(
 							"Schedules today",
 							todayBookingsLabel,
-							"Bookings happening today"
+							"Schedules happening today"
 						)
 					);
 				statRow
@@ -249,7 +249,7 @@ public final class DashboardSection implements MainViewSection {
 						createStatCard(
 							"Schedules today",
 							todayBookingsLabel,
-							"Bookings happening today"
+							"Schedules happening today"
 						)
 					);
 				statRow
@@ -258,7 +258,7 @@ public final class DashboardSection implements MainViewSection {
 						createStatCard(
 							"Schedules created today",
 							todayCreatedLabel,
-							"New bookings logged"
+							"New schedules logged"
 						)
 					);
 				statRow
@@ -282,15 +282,15 @@ public final class DashboardSection implements MainViewSection {
 
 		VBox upcomingCard = createContentCard("Upcoming schedule");
 		upcomingPlaceholder = createDashboardPlaceholder(
-			"No upcoming bookings in the next 7 days."
+			"No upcoming schedules in the next 7 days."
 		);
-		ListView<Booking> upcomingList = new ListView<>(upcomingItems);
+		ListView<Schedule> upcomingList = new ListView<>(upcomingItems);
 		upcomingList.setPlaceholder(upcomingPlaceholder);
 		configureDashboardListView(upcomingList);
 		upcomingList.setCellFactory(list ->
 			new ListCell<>() {
 				@Override
-				protected void updateItem(Booking item, boolean empty) {
+				protected void updateItem(Schedule item, boolean empty) {
 					super.updateItem(item, empty);
 					if (empty || item == null) {
 						setText(null);
@@ -298,7 +298,7 @@ public final class DashboardSection implements MainViewSection {
 						return;
 					}
 					StringBuilder builder = new StringBuilder();
-					builder.append(bookingDisplayName(item));
+					builder.append(scheduleDisplayName(item));
 					builder.append(System.lineSeparator());
 					builder
 						.append(item.getRoom().getName())
@@ -458,8 +458,8 @@ public final class DashboardSection implements MainViewSection {
 				.append(entry.pendingCount() == 1 ? "approval" : "approvals");
 		}
 		builder.append(System.lineSeparator());
-		builder.append(bookingDisplayName(entry.booking()));
-		String owner = entry.booking().getBookedBy();
+		builder.append(scheduleDisplayName(entry.schedule()));
+		String owner = entry.schedule().getBookedBy();
 		if (
 			entry.awaitingUserResponse() &&
 			owner.equalsIgnoreCase(context.currentUser().getUsername())

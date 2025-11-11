@@ -10,8 +10,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
-import scheduler.model.Booking;
-import scheduler.model.Booking.AttendanceStatus;
+import scheduler.model.Schedule;
+import scheduler.model.Schedule.AttendanceStatus;
 import scheduler.user.User;
 
 /**
@@ -49,43 +49,43 @@ public final class NotificationService {
 		return new NotificationService(defaults);
 	}
 
-	public void notifyBookingApproved(Booking booking, User actor) {
-		Objects.requireNonNull(booking, "booking");
+	public void notifyScheduleCreated(Schedule schedule, User actor) {
+		Objects.requireNonNull(schedule, "schedule");
 		String subject = String.format(
 			Locale.ROOT,
-			"Booking approved: %s",
-			booking.getRoom().getName()
+			"Schedule approved: %s",
+			schedule.getRoom().getName()
 		);
 		String body = String.format(
 			Locale.ROOT,
 			"Room %s reserved on %s -> %s. Approval by %s.",
-			booking.getRoom().getName(),
-			DATE_TIME_FORMAT.format(booking.getStart()),
-			DATE_TIME_FORMAT.format(booking.getEnd()),
+			schedule.getRoom().getName(),
+			DATE_TIME_FORMAT.format(schedule.getStart()),
+			DATE_TIME_FORMAT.format(schedule.getEnd()),
 			actorName(actor)
 		);
 		deliver(
-			NotificationType.BOOKING_APPROVED,
-			booking,
+			NotificationType.SCHEDULE_CREATED,
+			schedule,
 			actor,
 			subject,
 			body
 		);
 	}
 
-	public void notifyBookingUpdated(
-		Booking booking,
+	public void notifyScheduleUpdated(
+		Schedule schedule,
 		User actor,
 		LocalDateTime previousStart,
 		LocalDateTime previousEnd
 	) {
-		Objects.requireNonNull(booking, "booking");
+		Objects.requireNonNull(schedule, "schedule");
 		Objects.requireNonNull(previousStart, "previousStart");
 		Objects.requireNonNull(previousEnd, "previousEnd");
 		String subject = String.format(
 			Locale.ROOT,
-			"Booking updated: %s",
-			booking.getRoom().getName()
+			"Schedule updated: %s",
+			schedule.getRoom().getName()
 		);
 		String body = String.format(
 			Locale.ROOT,
@@ -93,28 +93,28 @@ public final class NotificationService {
 			actorName(actor),
 			DATE_TIME_FORMAT.format(previousStart),
 			DATE_TIME_FORMAT.format(previousEnd),
-			DATE_TIME_FORMAT.format(booking.getStart()),
-			DATE_TIME_FORMAT.format(booking.getEnd())
+			DATE_TIME_FORMAT.format(schedule.getStart()),
+			DATE_TIME_FORMAT.format(schedule.getEnd())
 		);
 		deliver(
-			NotificationType.BOOKING_UPDATED,
-			booking,
+			NotificationType.SCHEDULE_UPDATED,
+			schedule,
 			actor,
 			subject,
 			body
 		);
 	}
 
-	public void notifyBookingCancelled(
-		Booking booking,
+	public void notifyScheduleCancelled(
+		Schedule schedule,
 		User actor,
 		String reason
 	) {
-		Objects.requireNonNull(booking, "booking");
+		Objects.requireNonNull(schedule, "schedule");
 		String subject = String.format(
 			Locale.ROOT,
-			"Booking cancelled: %s",
-			booking.getRoom().getName()
+			"Schedule cancelled: %s",
+			schedule.getRoom().getName()
 		);
 		StringBuilder body = new StringBuilder();
 		body.append(
@@ -122,29 +122,29 @@ public final class NotificationService {
 				Locale.ROOT,
 				"Cancelled by %s. Original slot %s -> %s.",
 				actorName(actor),
-				DATE_TIME_FORMAT.format(booking.getStart()),
-				DATE_TIME_FORMAT.format(booking.getEnd())
+				DATE_TIME_FORMAT.format(schedule.getStart()),
+				DATE_TIME_FORMAT.format(schedule.getEnd())
 			)
 		);
 		if (reason != null && !reason.isBlank()) {
 			body.append(' ').append(reason.trim());
 		}
 		deliver(
-			NotificationType.BOOKING_CANCELLED,
-			booking,
+			NotificationType.SCHEDULE_CANCELLED,
+			schedule,
 			actor,
 			subject,
 			body.toString()
 		);
 	}
 
-	public void notifyBookingInvitation(
-		Booking booking,
+	public void notifyScheduleInvitation(
+		Schedule schedule,
 		User actor,
 		Set<String> invitees,
 		boolean autoAccepted
 	) {
-		Objects.requireNonNull(booking, "booking");
+		Objects.requireNonNull(schedule, "schedule");
 		Objects.requireNonNull(invitees, "invitees");
 		if (invitees.isEmpty()) {
 			return;
@@ -152,22 +152,22 @@ public final class NotificationService {
 		String subject = String.format(
 			Locale.ROOT,
 			"Invitation: %s",
-			booking.getRoom().getName()
+			schedule.getRoom().getName()
 		);
 		String body = String.format(
 			Locale.ROOT,
 			"%s invited you to %s on %s -> %s.%s",
 			actorName(actor),
-			booking.getRoom().getName(),
-			DATE_TIME_FORMAT.format(booking.getStart()),
-			DATE_TIME_FORMAT.format(booking.getEnd()),
+			schedule.getRoom().getName(),
+			DATE_TIME_FORMAT.format(schedule.getStart()),
+			DATE_TIME_FORMAT.format(schedule.getEnd()),
 			autoAccepted
 				? " You have been automatically marked as attending."
 				: ""
 		);
 		deliver(
-			NotificationType.BOOKING_INVITATION,
-			booking,
+			NotificationType.SCHEDULE_INVITATION,
+			schedule,
 			actor,
 			subject,
 			body,
@@ -175,13 +175,13 @@ public final class NotificationService {
 		);
 	}
 
-	public void notifyRsvpUpdate(
-		Booking booking,
+	public void notifyScheduleRsvpUpdate(
+		Schedule schedule,
 		String username,
 		AttendanceStatus status,
 		User actor
 	) {
-		Objects.requireNonNull(booking, "booking");
+		Objects.requireNonNull(schedule, "schedule");
 		Objects.requireNonNull(username, "username");
 		Objects.requireNonNull(status, "status");
 		String subject = String.format(
@@ -192,23 +192,23 @@ public final class NotificationService {
 		);
 		String body = String.format(
 			Locale.ROOT,
-			"%s %s the booking for %s on %s -> %s.",
+			"%s %s the schedule for %s on %s -> %s.",
 			username,
 			status == AttendanceStatus.ACCEPTED
 				? "accepted"
 				: status == AttendanceStatus.DECLINED
 					? "declined"
 					: "is pending for",
-			booking.getRoom().getName(),
-			DATE_TIME_FORMAT.format(booking.getStart()),
-			DATE_TIME_FORMAT.format(booking.getEnd())
+			schedule.getRoom().getName(),
+			DATE_TIME_FORMAT.format(schedule.getStart()),
+			DATE_TIME_FORMAT.format(schedule.getEnd())
 		);
 		Set<String> recipients = new LinkedHashSet<>();
-		recipients.add(booking.getBookedBy());
+		recipients.add(schedule.getBookedBy());
 		recipients.add(username);
 		deliver(
-			NotificationType.BOOKING_RSVP_RESPONSE,
-			booking,
+			NotificationType.SCHEDULE_RSVP_RESPONSE,
+			schedule,
 			actor,
 			subject,
 			body,
@@ -216,13 +216,13 @@ public final class NotificationService {
 		);
 	}
 
-	public void notifyBookingReminder(
-		Booking booking,
+	public void notifyScheduleReminder(
+		Schedule schedule,
 		User actor,
 		Set<String> recipients,
 		String note
 	) {
-		Objects.requireNonNull(booking, "booking");
+		Objects.requireNonNull(schedule, "schedule");
 		Objects.requireNonNull(recipients, "recipients");
 		if (recipients.isEmpty()) {
 			return;
@@ -230,8 +230,8 @@ public final class NotificationService {
 		String subject = String.format(
 			Locale.ROOT,
 			"Reminder: %s at %s",
-			booking.getRoom().getName(),
-			DATE_TIME_FORMAT.format(booking.getStart())
+			schedule.getRoom().getName(),
+			DATE_TIME_FORMAT.format(schedule.getStart())
 		);
 		StringBuilder body = new StringBuilder();
 		body.append(
@@ -239,16 +239,16 @@ public final class NotificationService {
 				Locale.ROOT,
 				"Reminder from %s: %s -> %s.",
 				actorName(actor),
-				DATE_TIME_FORMAT.format(booking.getStart()),
-				DATE_TIME_FORMAT.format(booking.getEnd())
+				DATE_TIME_FORMAT.format(schedule.getStart()),
+				DATE_TIME_FORMAT.format(schedule.getEnd())
 			)
 		);
 		if (note != null && !note.isBlank()) {
 			body.append(' ').append(note.trim());
 		}
 		deliver(
-			NotificationType.BOOKING_REMINDER,
-			booking,
+			NotificationType.SCHEDULE_REMINDER,
+			schedule,
 			actor,
 			subject,
 			body.toString(),
@@ -272,17 +272,17 @@ public final class NotificationService {
 
 	private void deliver(
 		NotificationType type,
-		Booking booking,
+		Schedule schedule,
 		User actor,
 		String subject,
 		String body
 	) {
-		deliver(type, booking, actor, subject, body, null);
+		deliver(type, schedule, actor, subject, body, null);
 	}
 
 	private void deliver(
 		NotificationType type,
-		Booking booking,
+		Schedule schedule,
 		User actor,
 		String subject,
 		String body,
@@ -295,7 +295,7 @@ public final class NotificationService {
 		LocalDateTime timestamp = LocalDateTime.now();
 		Set<String> recipients = explicitRecipients == null ||
 			explicitRecipients.isEmpty()
-			? resolveRecipients(booking, actor)
+			? resolveRecipients(schedule, actor)
 			: explicitRecipients;
 		for (String recipient : recipients) {
 			NotificationMessage message = new NotificationMessage(
@@ -312,12 +312,12 @@ public final class NotificationService {
 		}
 	}
 
-	private Set<String> resolveRecipients(Booking booking, User actor) {
+	private Set<String> resolveRecipients(Schedule schedule, User actor) {
 		Set<String> recipients = new LinkedHashSet<>();
-		if (booking != null) {
-			recipients.add(booking.getBookedBy());
+		if (schedule != null) {
+			recipients.add(schedule.getBookedBy());
 			recipients.addAll(
-				booking
+				schedule
 					.getAttendees()
 					.entrySet()
 					.stream()

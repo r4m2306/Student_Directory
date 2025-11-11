@@ -11,7 +11,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -19,13 +23,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import scheduler.Role;
 import scheduler.model.AuditLogEntry;
-import scheduler.model.Booking;
-import scheduler.model.Booking.Attendance;
-import scheduler.model.Booking.AttendanceStatus;
+import scheduler.model.RecurrenceRule;
+import scheduler.model.RecurrenceRule.Frequency;
+import scheduler.model.RecurrenceRule.WeekOfMonth;
+import scheduler.model.RecurrenceRule.WeekdayInMonth;
 import scheduler.model.Room;
+import scheduler.model.Schedule;
+import scheduler.model.Schedule.Attendance;
+import scheduler.model.Schedule.AttendanceStatus;
 import scheduler.user.Admin;
 import scheduler.user.Guest;
 import scheduler.user.Member;
@@ -107,16 +117,19 @@ public final class Database {
 		return results;
 	}
 
-	public List<Booking> loadBookings() {
+	public List<Schedule> loadSchedules() {
 		String sql =
-			"SELECT b.id, b.room_name, b.start, b.end, b.booked_by, " +
+			"SELECT s.id, s.room_name, s.first_occurrence_date, s.start_time, s.end_time, " +
+			"s.recurrence_frequency, s.recurrence_interval, s.recurrence_days_of_week, " +
+			"s.recurrence_days_of_month, s.recurrence_weekdays_in_month, s.recurrence_until, " +
+			"s.recurrence_count, s.scheduled_by, s.status, s.suspended_at, s.cancelled_at, " +
 			"r.capacity, r.description " +
-			"FROM bookings b " +
-			"JOIN rooms r ON r.name = b.room_name " +
-			"ORDER BY b.start";
+			"FROM schedules s " +
+			"JOIN rooms r ON r.name = s.room_name " +
+			"ORDER BY s.first_occurrence_date, s.start_time";
 		Map<String, Room> roomCache = new HashMap<>();
-		List<Booking> results = new ArrayList<>();
-		Map<UUID, Booking> bookingIndex = new HashMap<>();
+		List<Schedule> results = new ArrayList<>();
+		Map<UUID, Schedule> scheduleIndex = new HashMap<>();
 		try (
 			Connection conn = getConnection();
 			PreparedStatement ps = conn.prepareStatement(sql)
@@ -133,53 +146,72 @@ public final class Database {
 						room = new Room(roomName, capacity, description);
 						roomCache.put(cacheKey, room);
 					}
-					LocalDateTime start = LocalDateTime.parse(
-						rs.getString("start")
+					UUID scheduleId = UUID.fromString(rs.getString("id"));
+					LocalDate firstDate = LocalDate.parse(
+						rs.getString("first_occurrence_date")
 					);
-					LocalDateTime end = LocalDateTime.parse(
-						rs.getString("end")
+					LocalTime startTime = LocalTime.parse(
+						rs.getString("start_time")
 					);
-					String bookedBy = rs.getString("booked_by");
-					UUID bookingId = java.util.UUID.fromString(
-						rs.getString("id")
+					LocalTime endTime = LocalTime.parse(
+						rs.getString("end_time")
 					);
-					Booking booking = new Booking(
-						bookingId,
+					RecurrenceRule recurrenceRule = hydrateRecurrence(rs);
+					String scheduledBy = rs.getString("scheduled_by");
+					Schedule.Status status = Schedule.Status.valueOf(
+						rs.getString("status")
+					);
+					LocalDateTime suspendedAt = parseDateTime(
+						rs.getString("suspended_at")
+					);
+					LocalDateTime cancelledAt = parseDateTime(
+						rs.getString("cancelled_at")
+					);
+					Schedule schedule = new Schedule(
+						scheduleId,
 						room,
-						start,
-						end,
-						bookedBy
+						firstDate,
+						startTime,
+						endTime,
+						scheduledBy,
+						recurrenceRule,
+						status,
+						suspendedAt,
+						cancelledAt,
+						Map.of(),
+						Set.of()
 					);
-					results.add(booking);
-					bookingIndex.put(bookingId, booking);
+					results.add(schedule);
+					scheduleIndex.put(scheduleId, schedule);
 				}
 			}
-			loadBookingAttendees(conn, bookingIndex);
+			loadScheduleAttendees(conn, scheduleIndex);
+			loadScheduleSkippedDates(conn, scheduleIndex);
 		} catch (SQLException e) {
 			throw new IllegalStateException(
-				"Unable to load bookings from database",
+				"Unable to load schedules from database",
 				e
 			);
 		}
 		return results;
 	}
 
-	private void loadBookingAttendees(
+	private void loadScheduleAttendees(
 		Connection conn,
-		Map<UUID, Booking> bookings
+		Map<UUID, Schedule> schedules
 	) throws SQLException {
 		String sql =
-			"SELECT booking_id, username, status, responded_at FROM booking_attendees";
-		Map<UUID, Map<String, Attendance>> attendanceByBooking =
+			"SELECT schedule_id, username, status, responded_at FROM schedule_attendees";
+		Map<UUID, Map<String, Attendance>> attendanceBySchedule =
 			new HashMap<>();
 		try (
 			PreparedStatement ps = conn.prepareStatement(sql);
 			ResultSet rs = ps.executeQuery()
 		) {
 			while (rs.next()) {
-				UUID bookingId = UUID.fromString(rs.getString("booking_id"));
+				UUID scheduleId = UUID.fromString(rs.getString("schedule_id"));
 				Map<String, Attendance> bucket =
-					attendanceByBooking.computeIfAbsent(bookingId, ignored ->
+					attendanceBySchedule.computeIfAbsent(scheduleId, ignored ->
 						new LinkedHashMap<>()
 					);
 				AttendanceStatus status = AttendanceStatus.valueOf(
@@ -195,14 +227,194 @@ public final class Database {
 				);
 			}
 		}
-		for (Map.Entry<UUID, Booking> entry : bookings.entrySet()) {
-			Booking booking = entry.getValue();
-			Map<String, Attendance> attendance = attendanceByBooking.get(
+		for (Map.Entry<UUID, Schedule> entry : schedules.entrySet()) {
+			Schedule schedule = entry.getValue();
+			Map<String, Attendance> attendance = attendanceBySchedule.get(
 				entry.getKey()
 			);
-			booking.replaceAttendees(
+			schedule.replaceAttendees(
 				attendance == null ? Map.of() : attendance
 			);
+		}
+	}
+
+	private void loadScheduleSkippedDates(
+		Connection conn,
+		Map<UUID, Schedule> schedules
+	) throws SQLException {
+		String sql =
+			"SELECT schedule_id, skipped_date FROM schedule_skipped_dates";
+		Map<UUID, List<LocalDate>> skippedBySchedule = new HashMap<>();
+		try (
+			PreparedStatement ps = conn.prepareStatement(sql);
+			ResultSet rs = ps.executeQuery()
+		) {
+			while (rs.next()) {
+				UUID scheduleId = UUID.fromString(rs.getString("schedule_id"));
+				LocalDate skippedDate = LocalDate.parse(
+					rs.getString("skipped_date")
+				);
+				skippedBySchedule
+					.computeIfAbsent(scheduleId, ignored -> new ArrayList<>())
+					.add(skippedDate);
+			}
+		}
+		for (Map.Entry<UUID, Schedule> entry : schedules.entrySet()) {
+			List<LocalDate> skipped = skippedBySchedule.get(entry.getKey());
+			if (skipped != null) {
+				entry.getValue().replaceSkippedDates(skipped);
+			}
+		}
+	}
+
+	private RecurrenceRule hydrateRecurrence(ResultSet rs) throws SQLException {
+		String frequencyText = rs.getString("recurrence_frequency");
+		Frequency frequency = frequencyText == null
+			? Frequency.NONE
+			: Frequency.valueOf(frequencyText);
+		RecurrenceRule.Builder builder = RecurrenceRule.builder(frequency);
+		int interval = rs.getInt("recurrence_interval");
+		if (interval < 1) {
+			interval = 1;
+		}
+		builder.interval(interval);
+		builder.daysOfWeek(
+			parseDaysOfWeek(rs.getString("recurrence_days_of_week"))
+		);
+		builder.daysOfMonth(
+			parseDaysOfMonth(rs.getString("recurrence_days_of_month"))
+		);
+		builder.weekdaysInMonth(
+			parseWeekdaysInMonth(rs.getString("recurrence_weekdays_in_month"))
+		);
+		String untilText = rs.getString("recurrence_until");
+		if (untilText != null && !untilText.isBlank()) {
+			builder.until(LocalDate.parse(untilText));
+		}
+		int count = rs.getInt("recurrence_count");
+		if (!rs.wasNull()) {
+			builder.occurrenceCount(count);
+		}
+		return builder.build();
+	}
+
+	private static LocalDateTime parseDateTime(String value) {
+		if (value == null || value.isBlank()) {
+			return null;
+		}
+		return LocalDateTime.parse(value);
+	}
+
+	private static List<DayOfWeek> parseDaysOfWeek(String text) {
+		if (text == null || text.isBlank()) {
+			return List.of();
+		}
+		String[] tokens = text.split(",");
+		List<DayOfWeek> results = new ArrayList<>(tokens.length);
+		for (String token : tokens) {
+			String trimmed = token.trim();
+			if (!trimmed.isEmpty()) {
+				results.add(DayOfWeek.valueOf(trimmed));
+			}
+		}
+		return List.copyOf(results);
+	}
+
+	private static List<Integer> parseDaysOfMonth(String text) {
+		if (text == null || text.isBlank()) {
+			return List.of();
+		}
+		String[] tokens = text.split(",");
+		List<Integer> results = new ArrayList<>(tokens.length);
+		for (String token : tokens) {
+			String trimmed = token.trim();
+			if (!trimmed.isEmpty()) {
+				results.add(Integer.parseInt(trimmed));
+			}
+		}
+		return List.copyOf(results);
+	}
+
+	private static List<WeekdayInMonth> parseWeekdaysInMonth(String text) {
+		if (text == null || text.isBlank()) {
+			return List.of();
+		}
+		String[] tokens = text.split(",");
+		List<WeekdayInMonth> results = new ArrayList<>(tokens.length);
+		for (String token : tokens) {
+			String trimmed = token.trim();
+			if (trimmed.isEmpty()) {
+				continue;
+			}
+			String[] parts = trimmed.split(":");
+			if (parts.length != 2) {
+				continue;
+			}
+			WeekOfMonth week = WeekOfMonth.valueOf(parts[0].trim());
+			DayOfWeek day = DayOfWeek.valueOf(parts[1].trim());
+			results.add(new WeekdayInMonth(week, day));
+		}
+		return List.copyOf(results);
+	}
+
+	private static String serializeDaysOfWeek(List<DayOfWeek> days) {
+		if (days == null || days.isEmpty()) {
+			return null;
+		}
+		return days
+			.stream()
+			.map(DayOfWeek::name)
+			.collect(Collectors.joining(","));
+	}
+
+	private static String serializeDaysOfMonth(List<Integer> days) {
+		if (days == null || days.isEmpty()) {
+			return null;
+		}
+		return days
+			.stream()
+			.map(String::valueOf)
+			.collect(Collectors.joining(","));
+	}
+
+	private static String serializeWeekdaysInMonth(
+		List<WeekdayInMonth> patterns
+	) {
+		if (patterns == null || patterns.isEmpty()) {
+			return null;
+		}
+		return patterns
+			.stream()
+			.map(
+				pattern ->
+					pattern.weekOfMonth().name() +
+					":" +
+					pattern.dayOfWeek().name()
+			)
+			.collect(Collectors.joining(","));
+	}
+
+	private static void setNullableString(
+		PreparedStatement ps,
+		int index,
+		String value
+	) throws SQLException {
+		if (value == null || value.isBlank()) {
+			ps.setNull(index, Types.VARCHAR);
+		} else {
+			ps.setString(index, value);
+		}
+	}
+
+	private static void setNullableInteger(
+		PreparedStatement ps,
+		int index,
+		Integer value
+	) throws SQLException {
+		if (value == null) {
+			ps.setNull(index, Types.INTEGER);
+		} else {
+			ps.setInt(index, value);
 		}
 	}
 
@@ -283,37 +495,39 @@ public final class Database {
 	}
 
 	public void saveUsers(List<User> users) {
-		persistAll(users, loadRooms(), loadBookings());
+		persistAll(users, loadRooms(), loadSchedules());
 	}
 
 	public void saveRooms(List<Room> rooms) {
-		persistAll(loadUsers(), rooms, loadBookings());
+		persistAll(loadUsers(), rooms, loadSchedules());
 	}
 
-	public void saveBookings(List<Booking> bookings) {
-		persistAll(loadUsers(), loadRooms(), bookings);
+	public void saveSchedules(List<Schedule> schedules) {
+		persistAll(loadUsers(), loadRooms(), schedules);
 	}
 
 	public void persistAll(
 		List<User> users,
 		List<Room> rooms,
-		List<Booking> bookings
+		List<Schedule> schedules
 	) {
 		Objects.requireNonNull(users, "users");
 		Objects.requireNonNull(rooms, "rooms");
-		Objects.requireNonNull(bookings, "bookings");
+		Objects.requireNonNull(schedules, "schedules");
 		try (Connection conn = getConnection()) {
 			enableForeignKeys(conn);
 			conn.setAutoCommit(false);
 			try {
-				clearTable(conn, "booking_attendees");
-				clearTable(conn, "bookings");
+				clearTable(conn, "schedule_skipped_dates");
+				clearTable(conn, "schedule_attendees");
+				clearTable(conn, "schedules");
 				clearTable(conn, "rooms");
 				clearTable(conn, "users");
 				insertUsers(conn, users);
 				insertRooms(conn, rooms);
-				insertBookings(conn, bookings);
-				insertBookingAttendees(conn, bookings);
+				insertSchedules(conn, schedules);
+				insertScheduleAttendees(conn, schedules);
+				insertScheduleSkippedDates(conn, schedules);
 				conn.commit();
 			} catch (SQLException e) {
 				rollbackQuietly(conn);
@@ -350,6 +564,8 @@ public final class Database {
 			Statement stmt = conn.createStatement()
 		) {
 			enableForeignKeys(conn);
+			stmt.executeUpdate("DROP TABLE IF EXISTS booking_attendees");
+			stmt.executeUpdate("DROP TABLE IF EXISTS bookings");
 			stmt.executeUpdate(
 				"CREATE TABLE IF NOT EXISTS users (" +
 				"username TEXT PRIMARY KEY," +
@@ -365,14 +581,25 @@ public final class Database {
 				")"
 			);
 			stmt.executeUpdate(
-				"CREATE TABLE IF NOT EXISTS bookings (" +
+				"CREATE TABLE IF NOT EXISTS schedules (" +
 				"id TEXT PRIMARY KEY," +
 				"room_name TEXT NOT NULL," +
-				"start TEXT NOT NULL," +
-				"end TEXT NOT NULL," +
-				"booked_by TEXT NOT NULL," +
+				"first_occurrence_date TEXT NOT NULL," +
+				"start_time TEXT NOT NULL," +
+				"end_time TEXT NOT NULL," +
+				"recurrence_frequency TEXT NOT NULL," +
+				"recurrence_interval INTEGER NOT NULL," +
+				"recurrence_days_of_week TEXT," +
+				"recurrence_days_of_month TEXT," +
+				"recurrence_weekdays_in_month TEXT," +
+				"recurrence_until TEXT," +
+				"recurrence_count INTEGER," +
+				"scheduled_by TEXT NOT NULL," +
+				"status TEXT NOT NULL," +
+				"suspended_at TEXT," +
+				"cancelled_at TEXT," +
 				"FOREIGN KEY(room_name) REFERENCES rooms(name) ON DELETE CASCADE," +
-				"FOREIGN KEY(booked_by) REFERENCES users(username) ON DELETE CASCADE" +
+				"FOREIGN KEY(scheduled_by) REFERENCES users(username) ON DELETE CASCADE" +
 				")"
 			);
 			stmt.executeUpdate(
@@ -389,14 +616,22 @@ public final class Database {
 				")"
 			);
 			stmt.executeUpdate(
-				"CREATE TABLE IF NOT EXISTS booking_attendees (" +
-				"booking_id TEXT NOT NULL," +
+				"CREATE TABLE IF NOT EXISTS schedule_attendees (" +
+				"schedule_id TEXT NOT NULL," +
 				"username TEXT NOT NULL," +
 				"status TEXT NOT NULL," +
 				"responded_at TEXT," +
-				"PRIMARY KEY (booking_id, username)," +
-				"FOREIGN KEY(booking_id) REFERENCES bookings(id) ON DELETE CASCADE," +
+				"PRIMARY KEY (schedule_id, username)," +
+				"FOREIGN KEY(schedule_id) REFERENCES schedules(id) ON DELETE CASCADE," +
 				"FOREIGN KEY(username) REFERENCES users(username) ON DELETE CASCADE" +
+				")"
+			);
+			stmt.executeUpdate(
+				"CREATE TABLE IF NOT EXISTS schedule_skipped_dates (" +
+				"schedule_id TEXT NOT NULL," +
+				"skipped_date TEXT NOT NULL," +
+				"PRIMARY KEY (schedule_id, skipped_date)," +
+				"FOREIGN KEY(schedule_id) REFERENCES schedules(id) ON DELETE CASCADE" +
 				")"
 			);
 		} catch (SQLException e) {
@@ -471,43 +706,106 @@ public final class Database {
 		}
 	}
 
-	private void insertBookings(Connection conn, List<Booking> bookings)
+	private void insertSchedules(Connection conn, List<Schedule> schedules)
 		throws SQLException {
 		String sql =
-			"INSERT INTO bookings (id, room_name, start, end, booked_by) VALUES (?, ?, ?, ?, ?)";
+			"INSERT INTO schedules (" +
+			"id, room_name, first_occurrence_date, start_time, end_time, " +
+			"recurrence_frequency, recurrence_interval, recurrence_days_of_week, " +
+			"recurrence_days_of_month, recurrence_weekdays_in_month, recurrence_until, " +
+			"recurrence_count, scheduled_by, status, suspended_at, cancelled_at" +
+			") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 		try (PreparedStatement ps = conn.prepareStatement(sql)) {
-			for (Booking booking : bookings) {
-				ps.setString(1, booking.getId().toString());
-				ps.setString(2, booking.getRoom().getName());
-				ps.setString(3, booking.getStart().toString());
-				ps.setString(4, booking.getEnd().toString());
-				ps.setString(5, booking.getBookedBy());
+			for (Schedule schedule : schedules) {
+				RecurrenceRule rule = schedule.getRecurrenceRule();
+				ps.setString(1, schedule.getId().toString());
+				ps.setString(2, schedule.getRoom().getName());
+				ps.setString(3, schedule.getFirstOccurrenceDate().toString());
+				ps.setString(4, schedule.getStartTime().toString());
+				ps.setString(5, schedule.getEndTime().toString());
+				ps.setString(6, rule.frequency().name());
+				ps.setInt(7, Math.max(1, rule.interval()));
+				setNullableString(
+					ps,
+					8,
+					serializeDaysOfWeek(rule.daysOfWeek())
+				);
+				setNullableString(
+					ps,
+					9,
+					serializeDaysOfMonth(rule.daysOfMonth())
+				);
+				setNullableString(
+					ps,
+					10,
+					serializeWeekdaysInMonth(rule.weekdaysInMonth())
+				);
+				setNullableString(
+					ps,
+					11,
+					rule.until().map(LocalDate::toString).orElse(null)
+				);
+				setNullableInteger(ps, 12, rule.occurrenceCount().orElse(null));
+				ps.setString(13, schedule.getScheduledBy());
+				ps.setString(14, schedule.getStatus().name());
+				setNullableString(
+					ps,
+					15,
+					schedule.getSuspendedAt() == null
+						? null
+						: schedule.getSuspendedAt().toString()
+				);
+				setNullableString(
+					ps,
+					16,
+					schedule.getCancelledAt() == null
+						? null
+						: schedule.getCancelledAt().toString()
+				);
 				ps.addBatch();
 			}
 			ps.executeBatch();
 		}
 	}
 
-	private void insertBookingAttendees(
+	private void insertScheduleAttendees(
 		Connection conn,
-		List<Booking> bookings
+		List<Schedule> schedules
 	) throws SQLException {
 		String sql =
-			"INSERT INTO booking_attendees (booking_id, username, status, responded_at) VALUES (?, ?, ?, ?)";
+			"INSERT INTO schedule_attendees (schedule_id, username, status, responded_at) VALUES (?, ?, ?, ?)";
 		try (PreparedStatement ps = conn.prepareStatement(sql)) {
-			for (Booking booking : bookings) {
-				for (Map.Entry<String, Attendance> entry : booking
+			for (Schedule schedule : schedules) {
+				for (Map.Entry<String, Attendance> entry : schedule
 					.getAttendees()
 					.entrySet()) {
-					ps.setString(1, booking.getId().toString());
+					ps.setString(1, schedule.getId().toString());
 					ps.setString(2, entry.getKey());
 					ps.setString(3, entry.getValue().status().name());
 					LocalDateTime respondedAt = entry.getValue().respondedAt();
 					if (respondedAt == null) {
-						ps.setNull(4, java.sql.Types.VARCHAR);
+						ps.setNull(4, Types.VARCHAR);
 					} else {
 						ps.setString(4, respondedAt.toString());
 					}
+					ps.addBatch();
+				}
+			}
+			ps.executeBatch();
+		}
+	}
+
+	private void insertScheduleSkippedDates(
+		Connection conn,
+		List<Schedule> schedules
+	) throws SQLException {
+		String sql =
+			"INSERT INTO schedule_skipped_dates (schedule_id, skipped_date) VALUES (?, ?)";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			for (Schedule schedule : schedules) {
+				for (LocalDate skipped : schedule.getSkippedDates()) {
+					ps.setString(1, schedule.getId().toString());
+					ps.setString(2, skipped.toString());
 					ps.addBatch();
 				}
 			}

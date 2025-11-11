@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
-import scheduler.model.Booking;
+import scheduler.model.Schedule;
 
 /**
  * Shared formatting helpers used across UI sections.
@@ -46,9 +46,13 @@ public final class ViewFormatters {
 		return String.format(Locale.ROOT, "%.1f%%", percentage);
 	}
 
-	public static String bookingDisplayName(Booking booking) {
-		LocalDateTime start = booking.getStart();
-		LocalDateTime end = booking.getEnd();
+	public static String scheduleDisplayName(Schedule schedule) {
+		LocalDateTime start = schedule
+			.getFirstOccurrenceDate()
+			.atTime(schedule.getStartTime());
+		LocalDateTime end = schedule
+			.getFirstOccurrenceDate()
+			.atTime(schedule.getEndTime());
 		boolean sameDay = start.toLocalDate().equals(end.toLocalDate());
 		StringBuilder builder = new StringBuilder();
 		builder
@@ -89,13 +93,13 @@ public final class ViewFormatters {
 		return pastDays == 1 ? "1 day ago" : pastDays + " days ago";
 	}
 
-	public static String formatBooking(Booking booking) {
+	public static String formatSchedule(Schedule schedule) {
 		return (
-			booking.getRoom().getName() +
+			schedule.getRoom().getName() +
 			" | " +
-			bookingDisplayName(booking) +
+			scheduleDisplayName(schedule) +
 			" | " +
-			booking.getBookedBy()
+			schedule.getBookedBy()
 		);
 	}
 

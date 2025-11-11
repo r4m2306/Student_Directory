@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
- * Suggested alternate scheduling option offered when a booking conflicts.
+ * Suggested alternate scheduling option offered when a schedule conflicts.
  */
 public record ConflictResolutionSuggestion(
 	Type type,

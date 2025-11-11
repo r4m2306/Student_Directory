@@ -11,6 +11,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -26,12 +27,13 @@ import java.util.stream.Collectors;
 import scheduler.Role;
 import scheduler.model.AttendanceSnapshot;
 import scheduler.model.AuditLogEntry;
-import scheduler.model.Booking;
-import scheduler.model.Booking.Attendance;
-import scheduler.model.Booking.AttendanceStatus;
 import scheduler.model.ConflictResolutionSuggestion;
+import scheduler.model.RecurrenceRule;
 import scheduler.model.Room;
 import scheduler.model.RoomUsageSnapshot;
+import scheduler.model.Schedule;
+import scheduler.model.Schedule.Attendance;
+import scheduler.model.Schedule.AttendanceStatus;
 import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.notification.NotificationService;
@@ -46,14 +48,14 @@ import scheduler.user.User;
 import scheduler.util.ConflictChecker;
 
 /**
- * Coordinates operations on users, rooms, and bookings while enforcing permissions.
+ * Coordinates operations on users, rooms, and schedules while enforcing permissions.
  */
 public final class SchedulerSystem {
 
 	private final Database fileManager;
 	private final List<User> users;
 	private final List<Room> rooms;
-	private final List<Booking> bookings;
+	private final List<Schedule> schedules;
 	private final List<AuditLogEntry> auditEntries;
 	private final NotificationService notificationService;
 
@@ -76,7 +78,7 @@ public final class SchedulerSystem {
 		"stop",
 		"enddatetime"
 	);
-	private static final List<String> BOOKED_BY_HEADER_KEYS = List.of(
+	private static final List<String> SCHEDULED_BY_HEADER_KEYS = List.of(
 		"bookedby",
 		"booked_by",
 		"bookedfor",
@@ -104,7 +106,7 @@ public final class SchedulerSystem {
 		);
 		this.users = new ArrayList<>(fileManager.loadUsers());
 		this.rooms = new ArrayList<>(fileManager.loadRooms());
-		this.bookings = new ArrayList<>(fileManager.loadBookings());
+		this.schedules = new ArrayList<>(fileManager.loadSchedules());
 		this.auditEntries = new ArrayList<>(fileManager.loadAuditLog());
 		ensureDefaultAdmin();
 	}
@@ -285,13 +287,15 @@ public final class SchedulerSystem {
 	public void deleteRoom(User actingUser, String name) {
 		requirePermission(actingUser, Role::canManageRooms, "delete rooms");
 		Room room = getRoomByName(name);
-		boolean inUse = bookings
+		boolean inUse = schedules
 			.stream()
-			.anyMatch(booking ->
-				booking.getRoom().getName().equalsIgnoreCase(name)
+			.anyMatch(schedule ->
+				schedule.getRoom().getName().equalsIgnoreCase(name)
 			);
 		if (inUse) {
-			throw new IllegalStateException("Cannot delete room with bookings");
+			throw new IllegalStateException(
+				"Cannot delete room with schedules"
+			);
 		}
 		rooms.remove(room);
 		persist();
@@ -301,42 +305,72 @@ public final class SchedulerSystem {
 		return Collections.unmodifiableList(rooms);
 	}
 
-	public Booking createBooking(
+	public Schedule createSchedule(
 		User actingUser,
 		String roomName,
 		LocalDateTime start,
 		LocalDateTime end
 	) {
-		requireBookingCreationPermission(actingUser);
-		Room room = getRoomByName(roomName);
-		ensureNoConflict(room, start, end, null);
-		Booking booking = createBookingInternal(
-			room,
-			start,
-			end,
-			actingUser.getUsername()
+		return createSchedule(
+			actingUser,
+			roomName,
+			start.toLocalDate(),
+			start.toLocalTime(),
+			end.toLocalTime(),
+			RecurrenceRule.none(),
+			List.of()
 		);
-		bookings.add(booking);
+	}
+
+	public Schedule createSchedule(
+		User actingUser,
+		String roomName,
+		LocalDate firstOccurrenceDate,
+		LocalTime startTime,
+		LocalTime endTime,
+		RecurrenceRule recurrenceRule,
+		Collection<LocalDate> skippedDates
+	) {
+		requireScheduleCreationPermission(actingUser);
+		Objects.requireNonNull(roomName, "roomName");
+		Objects.requireNonNull(firstOccurrenceDate, "firstOccurrenceDate");
+		Objects.requireNonNull(startTime, "startTime");
+		Objects.requireNonNull(endTime, "endTime");
+		Objects.requireNonNull(recurrenceRule, "recurrenceRule");
+		Room room = getRoomByName(roomName);
+		LocalDateTime firstStart = firstOccurrenceDate.atTime(startTime);
+		LocalDateTime firstEnd = firstOccurrenceDate.atTime(endTime);
+		ensureNoConflict(room, firstStart, firstEnd, null);
+		Schedule schedule = createScheduleInternal(
+			room,
+			firstOccurrenceDate,
+			startTime,
+			endTime,
+			actingUser.getUsername(),
+			recurrenceRule,
+			skippedDates
+		);
+		schedules.add(schedule);
 		persist();
 		recordAudit(
 			actingUser,
-			AuditLogEntry.TargetType.BOOKING,
-			booking.getId().toString(),
+			AuditLogEntry.TargetType.SCHEDULE,
+			schedule.getId().toString(),
 			"CREATE",
-			"booking",
+			"schedule",
 			null,
-			describeBooking(booking)
+			describeSchedule(schedule)
 		);
-		notificationService.notifyBookingApproved(booking, actingUser);
-		return booking;
+		notificationService.notifyScheduleCreated(schedule, actingUser);
+		return schedule;
 	}
 
-	public List<Booking> createBookings(
+	public List<Schedule> createSchedules(
 		User actingUser,
 		String roomName,
 		List<TimeSlot> slots
 	) {
-		requireBookingCreationPermission(actingUser);
+		requireScheduleCreationPermission(actingUser);
 		Objects.requireNonNull(slots, "slots");
 		if (slots.isEmpty()) {
 			throw new IllegalArgumentException(
@@ -344,60 +378,66 @@ public final class SchedulerSystem {
 			);
 		}
 		Room room = getRoomByName(roomName);
-		List<Booking> newBookings = new ArrayList<>();
+		List<Schedule> newBookings = new ArrayList<>();
 		for (TimeSlot slot : slots) {
 			ensureNoConflict(room, slot.start(), slot.end(), null);
+			LocalDateTime slotStart = slot.start();
+			LocalDateTime slotEnd = slot.end();
 			newBookings.add(
-				createBookingInternal(
+				createScheduleInternal(
 					room,
-					slot.start(),
-					slot.end(),
-					actingUser.getUsername()
+					slotStart.toLocalDate(),
+					slotStart.toLocalTime(),
+					slotEnd.toLocalTime(),
+					actingUser.getUsername(),
+					RecurrenceRule.none(),
+					List.of()
 				)
 			);
 		}
-		bookings.addAll(newBookings);
+		schedules.addAll(newBookings);
 		persist();
-		for (Booking booking : newBookings) {
+		for (Schedule schedule : newBookings) {
 			recordAudit(
 				actingUser,
-				AuditLogEntry.TargetType.BOOKING,
-				booking.getId().toString(),
+				AuditLogEntry.TargetType.SCHEDULE,
+				schedule.getId().toString(),
 				"CREATE",
-				"booking",
+				"schedule",
 				null,
-				describeBooking(booking)
+				describeSchedule(schedule)
 			);
-			notificationService.notifyBookingApproved(booking, actingUser);
+			notificationService.notifyScheduleCreated(schedule, actingUser);
 		}
 		return List.copyOf(newBookings);
 	}
 
-	public List<Booking> listBookings(User actingUser) {
+	public List<Schedule> listSchedules(User actingUser) {
 		if (
 			actingUser.getRole().canManageAllBookings() ||
 			actingUser.getRole() == Role.GUEST
 		) {
-			return Collections.unmodifiableList(bookings);
+			return Collections.unmodifiableList(schedules);
 		}
 		return Collections.unmodifiableList(
-			bookings
+			schedules
 				.stream()
-				.filter(booking -> booking.isOwnedBy(actingUser.getUsername()))
+				.filter(schedule -> schedule.isOwnedBy(actingUser.getUsername())
+				)
 				.toList()
 		);
 	}
 
-	public List<AttendanceSnapshot> listBookingAttendees(
+	public List<AttendanceSnapshot> listScheduleAttendees(
 		User actingUser,
 		UUID bookingId
 	) {
 		Objects.requireNonNull(actingUser, "actingUser");
 		Objects.requireNonNull(bookingId, "bookingId");
-		Booking booking = findBooking(bookingId);
-		if (!canViewAttendees(actingUser, booking)) {
+		Schedule schedule = findSchedule(bookingId);
+		if (!canViewAttendees(actingUser, schedule)) {
 			throw new SecurityException(
-				"Cannot view attendees for this booking"
+				"Cannot view attendees for this schedule"
 			);
 		}
 		Comparator<AttendanceSnapshot> comparator = Comparator.comparing(
@@ -405,7 +445,7 @@ public final class SchedulerSystem {
 		)
 			.thenComparingInt(snap -> attendancePriority(snap.status()))
 			.thenComparing(snap -> snap.username().toLowerCase(Locale.ROOT));
-		return booking
+		return schedule
 			.getAttendees()
 			.entrySet()
 			.stream()
@@ -414,7 +454,7 @@ public final class SchedulerSystem {
 					entry.getKey(),
 					entry.getValue().status(),
 					entry.getValue().respondedAt(),
-					booking.isOwnedBy(entry.getKey())
+					schedule.isOwnedBy(entry.getKey())
 				)
 			)
 			.sorted(comparator)
@@ -430,8 +470,8 @@ public final class SchedulerSystem {
 		Objects.requireNonNull(actingUser, "actingUser");
 		Objects.requireNonNull(bookingId, "bookingId");
 		Objects.requireNonNull(usernames, "usernames");
-		Booking booking = findBooking(bookingId);
-		ensureBookingManagement(actingUser, booking);
+		Schedule schedule = findSchedule(bookingId);
+		ensureScheduleManagement(actingUser, schedule);
 		LinkedHashSet<String> invited = new LinkedHashSet<>();
 		for (String raw : usernames) {
 			if (raw == null) {
@@ -445,14 +485,14 @@ public final class SchedulerSystem {
 				new IllegalArgumentException("User not found: " + candidate)
 			);
 			String username = invitee.getUsername();
-			if (booking.isAttendee(username)) {
+			if (schedule.isAttendee(username)) {
 				continue;
 			}
 			AttendanceStatus status = autoAccept
 				? AttendanceStatus.ACCEPTED
 				: AttendanceStatus.PENDING;
 			LocalDateTime respondedAt = autoAccept ? LocalDateTime.now() : null;
-			booking.setAttendance(username, status, respondedAt);
+			schedule.setAttendance(username, status, respondedAt);
 			invited.add(username);
 		}
 		if (invited.isEmpty()) {
@@ -462,7 +502,7 @@ public final class SchedulerSystem {
 		for (String invitee : invited) {
 			recordAudit(
 				actingUser,
-				AuditLogEntry.TargetType.BOOKING,
+				AuditLogEntry.TargetType.SCHEDULE,
 				bookingId.toString(),
 				"INVITE",
 				invitee,
@@ -472,8 +512,8 @@ public final class SchedulerSystem {
 					: AttendanceStatus.PENDING.name()
 			);
 		}
-		notificationService.notifyBookingInvitation(
-			booking,
+		notificationService.notifyScheduleInvitation(
+			schedule,
 			actingUser,
 			invited,
 			autoAccept
@@ -488,35 +528,35 @@ public final class SchedulerSystem {
 		Objects.requireNonNull(actingUser, "actingUser");
 		Objects.requireNonNull(bookingId, "bookingId");
 		Objects.requireNonNull(status, "status");
-		Booking booking = findBooking(bookingId);
+		Schedule schedule = findSchedule(bookingId);
 		String username = actingUser.getUsername();
-		if (!booking.isAttendee(username)) {
-			throw new SecurityException("You are not invited to this booking");
+		if (!schedule.isAttendee(username)) {
+			throw new SecurityException("You are not invited to this schedule");
 		}
-		AttendanceStatus previous = booking.getAttendanceStatus(username);
+		AttendanceStatus previous = schedule.getAttendanceStatus(username);
 		if (previous == status) {
 			return;
 		}
-		booking.setAttendance(username, status, LocalDateTime.now());
+		schedule.setAttendance(username, status, LocalDateTime.now());
 		persist();
 		recordAudit(
 			actingUser,
-			AuditLogEntry.TargetType.BOOKING,
+			AuditLogEntry.TargetType.SCHEDULE,
 			bookingId.toString(),
 			"RSVP",
 			username,
 			previous == null ? null : previous.name(),
 			status.name()
 		);
-		notificationService.notifyRsvpUpdate(
-			booking,
+		notificationService.notifyScheduleRsvpUpdate(
+			schedule,
 			username,
 			status,
 			actingUser
 		);
 	}
 
-	public void sendBookingReminder(
+	public void sendScheduleReminder(
 		User actingUser,
 		UUID bookingId,
 		boolean includePending,
@@ -524,10 +564,10 @@ public final class SchedulerSystem {
 	) {
 		Objects.requireNonNull(actingUser, "actingUser");
 		Objects.requireNonNull(bookingId, "bookingId");
-		Booking booking = findBooking(bookingId);
-		ensureBookingManagement(actingUser, booking);
+		Schedule schedule = findSchedule(bookingId);
+		ensureScheduleManagement(actingUser, schedule);
 		LinkedHashSet<String> recipients = new LinkedHashSet<>();
-		for (Map.Entry<String, Attendance> entry : booking
+		for (Map.Entry<String, Attendance> entry : schedule
 			.getAttendees()
 			.entrySet()) {
 			AttendanceStatus status = entry.getValue().status();
@@ -541,15 +581,15 @@ public final class SchedulerSystem {
 		if (recipients.isEmpty()) {
 			throw new IllegalStateException("No attendees to remind");
 		}
-		notificationService.notifyBookingReminder(
-			booking,
+		notificationService.notifyScheduleReminder(
+			schedule,
 			actingUser,
 			recipients,
 			note
 		);
 		recordAudit(
 			actingUser,
-			AuditLogEntry.TargetType.BOOKING,
+			AuditLogEntry.TargetType.SCHEDULE,
 			bookingId.toString(),
 			"REMINDER",
 			includePending ? "ACCEPTED,PENDING" : "ACCEPTED",
@@ -558,21 +598,21 @@ public final class SchedulerSystem {
 		);
 	}
 
-	public List<AuditLogEntry> getAuditHistoryForBooking(
+	public List<AuditLogEntry> getAuditHistoryForSchedule(
 		User actingUser,
 		UUID bookingId
 	) {
 		Objects.requireNonNull(actingUser, "actingUser");
 		Objects.requireNonNull(bookingId, "bookingId");
-		Optional<Booking> match = bookings
+		Optional<Schedule> match = schedules
 			.stream()
 			.filter(b -> b.getId().equals(bookingId))
 			.findFirst();
 		if (match.isPresent()) {
-			ensureBookingAccess(actingUser, match.get());
+			ensureScheduleAccess(actingUser, match.get());
 		} else if (!actingUser.getRole().canManageAllBookings()) {
 			throw new SecurityException(
-				"Cannot view history for booking " + bookingId
+				"Cannot view history for schedule " + bookingId
 			);
 		}
 		String target = bookingId.toString();
@@ -580,7 +620,7 @@ public final class SchedulerSystem {
 			.stream()
 			.filter(
 				entry ->
-					entry.getTargetType() == AuditLogEntry.TargetType.BOOKING
+					entry.getTargetType() == AuditLogEntry.TargetType.SCHEDULE
 			)
 			.filter(entry -> entry.getTargetId().equalsIgnoreCase(target))
 			.toList();
@@ -645,41 +685,41 @@ public final class SchedulerSystem {
 			);
 		}
 		long windowMinutes = Duration.between(rangeStart, rangeEnd).toMinutes();
-		List<Booking> accessible = listBookings(actingUser);
+		List<Schedule> accessible = listSchedules(actingUser);
 		List<RoomUsageSnapshot> snapshots = new ArrayList<>();
 		for (Room room : rooms) {
-			List<RoomUsageSnapshot.BookingSlice> slices = new ArrayList<>();
-			for (Booking booking : accessible) {
+			List<RoomUsageSnapshot.ScheduleSlice> slices = new ArrayList<>();
+			for (Schedule schedule : accessible) {
 				if (
-					!booking
+					!schedule
 						.getRoom()
 						.getName()
 						.equalsIgnoreCase(room.getName())
 				) {
 					continue;
 				}
-				if (!booking.getEnd().isAfter(rangeStart)) {
+				LocalDateTime scheduleStart = scheduleStart(schedule);
+				LocalDateTime scheduleEnd = scheduleEnd(schedule);
+				if (!scheduleEnd.isAfter(rangeStart)) {
 					continue;
 				}
-				if (!booking.getStart().isBefore(rangeEnd)) {
+				if (!scheduleStart.isBefore(rangeEnd)) {
 					continue;
 				}
-				LocalDateTime sliceStart = booking
-						.getStart()
-						.isBefore(rangeStart)
+				LocalDateTime sliceStart = scheduleStart.isBefore(rangeStart)
 					? rangeStart
-					: booking.getStart();
-				LocalDateTime sliceEnd = booking.getEnd().isAfter(rangeEnd)
+					: scheduleStart;
+				LocalDateTime sliceEnd = scheduleEnd.isAfter(rangeEnd)
 					? rangeEnd
-					: booking.getEnd();
+					: scheduleEnd;
 				if (!sliceStart.isBefore(sliceEnd)) {
 					continue;
 				}
-				boolean clippedStart = booking.getStart().isBefore(sliceStart);
-				boolean clippedEnd = booking.getEnd().isAfter(sliceEnd);
-				RoomUsageSnapshot.BookingSlice slice =
-					new RoomUsageSnapshot.BookingSlice(
-						booking,
+				boolean clippedStart = scheduleStart.isBefore(sliceStart);
+				boolean clippedEnd = scheduleEnd.isAfter(sliceEnd);
+				RoomUsageSnapshot.ScheduleSlice slice =
+					new RoomUsageSnapshot.ScheduleSlice(
+						schedule,
 						sliceStart,
 						sliceEnd,
 						clippedStart,
@@ -688,14 +728,16 @@ public final class SchedulerSystem {
 				slices.add(slice);
 			}
 			slices.sort(
-				Comparator.comparing(RoomUsageSnapshot.BookingSlice::sliceStart)
+				Comparator.comparing(
+					RoomUsageSnapshot.ScheduleSlice::sliceStart
+				)
 			);
 			long totalMinutes = 0L;
 			long occupiedMinutes = 0L;
 			LocalDateTime blockStart = null;
 			LocalDateTime blockEnd = null;
 			List<TimelineEvent> events = new ArrayList<>();
-			for (RoomUsageSnapshot.BookingSlice slice : slices) {
+			for (RoomUsageSnapshot.ScheduleSlice slice : slices) {
 				long sliceMinutes = slice.sliceMinutes();
 				if (sliceMinutes <= 0) {
 					continue;
@@ -761,54 +803,56 @@ public final class SchedulerSystem {
 		LocalDate rangeEnd = rangeStart.plusDays(6);
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime horizon = now.plusDays(7);
-		List<Booking> accessible = new ArrayList<>(listBookings(actingUser));
+		List<Schedule> accessible = new ArrayList<>(listSchedules(actingUser));
 		Set<UUID> seen = accessible
 			.stream()
-			.map(Booking::getId)
+			.map(Schedule::getId)
 			.collect(Collectors.toCollection(LinkedHashSet::new));
 		String username = actingUser.getUsername();
 		if (
 			!actingUser.getRole().canManageAllBookings() &&
 			actingUser.getRole() != Role.GUEST
 		) {
-			for (Booking booking : bookings) {
-				if (booking.isAttendee(username) && seen.add(booking.getId())) {
-					accessible.add(booking);
+			for (Schedule schedule : schedules) {
+				if (
+					schedule.isAttendee(username) && seen.add(schedule.getId())
+				) {
+					accessible.add(schedule);
 				}
 			}
 		}
-		List<Booking> upcoming = accessible
+		List<Schedule> upcoming = accessible
 			.stream()
-			.filter(booking -> !booking.getStart().isBefore(now))
-			.filter(booking -> booking.getStart().isBefore(horizon))
-			.sorted(Comparator.comparing(Booking::getStart))
+			.filter(schedule -> !scheduleStart(schedule).isBefore(now))
+			.filter(schedule -> scheduleStart(schedule).isBefore(horizon))
+			.sorted(Comparator.comparing(SchedulerSystem::scheduleStart))
 			.limit(DASHBOARD_UPCOMING_LIMIT)
 			.toList();
 		List<DashboardMetrics.PendingApproval> pendingApprovals =
 			new ArrayList<>();
-		for (Booking booking : accessible) {
-			if (!booking.getEnd().isAfter(now)) {
+		for (Schedule schedule : accessible) {
+			if (!scheduleEnd(schedule).isAfter(now)) {
 				continue;
 			}
-			if (booking.getStart().isAfter(horizon)) {
+			if (scheduleStart(schedule).isAfter(horizon)) {
 				continue;
 			}
-			Booking.Attendance attendance = booking.getAttendance(username);
+			Schedule.Attendance attendance = schedule.getAttendance(username);
 			if (
 				attendance != null &&
 				attendance.status() == AttendanceStatus.PENDING
 			) {
 				pendingApprovals.add(
-					new DashboardMetrics.PendingApproval(booking, 1, true)
+					new DashboardMetrics.PendingApproval(schedule, 1, true)
 				);
 			}
 			boolean canManageBooking =
 				actingUser.getRole().canManageAllBookings() ||
-				booking.isOwnedBy(username);
+				schedule.isOwnedBy(username);
 			if (!canManageBooking) {
 				continue;
 			}
-			int pendingOthers = (int) booking
+			int pendingOthers = (int) schedule
 				.getAttendees()
 				.entrySet()
 				.stream()
@@ -821,7 +865,7 @@ public final class SchedulerSystem {
 			if (pendingOthers > 0) {
 				pendingApprovals.add(
 					new DashboardMetrics.PendingApproval(
-						booking,
+						schedule,
 						pendingOthers,
 						false
 					)
@@ -829,7 +873,7 @@ public final class SchedulerSystem {
 			}
 		}
 		pendingApprovals.sort(
-			Comparator.comparing(pa -> pa.booking().getStart())
+			Comparator.comparing(pa -> scheduleStart(pa.schedule()))
 		);
 		if (pendingApprovals.size() > DASHBOARD_PENDING_LIMIT) {
 			pendingApprovals = new ArrayList<>(
@@ -852,7 +896,7 @@ public final class SchedulerSystem {
 		) {
 			filteredUsage = usageSnapshots
 				.stream()
-				.filter(snapshot -> snapshot.bookingCount() > 0)
+				.filter(snapshot -> snapshot.scheduleCount() > 0)
 				.toList();
 		}
 		long occupiedMinutes = filteredUsage
@@ -872,24 +916,24 @@ public final class SchedulerSystem {
 				.orElse(0.0);
 		int totalUsers = users.size();
 		int totalRooms = rooms.size();
-		int schedulesToday = (int) bookings
+		int schedulesToday = (int) schedules
 			.stream()
-			.filter(booking ->
-				booking.getStart().toLocalDate().equals(rangeStart)
+			.filter(schedule ->
+				scheduleStart(schedule).toLocalDate().equals(rangeStart)
 			)
 			.count();
-		int currentCapacity = bookings
+		int currentCapacity = schedules
 			.stream()
-			.filter(booking -> !booking.getStart().isAfter(now))
-			.filter(booking -> booking.getEnd().isAfter(now))
-			.mapToInt(booking -> booking.getRoom().getCapacity())
+			.filter(schedule -> !scheduleStart(schedule).isAfter(now))
+			.filter(schedule -> scheduleEnd(schedule).isAfter(now))
+			.mapToInt(schedule -> schedule.getRoom().getCapacity())
 			.sum();
 		int maxCapacity = rooms.stream().mapToInt(Room::getCapacity).sum();
 		int schedulesCreatedToday = (int) auditEntries
 			.stream()
 			.filter(
 				entry ->
-					entry.getTargetType() == AuditLogEntry.TargetType.BOOKING
+					entry.getTargetType() == AuditLogEntry.TargetType.SCHEDULE
 			)
 			.filter(entry -> "CREATE".equalsIgnoreCase(entry.getAction()))
 			.filter(entry ->
@@ -918,20 +962,20 @@ public final class SchedulerSystem {
 		notificationService.clearInAppNotifications(actingUser.getUsername());
 	}
 
-	public int exportBookings(User actingUser, Path targetFile)
+	public int exportSchedules(User actingUser, Path targetFile)
 		throws IOException {
 		Objects.requireNonNull(actingUser, "actingUser");
 		Objects.requireNonNull(targetFile, "targetFile");
-		List<Booking> accessible = listBookings(actingUser);
+		List<Schedule> accessible = listSchedules(actingUser);
 		List<String> headers = List.of("Room", "Start", "End", "BookedBy");
 		List<List<String>> rows = accessible
 			.stream()
-			.map(booking ->
+			.map(schedule ->
 				List.of(
-					booking.getRoom().getName(),
-					booking.getStart().format(BULK_DATE_TIME_FORMAT),
-					booking.getEnd().format(BULK_DATE_TIME_FORMAT),
-					booking.getBookedBy()
+					schedule.getRoom().getName(),
+					scheduleStart(schedule).format(BULK_DATE_TIME_FORMAT),
+					scheduleEnd(schedule).format(BULK_DATE_TIME_FORMAT),
+					schedule.getBookedBy()
 				)
 			)
 			.toList();
@@ -939,9 +983,9 @@ public final class SchedulerSystem {
 		return accessible.size();
 	}
 
-	public BulkImportResult importBookings(User actingUser, Path sourceFile)
+	public BulkImportResult importSchedules(User actingUser, Path sourceFile)
 		throws IOException {
-		requireBookingCreationPermission(actingUser);
+		requireScheduleCreationPermission(actingUser);
 		Objects.requireNonNull(sourceFile, "sourceFile");
 		BulkScheduleIO.Table table = BulkScheduleIO.read(sourceFile);
 		List<BulkImportResult.Issue> errors = new ArrayList<>();
@@ -964,7 +1008,7 @@ public final class SchedulerSystem {
 		Integer endColumn = resolveColumn(headerIndex, END_HEADER_KEYS);
 		Integer bookedByColumn = resolveColumn(
 			headerIndex,
-			BOOKED_BY_HEADER_KEYS
+			SCHEDULED_BY_HEADER_KEYS
 		);
 		if (roomColumn == null || startColumn == null || endColumn == null) {
 			errors.add(
@@ -985,12 +1029,12 @@ public final class SchedulerSystem {
 			warnings.add(
 				new BulkImportResult.Issue(
 					0,
-					"No booked-by column found; new bookings will be assigned to " +
+					"No booked-by column found; new schedules will be assigned to " +
 					actingUser.getUsername()
 				)
 			);
 		}
-		List<Booking> staged = new ArrayList<>();
+		List<Schedule> staged = new ArrayList<>();
 		for (BulkScheduleIO.Row row : table.rows()) {
 			int rowNumber = row.rowNumber();
 			String roomName = valueAt(row.values(), roomColumn);
@@ -1085,7 +1129,7 @@ public final class SchedulerSystem {
 				errors.add(
 					new BulkImportResult.Issue(
 						rowNumber,
-						"Cannot assign bookings to user " +
+						"Cannot assign schedules to user " +
 						owner +
 						" without elevated permissions"
 					)
@@ -1094,7 +1138,7 @@ public final class SchedulerSystem {
 			}
 			if (
 				ConflictChecker.findConflict(
-					bookings,
+					schedules,
 					room,
 					start,
 					end,
@@ -1104,7 +1148,7 @@ public final class SchedulerSystem {
 				errors.add(
 					new BulkImportResult.Issue(
 						rowNumber,
-						"Conflicts with an existing booking"
+						"Conflicts with an existing schedule"
 					)
 				);
 				continue;
@@ -1121,33 +1165,36 @@ public final class SchedulerSystem {
 				errors.add(
 					new BulkImportResult.Issue(
 						rowNumber,
-						"Conflicts with another imported booking"
+						"Conflicts with another imported schedule"
 					)
 				);
 				continue;
 			}
-			Booking booking = createBookingInternal(
+			Schedule schedule = createScheduleInternal(
 				room,
-				start,
-				end,
-				userForBooking.getUsername()
+				start.toLocalDate(),
+				start.toLocalTime(),
+				end.toLocalTime(),
+				userForBooking.getUsername(),
+				RecurrenceRule.none(),
+				List.of()
 			);
-			staged.add(booking);
+			staged.add(schedule);
 		}
 		if (!staged.isEmpty()) {
-			bookings.addAll(staged);
+			schedules.addAll(staged);
 			persist();
-			for (Booking booking : staged) {
+			for (Schedule schedule : staged) {
 				recordAudit(
 					actingUser,
-					AuditLogEntry.TargetType.BOOKING,
-					booking.getId().toString(),
+					AuditLogEntry.TargetType.SCHEDULE,
+					schedule.getId().toString(),
 					"CREATE",
-					"booking",
+					"schedule",
 					null,
-					describeBooking(booking)
+					describeSchedule(schedule)
 				);
-				notificationService.notifyBookingApproved(booking, actingUser);
+				notificationService.notifyScheduleCreated(schedule, actingUser);
 			}
 		}
 		return new BulkImportResult(
@@ -1159,25 +1206,25 @@ public final class SchedulerSystem {
 		);
 	}
 
-	public void cancelBooking(User actingUser, UUID bookingId) {
-		Booking booking = findBooking(bookingId);
-		ensureBookingAccess(actingUser, booking);
-		String previousState = describeBooking(booking);
-		bookings.remove(booking);
+	public void cancelSchedule(User actingUser, UUID bookingId) {
+		Schedule schedule = findSchedule(bookingId);
+		ensureScheduleAccess(actingUser, schedule);
+		String previousState = describeSchedule(schedule);
+		schedules.remove(schedule);
 		persist();
 		recordAudit(
 			actingUser,
-			AuditLogEntry.TargetType.BOOKING,
+			AuditLogEntry.TargetType.SCHEDULE,
 			bookingId.toString(),
 			"DELETE",
-			"booking",
+			"schedule",
 			previousState,
 			null
 		);
-		notificationService.notifyBookingCancelled(booking, actingUser, null);
+		notificationService.notifyScheduleCancelled(schedule, actingUser, null);
 	}
 
-	public BulkCancellationResult cancelBookings(
+	public BulkCancellationResult cancelSchedules(
 		User actingUser,
 		List<UUID> bookingIds
 	) {
@@ -1189,22 +1236,22 @@ public final class SchedulerSystem {
 				uniqueIds.add(id);
 			}
 		}
-		List<Booking> toCancel = new ArrayList<>();
+		List<Schedule> toCancel = new ArrayList<>();
 		LinkedHashMap<UUID, BulkCancellationResult.SkippedReason> skipped =
 			new LinkedHashMap<>();
 		LinkedHashMap<UUID, String> previousStates = new LinkedHashMap<>();
 		for (UUID id : uniqueIds) {
-			Booking booking = bookings
+			Schedule schedule = schedules
 				.stream()
 				.filter(candidate -> candidate.getId().equals(id))
 				.findFirst()
 				.orElse(null);
-			if (booking == null) {
+			if (schedule == null) {
 				skipped.put(id, BulkCancellationResult.SkippedReason.NOT_FOUND);
 				continue;
 			}
 			try {
-				ensureBookingAccess(actingUser, booking);
+				ensureScheduleAccess(actingUser, schedule);
 			} catch (SecurityException ignored) {
 				skipped.put(
 					id,
@@ -1212,25 +1259,25 @@ public final class SchedulerSystem {
 				);
 				continue;
 			}
-			toCancel.add(booking);
-			previousStates.put(id, describeBooking(booking));
+			toCancel.add(schedule);
+			previousStates.put(id, describeSchedule(schedule));
 		}
 		if (!toCancel.isEmpty()) {
-			bookings.removeAll(toCancel);
+			schedules.removeAll(toCancel);
 			persist();
-			for (Booking booking : toCancel) {
-				UUID id = booking.getId();
+			for (Schedule schedule : toCancel) {
+				UUID id = schedule.getId();
 				recordAudit(
 					actingUser,
-					AuditLogEntry.TargetType.BOOKING,
+					AuditLogEntry.TargetType.SCHEDULE,
 					id.toString(),
 					"DELETE",
-					"booking",
+					"schedule",
 					previousStates.get(id),
 					null
 				);
-				notificationService.notifyBookingCancelled(
-					booking,
+				notificationService.notifyScheduleCancelled(
+					schedule,
 					actingUser,
 					null
 				);
@@ -1239,53 +1286,127 @@ public final class SchedulerSystem {
 		return new BulkCancellationResult(List.copyOf(toCancel), skipped);
 	}
 
-	public Booking updateBooking(
+	public Schedule updateSchedule(
 		User actingUser,
 		UUID bookingId,
 		LocalDateTime start,
 		LocalDateTime end
 	) {
-		Booking booking = findBooking(bookingId);
-		ensureBookingAccess(actingUser, booking);
-		ensureNoConflict(booking.getRoom(), start, end, booking.getId());
-		LocalDateTime previousStart = booking.getStart();
-		LocalDateTime previousEnd = booking.getEnd();
-		boolean startChanged = !previousStart.equals(start);
-		boolean endChanged = !previousEnd.equals(end);
-		booking.setStart(start);
-		booking.setEnd(end);
+		Schedule schedule = findSchedule(bookingId);
+		return updateSchedule(
+			actingUser,
+			bookingId,
+			start.toLocalDate(),
+			start.toLocalTime(),
+			end.toLocalTime(),
+			schedule.getRecurrenceRule(),
+			schedule.getSkippedDates()
+		);
+	}
+
+	public Schedule updateSchedule(
+		User actingUser,
+		UUID bookingId,
+		LocalDate firstOccurrenceDate,
+		LocalTime startTime,
+		LocalTime endTime,
+		RecurrenceRule recurrenceRule,
+		Collection<LocalDate> skippedDates
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(bookingId, "bookingId");
+		Objects.requireNonNull(firstOccurrenceDate, "firstOccurrenceDate");
+		Objects.requireNonNull(startTime, "startTime");
+		Objects.requireNonNull(endTime, "endTime");
+		Objects.requireNonNull(recurrenceRule, "recurrenceRule");
+		Schedule schedule = findSchedule(bookingId);
+		ensureScheduleAccess(actingUser, schedule);
+		LocalDateTime newStart = firstOccurrenceDate.atTime(startTime);
+		LocalDateTime newEnd = firstOccurrenceDate.atTime(endTime);
+		ensureNoConflict(
+			schedule.getRoom(),
+			newStart,
+			newEnd,
+			schedule.getId()
+		);
+		RecurrenceRule sanitizedRule = recurrenceRule;
+		Collection<LocalDate> sanitizedSkipped = skippedDates == null
+			? List.of()
+			: skippedDates;
+		LocalDateTime previousStart = scheduleStart(schedule);
+		LocalDateTime previousEnd = scheduleEnd(schedule);
+		RecurrenceRule previousRule = schedule.getRecurrenceRule();
+		Set<LocalDate> previousSkipped = new LinkedHashSet<>(
+			schedule.getSkippedDates()
+		);
+		schedule.applyTemplate(
+			firstOccurrenceDate,
+			startTime,
+			endTime,
+			sanitizedRule
+		);
+		schedule.replaceSkippedDates(sanitizedSkipped);
 		persist();
+		LocalDateTime currentStart = scheduleStart(schedule);
+		LocalDateTime currentEnd = scheduleEnd(schedule);
+		boolean startChanged = !previousStart.equals(currentStart);
+		boolean endChanged = !previousEnd.equals(currentEnd);
 		if (startChanged) {
 			recordAudit(
 				actingUser,
-				AuditLogEntry.TargetType.BOOKING,
+				AuditLogEntry.TargetType.SCHEDULE,
 				bookingId.toString(),
 				"UPDATE",
 				"start",
 				previousStart.toString(),
-				start.toString()
+				currentStart.toString()
 			);
 		}
 		if (endChanged) {
 			recordAudit(
 				actingUser,
-				AuditLogEntry.TargetType.BOOKING,
+				AuditLogEntry.TargetType.SCHEDULE,
 				bookingId.toString(),
 				"UPDATE",
 				"end",
 				previousEnd.toString(),
-				end.toString()
+				currentEnd.toString()
+			);
+		}
+		if (!previousRule.toString().equals(sanitizedRule.toString())) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.SCHEDULE,
+				bookingId.toString(),
+				"UPDATE",
+				"recurrence",
+				previousRule.toString(),
+				sanitizedRule.toString()
+			);
+		}
+		Set<LocalDate> currentSkipped = new LinkedHashSet<>(
+			schedule.getSkippedDates()
+		);
+		if (!previousSkipped.equals(currentSkipped)) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.SCHEDULE,
+				bookingId.toString(),
+				"UPDATE",
+				"skippedDates",
+				formatSkippedDates(previousSkipped),
+				formatSkippedDates(currentSkipped)
 			);
 		}
 		if (startChanged || endChanged) {
-			notificationService.notifyBookingUpdated(
-				booking,
+			notificationService.notifyScheduleUpdated(
+				schedule,
 				actingUser,
 				previousStart,
 				previousEnd
 			);
 		}
-		return booking;
+		return schedule;
 	}
 
 	public List<TimeSlot> generateRecurringSlots(
@@ -1333,18 +1454,18 @@ public final class SchedulerSystem {
 		return Collections.unmodifiableList(slots);
 	}
 
-	public List<Booking> findConflicts(
+	public List<Schedule> findConflicts(
 		String roomName,
 		List<TimeSlot> slots,
 		UUID excludeId
 	) {
 		Objects.requireNonNull(slots, "slots");
 		Room room = getRoomByName(roomName);
-		Set<Booking> conflicts = new LinkedHashSet<>();
+		Set<Schedule> conflicts = new LinkedHashSet<>();
 		for (TimeSlot slot : slots) {
 			conflicts.addAll(
 				ConflictChecker.findConflicts(
-					bookings,
+					schedules,
 					room,
 					slot.start(),
 					slot.end(),
@@ -1377,7 +1498,7 @@ public final class SchedulerSystem {
 				continue;
 			}
 			boolean available = ConflictChecker.findConflict(
-				bookings,
+				schedules,
 				candidate,
 				start,
 				end,
@@ -1430,9 +1551,9 @@ public final class SchedulerSystem {
 			.toList();
 	}
 
-	public boolean canOverwriteBookings(
+	public boolean canOverwriteSchedules(
 		User actingUser,
-		List<Booking> conflicts
+		List<Schedule> conflicts
 	) {
 		Objects.requireNonNull(actingUser, "actingUser");
 		Objects.requireNonNull(conflicts, "conflicts");
@@ -1441,38 +1562,38 @@ public final class SchedulerSystem {
 		}
 		return conflicts
 			.stream()
-			.allMatch(conflict -> canAccessBooking(actingUser, conflict));
+			.allMatch(conflict -> canAccessSchedule(actingUser, conflict));
 	}
 
-	public void overwriteBookings(User actingUser, List<Booking> conflicts) {
+	public void overwriteSchedules(User actingUser, List<Schedule> conflicts) {
 		Objects.requireNonNull(actingUser, "actingUser");
 		Objects.requireNonNull(conflicts, "conflicts");
 		if (conflicts.isEmpty()) {
 			return;
 		}
-		for (Booking conflict : conflicts) {
-			ensureBookingAccess(actingUser, conflict);
+		for (Schedule conflict : conflicts) {
+			ensureScheduleAccess(actingUser, conflict);
 		}
 		Set<UUID> conflictIds = conflicts
 			.stream()
-			.map(Booking::getId)
+			.map(Schedule::getId)
 			.collect(Collectors.toSet());
-		boolean removed = bookings.removeIf(booking ->
-			conflictIds.contains(booking.getId())
+		boolean removed = schedules.removeIf(schedule ->
+			conflictIds.contains(schedule.getId())
 		);
 		if (removed) {
 			persist();
-			for (Booking conflict : conflicts) {
+			for (Schedule conflict : conflicts) {
 				recordAudit(
 					actingUser,
-					AuditLogEntry.TargetType.BOOKING,
+					AuditLogEntry.TargetType.SCHEDULE,
 					conflict.getId().toString(),
 					"DELETE",
-					"booking",
-					describeBooking(conflict),
+					"schedule",
+					describeSchedule(conflict),
 					null
 				);
-				notificationService.notifyBookingCancelled(
+				notificationService.notifyScheduleCancelled(
 					conflict,
 					actingUser,
 					"Removed during overwrite"
@@ -1566,13 +1687,13 @@ public final class SchedulerSystem {
 			);
 	}
 
-	private Booking findBooking(UUID id) {
-		return bookings
+	private Schedule findSchedule(UUID id) {
+		return schedules
 			.stream()
 			.filter(b -> b.getId().equals(id))
 			.findFirst()
 			.orElseThrow(() ->
-				new IllegalArgumentException("Booking not found: " + id)
+				new IllegalArgumentException("Schedule not found: " + id)
 			);
 	}
 
@@ -1591,7 +1712,7 @@ public final class SchedulerSystem {
 	}
 
 	private void persist() {
-		fileManager.persistAll(users, rooms, bookings);
+		fileManager.persistAll(users, rooms, schedules);
 	}
 
 	private void ensureNoConflict(
@@ -1601,25 +1722,39 @@ public final class SchedulerSystem {
 		UUID excludeId
 	) {
 		ConflictChecker.findConflict(
-			bookings,
+			schedules,
 			room,
 			start,
 			end,
 			excludeId
 		).ifPresent(conflict -> {
 			throw new IllegalStateException(
-				"Requested slot conflicts with booking " + conflict.getId()
+				"Requested slot conflicts with schedule " + conflict.getId()
 			);
 		});
 	}
 
-	private Booking createBookingInternal(
+	private Schedule createScheduleInternal(
 		Room room,
-		LocalDateTime start,
-		LocalDateTime end,
-		String username
+		LocalDate firstOccurrenceDate,
+		LocalTime startTime,
+		LocalTime endTime,
+		String username,
+		RecurrenceRule recurrenceRule,
+		Collection<LocalDate> skippedDates
 	) {
-		return new Booking(room, start, end, username);
+		Schedule schedule = new Schedule(
+			room,
+			firstOccurrenceDate,
+			startTime,
+			endTime,
+			username,
+			recurrenceRule
+		);
+		if (skippedDates != null && !skippedDates.isEmpty()) {
+			schedule.replaceSkippedDates(skippedDates);
+		}
+		return schedule;
 	}
 
 	private Optional<TimeSlot> findNextAvailableSlot(
@@ -1632,17 +1767,19 @@ public final class SchedulerSystem {
 		if (duration.isZero() || duration.isNegative()) {
 			return Optional.empty();
 		}
-		List<Booking> roomBookings = getRoomBookings(room, excludeId);
+		List<Schedule> roomBookings = getRoomBookings(room, excludeId);
 		LocalDateTime candidateStart = desiredStart;
-		for (Booking booking : roomBookings) {
-			if (!booking.getEnd().isAfter(candidateStart)) {
+		for (Schedule schedule : roomBookings) {
+			LocalDateTime scheduleEnd = scheduleEnd(schedule);
+			if (!scheduleEnd.isAfter(candidateStart)) {
 				continue;
 			}
 			LocalDateTime candidateEnd = candidateStart.plus(duration);
-			if (!candidateEnd.isAfter(booking.getStart())) {
+			LocalDateTime scheduleStart = scheduleStart(schedule);
+			if (!candidateEnd.isAfter(scheduleStart)) {
 				return Optional.of(new TimeSlot(candidateStart, candidateEnd));
 			}
-			candidateStart = booking.getEnd();
+			candidateStart = scheduleEnd;
 		}
 		return Optional.of(
 			new TimeSlot(candidateStart, candidateStart.plus(duration))
@@ -1659,54 +1796,58 @@ public final class SchedulerSystem {
 		if (duration.isZero() || duration.isNegative()) {
 			return Optional.empty();
 		}
-		List<Booking> roomBookings = getRoomBookings(room, excludeId);
+		List<Schedule> roomBookings = getRoomBookings(room, excludeId);
 		LocalDateTime candidateEnd = desiredStart;
 		for (int index = roomBookings.size() - 1; index >= 0; index--) {
-			Booking booking = roomBookings.get(index);
-			if (!booking.getStart().isBefore(candidateEnd)) {
+			Schedule schedule = roomBookings.get(index);
+			LocalDateTime scheduleStart = scheduleStart(schedule);
+			if (!scheduleStart.isBefore(candidateEnd)) {
 				continue;
 			}
 			LocalDateTime candidateStart = candidateEnd.minus(duration);
-			if (!candidateStart.isBefore(booking.getEnd())) {
+			LocalDateTime scheduleEnd = scheduleEnd(schedule);
+			if (!candidateStart.isBefore(scheduleEnd)) {
 				return Optional.of(new TimeSlot(candidateStart, candidateEnd));
 			}
-			candidateEnd = booking.getStart();
+			candidateEnd = scheduleStart;
 		}
 		return Optional.of(
 			new TimeSlot(candidateEnd.minus(duration), candidateEnd)
 		);
 	}
 
-	private List<Booking> getRoomBookings(Room room, UUID excludeId) {
-		return bookings
+	private List<Schedule> getRoomBookings(Room room, UUID excludeId) {
+		return schedules
 			.stream()
-			.filter(booking ->
-				booking.getRoom().getName().equalsIgnoreCase(room.getName())
+			.filter(schedule ->
+				schedule.getRoom().getName().equalsIgnoreCase(room.getName())
 			)
 			.filter(
-				booking ->
-					excludeId == null || !booking.getId().equals(excludeId)
+				schedule ->
+					excludeId == null || !schedule.getId().equals(excludeId)
 			)
-			.sorted(Comparator.comparing(Booking::getStart))
+			.sorted(Comparator.comparing(SchedulerSystem::scheduleStart))
 			.toList();
 	}
 
-	private boolean canViewAttendees(User actingUser, Booking booking) {
+	private boolean canViewAttendees(User actingUser, Schedule schedule) {
 		return (
 			actingUser.getRole().canManageAllBookings() ||
-			booking.isOwnedBy(actingUser.getUsername()) ||
-			booking.isAttendee(actingUser.getUsername())
+			schedule.isOwnedBy(actingUser.getUsername()) ||
+			schedule.isAttendee(actingUser.getUsername())
 		);
 	}
 
-	private void ensureBookingManagement(User actingUser, Booking booking) {
+	private void ensureScheduleManagement(User actingUser, Schedule schedule) {
 		if (
 			actingUser.getRole().canManageAllBookings() ||
-			booking.isOwnedBy(actingUser.getUsername())
+			schedule.isOwnedBy(actingUser.getUsername())
 		) {
 			return;
 		}
-		throw new SecurityException("Cannot modify attendees for this booking");
+		throw new SecurityException(
+			"Cannot modify attendees for this schedule"
+		);
 	}
 
 	private int attendancePriority(AttendanceStatus status) {
@@ -1744,16 +1885,37 @@ public final class SchedulerSystem {
 		auditEntries.add(0, persisted);
 	}
 
-	private String describeBooking(Booking booking) {
+	private String describeSchedule(Schedule schedule) {
 		return (
-			booking.getRoom().getName() +
+			schedule.getRoom().getName() +
 			" | " +
-			booking.getStart() +
+			scheduleStart(schedule) +
 			" -> " +
-			booking.getEnd() +
+			scheduleEnd(schedule) +
 			" | " +
-			booking.getBookedBy()
+			schedule.getBookedBy()
 		);
+	}
+
+	private static LocalDateTime scheduleStart(Schedule schedule) {
+		return schedule
+			.getFirstOccurrenceDate()
+			.atTime(schedule.getStartTime());
+	}
+
+	private static LocalDateTime scheduleEnd(Schedule schedule) {
+		return schedule.getFirstOccurrenceDate().atTime(schedule.getEndTime());
+	}
+
+	private static String formatSkippedDates(Set<LocalDate> dates) {
+		if (dates == null || dates.isEmpty()) {
+			return "";
+		}
+		return dates
+			.stream()
+			.sorted()
+			.map(LocalDate::toString)
+			.collect(Collectors.joining(","));
 	}
 
 	private void requirePermission(
@@ -1768,30 +1930,30 @@ public final class SchedulerSystem {
 		}
 	}
 
-	private void requireBookingCreationPermission(User actingUser) {
+	private void requireScheduleCreationPermission(User actingUser) {
 		if (actingUser == null) {
 			throw new SecurityException("User must be logged in");
 		}
 		Role role = actingUser.getRole();
 		if (role == Role.GUEST) {
-			throw new SecurityException("Guests cannot create bookings");
+			throw new SecurityException("Guests cannot create schedules");
 		}
 	}
 
-	private void ensureBookingAccess(User actingUser, Booking booking) {
+	private void ensureScheduleAccess(User actingUser, Schedule schedule) {
 		if (actingUser.getRole().canManageAllBookings()) {
 			return;
 		}
-		if (!booking.isOwnedBy(actingUser.getUsername())) {
+		if (!schedule.isOwnedBy(actingUser.getUsername())) {
 			throw new SecurityException(
-				"Cannot modify bookings for other users"
+				"Cannot modify schedules for other users"
 			);
 		}
 	}
 
-	private boolean canAccessBooking(User actingUser, Booking booking) {
+	private boolean canAccessSchedule(User actingUser, Schedule schedule) {
 		try {
-			ensureBookingAccess(actingUser, booking);
+			ensureScheduleAccess(actingUser, schedule);
 			return true;
 		} catch (SecurityException ex) {
 			return false;

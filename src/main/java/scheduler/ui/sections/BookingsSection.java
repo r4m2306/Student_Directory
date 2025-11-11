@@ -2,20 +2,26 @@ package scheduler.ui.sections;
 
 import static scheduler.ui.ViewFormatters.DATE_TIME_FORMAT;
 import static scheduler.ui.ViewFormatters.TIME_FORMAT;
-import static scheduler.ui.ViewFormatters.bookingDisplayName;
-import static scheduler.ui.ViewFormatters.formatBooking;
+import static scheduler.ui.ViewFormatters.formatSchedule;
 import static scheduler.ui.ViewFormatters.nullToEmpty;
+import static scheduler.ui.ViewFormatters.scheduleDisplayName;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.time.format.TextStyle;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
@@ -25,16 +31,20 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SelectionMode;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -42,10 +52,13 @@ import javafx.stage.FileChooser;
 import scheduler.Role;
 import scheduler.model.AttendanceSnapshot;
 import scheduler.model.AuditLogEntry;
-import scheduler.model.Booking;
-import scheduler.model.Booking.AttendanceStatus;
 import scheduler.model.ConflictResolutionSuggestion;
+import scheduler.model.RecurrenceRule;
+import scheduler.model.RecurrenceRule.WeekOfMonth;
+import scheduler.model.RecurrenceRule.WeekdayInMonth;
 import scheduler.model.Room;
+import scheduler.model.Schedule;
+import scheduler.model.Schedule.AttendanceStatus;
 import scheduler.model.TimeSlot;
 import scheduler.service.bulk.BulkCancellationResult;
 import scheduler.service.bulk.BulkImportResult;
@@ -59,7 +72,7 @@ public final class BookingsSection implements MainViewSection {
 	private final SectionContext context;
 
 	private Parent root;
-	private TableView<Booking> bookingTable;
+	private TableView<Schedule> bookingTable;
 	private TableView<AttendanceSnapshot> attendeeTable;
 	private TableView<AuditLogEntry> auditTable;
 	private Label bookingAuditPlaceholder;
@@ -70,7 +83,7 @@ public final class BookingsSection implements MainViewSection {
 	private Button acceptInviteButton;
 	private Button declineInviteButton;
 
-	private final ObservableList<Booking> bookingItems =
+	private final ObservableList<Schedule> bookingItems =
 		FXCollections.observableArrayList();
 	private final ObservableList<AttendanceSnapshot> attendeeItems =
 		FXCollections.observableArrayList();
@@ -100,10 +113,10 @@ public final class BookingsSection implements MainViewSection {
 
 	public void refresh() {
 		bookingItems.setAll(
-			context.schedulerSystem().listBookings(context.currentUser())
+			context.schedulerSystem().listSchedules(context.currentUser())
 		);
 		if (bookingTable != null) {
-			Booking selected = bookingTable
+			Schedule selected = bookingTable
 				.getSelectionModel()
 				.getSelectedItem();
 			loadAudit(selected);
@@ -122,38 +135,56 @@ public final class BookingsSection implements MainViewSection {
 			.getSelectionModel()
 			.setSelectionMode(SelectionMode.MULTIPLE);
 
-		TableColumn<Booking, String> scheduleCol = new TableColumn<>(
+		TableColumn<Schedule, String> scheduleCol = new TableColumn<>(
 			"Schedule"
 		);
 		scheduleCol.setCellValueFactory(data ->
 			new javafx.beans.property.SimpleStringProperty(
-				bookingDisplayName(data.getValue())
+				scheduleDisplayName(data.getValue())
 			)
 		);
 		scheduleCol.setSortable(false);
 
-		TableColumn<Booking, String> roomCol = new TableColumn<>("Room");
+		TableColumn<Schedule, String> roomCol = new TableColumn<>("Room");
 		roomCol.setCellValueFactory(data ->
 			new javafx.beans.property.SimpleStringProperty(
 				data.getValue().getRoom().getName()
 			)
 		);
 
-		TableColumn<Booking, String> startCol = new TableColumn<>("Start");
-		startCol.setCellValueFactory(data ->
+		TableColumn<Schedule, String> startCol = new TableColumn<>("Start");
+		startCol.setCellValueFactory(data -> {
+			Schedule schedule = data.getValue();
+			LocalDateTime start = schedule
+				.getFirstOccurrenceDate()
+				.atTime(schedule.getStartTime());
+			return new javafx.beans.property.SimpleStringProperty(
+				start.format(DATE_TIME_FORMAT)
+			);
+		});
+
+		TableColumn<Schedule, String> endCol = new TableColumn<>("End");
+		endCol.setCellValueFactory(data -> {
+			Schedule schedule = data.getValue();
+			LocalDateTime end = schedule
+				.getFirstOccurrenceDate()
+				.atTime(schedule.getEndTime());
+			return new javafx.beans.property.SimpleStringProperty(
+				end.format(DATE_TIME_FORMAT)
+			);
+		});
+
+		TableColumn<Schedule, String> recurrenceCol = new TableColumn<>(
+			"Recurrence"
+		);
+		recurrenceCol.setCellValueFactory(data ->
 			new javafx.beans.property.SimpleStringProperty(
-				data.getValue().getStart().format(DATE_TIME_FORMAT)
+				describeRecurrence(data.getValue())
 			)
 		);
+		recurrenceCol.setSortable(false);
 
-		TableColumn<Booking, String> endCol = new TableColumn<>("End");
-		endCol.setCellValueFactory(data ->
-			new javafx.beans.property.SimpleStringProperty(
-				data.getValue().getEnd().format(DATE_TIME_FORMAT)
-			)
-		);
-
-		TableColumn<Booking, String> ownerCol = new TableColumn<>("Booked By");
+		TableColumn<Schedule, String> ownerCol = new TableColumn<>("Booked By");
 		ownerCol.setCellValueFactory(data ->
 			new javafx.beans.property.SimpleStringProperty(
 				data.getValue().getBookedBy()
@@ -162,7 +193,16 @@ public final class BookingsSection implements MainViewSection {
 
 		bookingTable
 			.getColumns()
-			.setAll(List.of(scheduleCol, roomCol, startCol, endCol, ownerCol));
+			.setAll(
+				List.of(
+					scheduleCol,
+					roomCol,
+					startCol,
+					endCol,
+					recurrenceCol,
+					ownerCol
+				)
+			);
 		bookingTable
 			.getSelectionModel()
 			.selectedItemProperty()
@@ -174,7 +214,7 @@ public final class BookingsSection implements MainViewSection {
 			.getSelectionModel()
 			.getSelectedItems()
 			.addListener(
-				(ListChangeListener<Booking>) change -> updateBulkActions()
+				(ListChangeListener<Schedule>) change -> updateBulkActions()
 			);
 		bookingTable.setStyle(
 			"-fx-background-color: transparent; -fx-border-color: transparent;"
@@ -241,7 +281,7 @@ public final class BookingsSection implements MainViewSection {
 
 		inviteAttendeesButton = new Button("Invite Attendees");
 		inviteAttendeesButton.setOnAction(event -> {
-			Booking selected = bookingTable
+			Schedule selected = bookingTable
 				.getSelectionModel()
 				.getSelectedItem();
 			if (selected != null) {
@@ -251,7 +291,7 @@ public final class BookingsSection implements MainViewSection {
 
 		acceptInviteButton = new Button("RSVP Accept");
 		acceptInviteButton.setOnAction(event -> {
-			Booking selected = bookingTable
+			Schedule selected = bookingTable
 				.getSelectionModel()
 				.getSelectedItem();
 			if (selected != null) {
@@ -261,7 +301,7 @@ public final class BookingsSection implements MainViewSection {
 
 		declineInviteButton = new Button("RSVP Decline");
 		declineInviteButton.setOnAction(event -> {
-			Booking selected = bookingTable
+			Schedule selected = bookingTable
 				.getSelectionModel()
 				.getSelectedItem();
 			if (selected != null) {
@@ -271,7 +311,7 @@ public final class BookingsSection implements MainViewSection {
 
 		remindAttendeesButton = new Button("Send Reminder");
 		remindAttendeesButton.setOnAction(event -> {
-			Booking selected = bookingTable
+			Schedule selected = bookingTable
 				.getSelectionModel()
 				.getSelectedItem();
 			if (selected != null) {
@@ -372,12 +412,12 @@ public final class BookingsSection implements MainViewSection {
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refresh());
 
-		Button add = new Button("Create Booking");
+		Button add = new Button("Create Schedule");
 		add.setOnAction(event -> showBookingDialog(null));
 
-		Button edit = new Button("Update Booking");
+		Button edit = new Button("Update Schedule");
 		edit.setOnAction(event -> {
-			Booking selected = bookingTable
+			Schedule selected = bookingTable
 				.getSelectionModel()
 				.getSelectedItem();
 			if (selected != null) {
@@ -385,13 +425,13 @@ public final class BookingsSection implements MainViewSection {
 			}
 		});
 
-		Button delete = new Button("Cancel Booking");
+		Button delete = new Button("Cancel Schedule");
 		delete.setOnAction(event -> {
-			Booking selected = bookingTable
+			Schedule selected = bookingTable
 				.getSelectionModel()
 				.getSelectedItem();
 			if (selected != null) {
-				confirmDeleteBooking(selected);
+				confirmDeleteSchedule(selected);
 			}
 		});
 
@@ -408,7 +448,7 @@ public final class BookingsSection implements MainViewSection {
 			handleExport(".xlsx", "Excel Files (*.xlsx)")
 		);
 
-		Button importButton = new Button("Import Bookings");
+		Button importButton = new Button("Import Schedules");
 		importButton.setOnAction(event -> handleImport());
 		importButton.setDisable(context.currentUser().getRole() == Role.GUEST);
 
@@ -483,7 +523,7 @@ public final class BookingsSection implements MainViewSection {
 		return UIStyles.wrapInScroll(content);
 	}
 
-	private void loadAudit(Booking booking) {
+	private void loadAudit(Schedule booking) {
 		if (auditTable == null) {
 			return;
 		}
@@ -496,7 +536,7 @@ public final class BookingsSection implements MainViewSection {
 			auditItems.setAll(
 				context
 					.schedulerSystem()
-					.getAuditHistoryForBooking(
+					.getAuditHistoryForSchedule(
 						context.currentUser(),
 						booking.getId()
 					)
@@ -512,7 +552,7 @@ public final class BookingsSection implements MainViewSection {
 		}
 	}
 
-	private void loadAttendees(Booking booking) {
+	private void loadAttendees(Schedule booking) {
 		if (attendeeTable == null || attendeePlaceholder == null) {
 			return;
 		}
@@ -527,7 +567,7 @@ public final class BookingsSection implements MainViewSection {
 		try {
 			List<AttendanceSnapshot> snapshots = context
 				.schedulerSystem()
-				.listBookingAttendees(context.currentUser(), booking.getId());
+				.listScheduleAttendees(context.currentUser(), booking.getId());
 			attendeeItems.setAll(snapshots);
 			if (snapshots.isEmpty()) {
 				attendeePlaceholder.setText("No attendees yet.");
@@ -558,7 +598,7 @@ public final class BookingsSection implements MainViewSection {
 		}
 	}
 
-	private void updateAttendeeButtons(Booking booking) {
+	private void updateAttendeeButtons(Schedule booking) {
 		if (
 			inviteAttendeesButton == null ||
 			remindAttendeesButton == null ||
@@ -579,7 +619,7 @@ public final class BookingsSection implements MainViewSection {
 		declineInviteButton.setDisable(!canRespond || alreadyDeclined);
 	}
 
-	private void showInviteDialog(Booking booking) {
+	private void showInviteDialog(Schedule booking) {
 		Dialog<ButtonType> dialog = new Dialog<>();
 		dialog.setTitle("Invite Attendees");
 		dialog
@@ -633,7 +673,7 @@ public final class BookingsSection implements MainViewSection {
 					);
 				context.setStatus(
 					"Invited attendees to booking " +
-					bookingDisplayName(booking)
+					scheduleDisplayName(booking)
 				);
 				context.coordinator().onBookingsChanged();
 				errorLabel.setText("");
@@ -646,7 +686,7 @@ public final class BookingsSection implements MainViewSection {
 		dialog.showAndWait();
 	}
 
-	private void showReminderDialog(Booking booking) {
+	private void showReminderDialog(Schedule booking) {
 		Dialog<ButtonType> dialog = new Dialog<>();
 		dialog.setTitle("Send Reminder");
 		dialog
@@ -678,14 +718,14 @@ public final class BookingsSection implements MainViewSection {
 			try {
 				context
 					.schedulerSystem()
-					.sendBookingReminder(
+					.sendScheduleReminder(
 						context.currentUser(),
 						booking.getId(),
 						includePendingBox.isSelected(),
 						noteArea.getText()
 					);
 				context.setStatus(
-					"Sent reminder for booking " + bookingDisplayName(booking)
+					"Sent reminder for booking " + scheduleDisplayName(booking)
 				);
 				context.coordinator().onNotificationsChanged();
 				errorLabel.setText("");
@@ -698,7 +738,10 @@ public final class BookingsSection implements MainViewSection {
 		dialog.showAndWait();
 	}
 
-	private void respondToInvitation(Booking booking, AttendanceStatus status) {
+	private void respondToInvitation(
+		Schedule booking,
+		AttendanceStatus status
+	) {
 		try {
 			context
 				.schedulerSystem()
@@ -711,7 +754,7 @@ public final class BookingsSection implements MainViewSection {
 				"Updated RSVP to " +
 				status.name().toLowerCase(Locale.ROOT) +
 				" for booking " +
-				bookingDisplayName(booking)
+				scheduleDisplayName(booking)
 			);
 			context.coordinator().onBookingsChanged();
 		} catch (RuntimeException ex) {
@@ -734,7 +777,7 @@ public final class BookingsSection implements MainViewSection {
 		return result;
 	}
 
-	private boolean canManageAttendees(Booking booking) {
+	private boolean canManageAttendees(Schedule booking) {
 		if (booking == null) {
 			return false;
 		}
@@ -746,7 +789,7 @@ public final class BookingsSection implements MainViewSection {
 		);
 	}
 
-	private boolean canRespondToInvitation(Booking booking) {
+	private boolean canRespondToInvitation(Schedule booking) {
 		if (booking == null) {
 			return false;
 		}
@@ -764,15 +807,15 @@ public final class BookingsSection implements MainViewSection {
 		if (bookingTable == null) {
 			return;
 		}
-		List<Booking> selected = new ArrayList<>(
+		List<Schedule> selected = new ArrayList<>(
 			bookingTable.getSelectionModel().getSelectedItems()
 		);
 		if (selected.isEmpty()) {
 			return;
 		}
-		List<Booking> eligible = new ArrayList<>();
-		List<Booking> omitted = new ArrayList<>();
-		for (Booking candidate : selected) {
+		List<Schedule> eligible = new ArrayList<>();
+		List<Schedule> omitted = new ArrayList<>();
+		for (Schedule candidate : selected) {
 			if (candidate == null) {
 				continue;
 			}
@@ -793,7 +836,7 @@ public final class BookingsSection implements MainViewSection {
 			return;
 		}
 		Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-		confirm.setTitle("Cancel Bookings");
+		confirm.setTitle("Cancel Schedules");
 		confirm.setHeaderText(
 			"Cancel " +
 			eligible.size() +
@@ -803,7 +846,7 @@ public final class BookingsSection implements MainViewSection {
 		message
 			.append("The following bookings will be cancelled:")
 			.append(System.lineSeparator());
-		appendBookings(message, eligible);
+		appendSchedules(message, eligible);
 		if (!omitted.isEmpty()) {
 			message.append(System.lineSeparator());
 			message
@@ -819,12 +862,12 @@ public final class BookingsSection implements MainViewSection {
 				if (response == ButtonType.OK) {
 					List<UUID> ids = eligible
 						.stream()
-						.map(Booking::getId)
+						.map(Schedule::getId)
 						.toList();
 					try {
 						BulkCancellationResult result = context
 							.schedulerSystem()
-							.cancelBookings(context.currentUser(), ids);
+							.cancelSchedules(context.currentUser(), ids);
 						bookingTable.getSelectionModel().clearSelection();
 						updateBulkActions();
 						int cancelledCount = result.cancelled().size();
@@ -865,7 +908,7 @@ public final class BookingsSection implements MainViewSection {
 								details
 									.append("Cancelled:")
 									.append(System.lineSeparator());
-								appendBookings(details, result.cancelled());
+								appendSchedules(details, result.cancelled());
 								details.append(System.lineSeparator());
 							}
 							if (skippedCount > 0) {
@@ -882,7 +925,7 @@ public final class BookingsSection implements MainViewSection {
 											.append(
 												reason ==
 													BulkCancellationResult.SkippedReason.NOT_FOUND
-													? "Booking no longer exists"
+													? "Schedule no longer exists"
 													: "Insufficient permissions"
 											)
 											.append(System.lineSeparator())
@@ -893,7 +936,7 @@ public final class BookingsSection implements MainViewSection {
 								details
 									.append("Requires individual attention:")
 									.append(System.lineSeparator());
-								appendBookings(details, omitted);
+								appendSchedules(details, omitted);
 							}
 							summary.setContentText(details.toString().trim());
 							summary.showAndWait();
@@ -908,7 +951,7 @@ public final class BookingsSection implements MainViewSection {
 			});
 	}
 
-	private boolean canBulkCancel(Booking booking) {
+	private boolean canBulkCancel(Schedule booking) {
 		if (booking == null) {
 			return false;
 		}
@@ -927,7 +970,7 @@ public final class BookingsSection implements MainViewSection {
 			return;
 		}
 		boolean hasEligible = false;
-		for (Booking booking : bookingTable
+		for (Schedule booking : bookingTable
 			.getSelectionModel()
 			.getSelectedItems()) {
 			if (booking != null && canBulkCancel(booking)) {
@@ -938,10 +981,10 @@ public final class BookingsSection implements MainViewSection {
 		bulkCancelButton.setDisable(!hasEligible);
 	}
 
-	private void showBookingDialog(Booking existing) {
+	private void showBookingDialog(Schedule existing) {
 		boolean creating = existing == null;
-		Dialog<BookingForm> dialog = new Dialog<>();
-		dialog.setTitle(creating ? "Create Booking" : "Update Booking");
+		Dialog<ScheduleForm> dialog = new Dialog<>();
+		dialog.setTitle(creating ? "Create Schedule" : "Update Schedule");
 		ButtonType okType = new ButtonType(
 			creating ? "Create" : "Update",
 			ButtonData.OK_DONE
@@ -951,41 +994,78 @@ public final class BookingsSection implements MainViewSection {
 			.getButtonTypes()
 			.addAll(okType, ButtonType.CANCEL);
 
+		List<Room> rooms = context.schedulerSystem().listRooms();
 		ComboBox<Room> roomChoice = new ComboBox<>(
-			FXCollections.observableArrayList(
-				context.schedulerSystem().listRooms()
-			)
+			FXCollections.observableArrayList(rooms)
 		);
 		roomChoice.setDisable(!creating);
 		if (creating && !roomChoice.getItems().isEmpty()) {
 			roomChoice.getSelectionModel().selectFirst();
 		}
 
-		DatePicker startDate = new DatePicker();
-		TextField startTime = new TextField();
-		DatePicker endDate = new DatePicker();
-		TextField endTime = new TextField();
+		DatePicker firstOccurrencePicker = new DatePicker();
+		firstOccurrencePicker.setPromptText("yyyy-MM-dd");
+		TextField startTimeField = new TextField();
+		startTimeField.setPromptText("HH:mm");
+		TextField endTimeField = new TextField();
+		endTimeField.setPromptText("HH:mm");
 
-		if (creating) {
-			LocalDate today = LocalDate.now();
-			startDate.setValue(today);
-			endDate.setValue(today);
-			startTime.setText("09:00");
-			endTime.setText("10:00");
-		} else {
-			if (!roomChoice.getItems().contains(existing.getRoom())) {
-				roomChoice.getItems().add(existing.getRoom());
-			}
-			roomChoice.getSelectionModel().select(existing.getRoom());
-			startDate.setValue(existing.getStart().toLocalDate());
-			startTime.setText(
-				existing.getStart().toLocalTime().format(TIME_FORMAT)
+		ComboBox<RecurrenceRule.Frequency> frequencyChoice = new ComboBox<>(
+			FXCollections.observableArrayList(RecurrenceRule.Frequency.values())
+		);
+		frequencyChoice
+			.getSelectionModel()
+			.select(RecurrenceRule.Frequency.NONE);
+
+		Spinner<Integer> intervalSpinner = new Spinner<>();
+		intervalSpinner.setValueFactory(
+			new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 366, 1)
+		);
+		intervalSpinner.setEditable(true);
+
+		FlowPane weekdayPane = new FlowPane(6, 6);
+		weekdayPane.setPrefWrapLength(260);
+		List<CheckBox> weekdayChecks = new ArrayList<>(
+			DayOfWeek.values().length
+		);
+		for (DayOfWeek day : DayOfWeek.values()) {
+			CheckBox box = new CheckBox(
+				day.getDisplayName(
+					java.time.format.TextStyle.SHORT,
+					Locale.getDefault()
+				)
 			);
-			endDate.setValue(existing.getEnd().toLocalDate());
-			endTime.setText(
-				existing.getEnd().toLocalTime().format(TIME_FORMAT)
-			);
+			box.setUserData(day);
+			weekdayChecks.add(box);
+			weekdayPane.getChildren().add(box);
 		}
+
+		TextField monthDaysField = new TextField();
+		monthDaysField.setPromptText("e.g. 1,15");
+
+		FlowPane monthlyPatternPane = new FlowPane(6, 6);
+		monthlyPatternPane.setPrefWrapLength(360);
+		List<CheckBox> monthlyPatternChecks = new ArrayList<>();
+		for (WeekOfMonth week : WeekOfMonth.values()) {
+			for (DayOfWeek day : DayOfWeek.values()) {
+				WeekdayInMonth pattern = new WeekdayInMonth(week, day);
+				CheckBox box = new CheckBox(
+					formatWeekdayPatternLabel(week, day, Locale.getDefault())
+				);
+				box.setUserData(pattern);
+				monthlyPatternChecks.add(box);
+				monthlyPatternPane.getChildren().add(box);
+			}
+		}
+
+		DatePicker untilDatePicker = new DatePicker();
+		untilDatePicker.setPromptText("yyyy-MM-dd");
+
+		TextField occurrenceCountField = new TextField();
+		occurrenceCountField.setPromptText("Leave blank for none");
+
+		TextField skippedDatesField = new TextField();
+		skippedDatesField.setPromptText("yyyy-MM-dd, yyyy-MM-dd");
 
 		Label errorLabel = new Label();
 		errorLabel.setStyle("-fx-text-fill: red;");
@@ -994,14 +1074,167 @@ public final class BookingsSection implements MainViewSection {
 		grid.setHgap(10);
 		grid.setVgap(10);
 		grid.addRow(0, new Label("Room"), roomChoice);
-		grid.addRow(1, new Label("Start Date"), startDate);
-		grid.addRow(2, new Label("Start Time"), startTime);
-		grid.addRow(3, new Label("End Date"), endDate);
-		grid.addRow(4, new Label("End Time"), endTime);
-		grid.add(errorLabel, 0, 5, 2, 1);
+		grid.addRow(1, new Label("First Occurrence"), firstOccurrencePicker);
+		grid.addRow(2, new Label("Start Time"), startTimeField);
+		grid.addRow(3, new Label("End Time"), endTimeField);
+		grid.addRow(4, new Label("Recurrence"), frequencyChoice);
+		grid.addRow(5, new Label("Interval"), intervalSpinner);
+		grid.addRow(6, new Label("Weekly Days"), weekdayPane);
+		grid.addRow(7, new Label("Days of Month"), monthDaysField);
+		grid.addRow(8, new Label("Weekday Pattern"), monthlyPatternPane);
+		grid.addRow(9, new Label("Until"), untilDatePicker);
+		grid.addRow(10, new Label("Occurrences"), occurrenceCountField);
+		grid.addRow(11, new Label("Skipped Dates"), skippedDatesField);
+		grid.add(errorLabel, 0, 12, 2, 1);
 		dialog.getDialogPane().setContent(grid);
 
-		final BookingForm[] resultHolder = new BookingForm[1];
+		if (creating) {
+			LocalDate today = LocalDate.now();
+			firstOccurrencePicker.setValue(today);
+			startTimeField.setText("09:00");
+			endTimeField.setText("10:00");
+		} else {
+			if (!roomChoice.getItems().contains(existing.getRoom())) {
+				roomChoice.getItems().add(existing.getRoom());
+			}
+			roomChoice.getSelectionModel().select(existing.getRoom());
+			firstOccurrencePicker.setValue(existing.getFirstOccurrenceDate());
+			startTimeField.setText(existing.getStartTime().format(TIME_FORMAT));
+			endTimeField.setText(existing.getEndTime().format(TIME_FORMAT));
+			weekdayChecks.forEach(box -> box.setSelected(false));
+			monthlyPatternChecks.forEach(box -> box.setSelected(false));
+			RecurrenceRule rule = existing.getRecurrenceRule();
+			if (rule.frequency() == RecurrenceRule.Frequency.WEEKLY) {
+				Set<DayOfWeek> selected = new LinkedHashSet<>(
+					rule.sortedWeekdays()
+				);
+				for (CheckBox box : weekdayChecks) {
+					DayOfWeek day = (DayOfWeek) box.getUserData();
+					box.setSelected(selected.contains(day));
+				}
+			}
+			if (rule.frequency() == RecurrenceRule.Frequency.MONTHLY) {
+				List<Integer> monthDays = rule.sortedMonthDays();
+				if (!monthDays.isEmpty()) {
+					monthDaysField.setText(
+						monthDays
+							.stream()
+							.map(String::valueOf)
+							.collect(Collectors.joining(", "))
+					);
+				}
+				if (!rule.weekdaysInMonth().isEmpty()) {
+					for (WeekdayInMonth pattern : rule.weekdaysInMonth()) {
+						monthlyPatternChecks
+							.stream()
+							.filter(box -> pattern.equals(box.getUserData()))
+							.findFirst()
+							.ifPresent(box -> box.setSelected(true));
+					}
+				}
+			}
+			frequencyChoice.getSelectionModel().select(rule.frequency());
+			intervalSpinner
+				.getValueFactory()
+				.setValue(Math.max(1, rule.interval()));
+			rule.until().ifPresent(untilDatePicker::setValue);
+			rule
+				.occurrenceCount()
+				.ifPresent(count ->
+					occurrenceCountField.setText(Integer.toString(count))
+				);
+			if (!existing.getSkippedDates().isEmpty()) {
+				skippedDatesField.setText(
+					existing
+						.getSkippedDates()
+						.stream()
+						.sorted()
+						.map(LocalDate::toString)
+						.collect(Collectors.joining(", "))
+				);
+			}
+		}
+
+		Runnable refreshRecurrenceControls = () -> {
+			RecurrenceRule.Frequency selectedFrequency =
+				frequencyChoice.getValue();
+			if (selectedFrequency == null) {
+				selectedFrequency = RecurrenceRule.Frequency.NONE;
+			}
+			boolean recurring =
+				selectedFrequency != RecurrenceRule.Frequency.NONE;
+			intervalSpinner.setDisable(!recurring);
+			untilDatePicker.setDisable(!recurring);
+			occurrenceCountField.setDisable(!recurring);
+			weekdayPane.setDisable(
+				selectedFrequency != RecurrenceRule.Frequency.WEEKLY
+			);
+			monthDaysField.setDisable(
+				selectedFrequency != RecurrenceRule.Frequency.MONTHLY
+			);
+			monthlyPatternPane.setDisable(
+				selectedFrequency != RecurrenceRule.Frequency.MONTHLY
+			);
+		};
+		refreshRecurrenceControls.run();
+
+		frequencyChoice
+			.valueProperty()
+			.addListener((obs, old, freq) -> {
+				refreshRecurrenceControls.run();
+				if (freq == RecurrenceRule.Frequency.WEEKLY) {
+					boolean anySelected = weekdayChecks
+						.stream()
+						.anyMatch(CheckBox::isSelected);
+					if (!anySelected) {
+						LocalDate date = firstOccurrencePicker.getValue();
+						if (date != null) {
+							DayOfWeek day = date.getDayOfWeek();
+							weekdayChecks
+								.stream()
+								.filter(box -> box.getUserData() == day)
+								.findFirst()
+								.ifPresent(box -> box.setSelected(true));
+						}
+					}
+				} else if (freq == RecurrenceRule.Frequency.MONTHLY) {
+					ensureMonthlyDefaults(
+						firstOccurrencePicker.getValue(),
+						monthDaysField,
+						monthlyPatternChecks
+					);
+				}
+			});
+
+		firstOccurrencePicker
+			.valueProperty()
+			.addListener((obs, old, date) -> {
+				if (date == null) {
+					return;
+				}
+				RecurrenceRule.Frequency frequency = frequencyChoice.getValue();
+				if (frequency == RecurrenceRule.Frequency.WEEKLY) {
+					boolean anySelected = weekdayChecks
+						.stream()
+						.anyMatch(CheckBox::isSelected);
+					if (!anySelected) {
+						DayOfWeek day = date.getDayOfWeek();
+						weekdayChecks
+							.stream()
+							.filter(box -> box.getUserData() == day)
+							.findFirst()
+							.ifPresent(box -> box.setSelected(true));
+					}
+				} else if (frequency == RecurrenceRule.Frequency.MONTHLY) {
+					ensureMonthlyDefaults(
+						date,
+						monthDaysField,
+						monthlyPatternChecks
+					);
+				}
+			});
+
+		final ScheduleForm[] resultHolder = new ScheduleForm[1];
 		Button okButton = (Button) dialog.getDialogPane().lookupButton(okType);
 		okButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
 			try {
@@ -1011,32 +1244,95 @@ public final class BookingsSection implements MainViewSection {
 				if (room == null) {
 					throw new IllegalArgumentException("Select a room");
 				}
-				LocalDate startD = Optional.ofNullable(
-					startDate.getValue()
+				LocalDate firstDate = Optional.ofNullable(
+					firstOccurrencePicker.getValue()
 				).orElseThrow(() ->
-					new IllegalArgumentException("Start date required")
+					new IllegalArgumentException(
+						"First occurrence date required"
+					)
 				);
-				LocalDate endD = Optional.ofNullable(
-					endDate.getValue()
-				).orElseThrow(() ->
-					new IllegalArgumentException("End date required")
+				LocalTime startTime = parseTimeStrict(
+					startTimeField.getText(),
+					"Start time must match HH:mm"
 				);
-				LocalTime startT = LocalTime.parse(
-					startTime.getText(),
-					TIME_FORMAT
+				LocalTime endTime = parseTimeStrict(
+					endTimeField.getText(),
+					"End time must match HH:mm"
 				);
-				LocalTime endT = LocalTime.parse(
-					endTime.getText(),
-					TIME_FORMAT
-				);
-				LocalDateTime start = LocalDateTime.of(startD, startT);
-				LocalDateTime end = LocalDateTime.of(endD, endT);
-				if (!start.isBefore(end)) {
+				if (!startTime.isBefore(endTime)) {
 					throw new IllegalArgumentException(
-						"Start must be before end"
+						"End time must be after start time"
 					);
 				}
-				resultHolder[0] = new BookingForm(room, start, end);
+				RecurrenceRule.Frequency frequency = Optional.ofNullable(
+					frequencyChoice.getValue()
+				).orElse(RecurrenceRule.Frequency.NONE);
+				RecurrenceRule.Builder builder = RecurrenceRule.builder(
+					frequency
+				);
+				if (frequency != RecurrenceRule.Frequency.NONE) {
+					Integer interval = intervalSpinner.getValue();
+					if (interval == null || interval < 1) {
+						throw new IllegalArgumentException(
+							"Interval must be at least 1"
+						);
+					}
+					builder.interval(interval);
+					if (frequency == RecurrenceRule.Frequency.WEEKLY) {
+						List<DayOfWeek> selectedDays = weekdayChecks
+							.stream()
+							.filter(CheckBox::isSelected)
+							.map(box -> (DayOfWeek) box.getUserData())
+							.toList();
+						if (selectedDays.isEmpty()) {
+							throw new IllegalArgumentException(
+								"Select at least one weekday"
+							);
+						}
+						selectedDays.forEach(builder::addDayOfWeek);
+					}
+					if (frequency == RecurrenceRule.Frequency.MONTHLY) {
+						List<Integer> monthDays = parseDaysOfMonth(
+							monthDaysField.getText()
+						);
+						if (!monthDays.isEmpty()) {
+							monthDays.forEach(builder::addDayOfMonth);
+						}
+						List<WeekdayInMonth> weekdayPatterns =
+							selectedWeekdayPatterns(monthlyPatternChecks);
+						if (!weekdayPatterns.isEmpty()) {
+							weekdayPatterns.forEach(builder::addWeekdayInMonth);
+						}
+					}
+					LocalDate until = untilDatePicker.getValue();
+					if (until != null && until.isBefore(firstDate)) {
+						throw new IllegalArgumentException(
+							"Until date must be on or after the first occurrence"
+						);
+					}
+					builder.until(until);
+					String occurrenceText = occurrenceCountField.getText();
+					if (occurrenceText != null && !occurrenceText.isBlank()) {
+						int occurrences = parsePositiveInteger(
+							occurrenceText.trim(),
+							"Occurrence count must be a whole number"
+						);
+						builder.occurrenceCount(occurrences);
+					}
+				}
+				RecurrenceRule recurrenceRule = builder.build();
+				List<LocalDate> skippedDates = parseSkippedDates(
+					skippedDatesField.getText(),
+					firstDate
+				);
+				resultHolder[0] = new ScheduleForm(
+					room,
+					firstDate,
+					startTime,
+					endTime,
+					recurrenceRule,
+					skippedDates
+				);
 				errorLabel.setText("");
 			} catch (RuntimeException ex) {
 				errorLabel.setText(ex.getMessage());
@@ -1053,43 +1349,49 @@ public final class BookingsSection implements MainViewSection {
 			.ifPresent(form -> {
 				try {
 					if (creating) {
-						Booking created = context
+						Schedule created = context
 							.schedulerSystem()
-							.createBooking(
+							.createSchedule(
 								context.currentUser(),
 								form.room().getName(),
-								form.start(),
-								form.end()
+								form.firstDate(),
+								form.startTime(),
+								form.endTime(),
+								form.recurrenceRule(),
+								form.skippedDates()
 							);
 						context.setStatus(
-							"Created booking " + bookingDisplayName(created)
+							"Created booking " + scheduleDisplayName(created)
 						);
 					} else {
 						context
 							.schedulerSystem()
-							.updateBooking(
+							.updateSchedule(
 								context.currentUser(),
 								existing.getId(),
-								form.start(),
-								form.end()
+								form.firstDate(),
+								form.startTime(),
+								form.endTime(),
+								form.recurrenceRule(),
+								form.skippedDates()
 							);
 						context.setStatus(
-							"Updated booking " + bookingDisplayName(existing)
+							"Updated booking " + scheduleDisplayName(existing)
 						);
 					}
 					context.coordinator().onBookingsChanged();
 				} catch (IllegalStateException conflict) {
 					handleConflict(creating, existing, form, conflict);
 				} catch (RuntimeException ex) {
-					context.showError("Booking error", ex.getMessage());
+					context.showError("Schedule error", ex.getMessage());
 				}
 			});
 	}
 
-	private void confirmDeleteBooking(Booking booking) {
-		String displayName = bookingDisplayName(booking);
+	private void confirmDeleteSchedule(Schedule booking) {
+		String displayName = scheduleDisplayName(booking);
 		Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-		alert.setTitle("Cancel Booking");
+		alert.setTitle("Cancel Schedule");
 		alert.setHeaderText("Cancel booking " + displayName + "?");
 		alert.setContentText(
 			booking.getRoom().getName() + System.lineSeparator() + displayName
@@ -1101,7 +1403,7 @@ public final class BookingsSection implements MainViewSection {
 					try {
 						context
 							.schedulerSystem()
-							.cancelBooking(
+							.cancelSchedule(
 								context.currentUser(),
 								booking.getId()
 							);
@@ -1119,15 +1421,17 @@ public final class BookingsSection implements MainViewSection {
 
 	private void handleConflict(
 		boolean creating,
-		Booking existing,
-		BookingForm requested,
+		Schedule existing,
+		ScheduleForm requested,
 		IllegalStateException conflict
 	) {
-		List<Booking> conflicts = context
+		LocalDateTime requestedStart = requested.firstOccurrenceStart();
+		LocalDateTime requestedEnd = requested.firstOccurrenceEnd();
+		List<Schedule> conflicts = context
 			.schedulerSystem()
 			.findConflicts(
 				requested.room().getName(),
-				List.of(new TimeSlot(requested.start(), requested.end())),
+				List.of(new TimeSlot(requestedStart, requestedEnd)),
 				creating ? null : existing.getId()
 			);
 		List<ConflictResolutionSuggestion> suggestions = new ArrayList<>(
@@ -1135,8 +1439,8 @@ public final class BookingsSection implements MainViewSection {
 				.schedulerSystem()
 				.suggestAlternatives(
 					requested.room().getName(),
-					requested.start(),
-					requested.end(),
+					requestedStart,
+					requestedEnd,
 					creating ? null : existing.getId()
 				)
 		);
@@ -1162,18 +1466,18 @@ public final class BookingsSection implements MainViewSection {
 
 	private void showResolutionDialog(
 		boolean creating,
-		Booking existing,
-		BookingForm requested,
+		Schedule existing,
+		ScheduleForm requested,
 		String conflictMessage,
 		List<ConflictResolutionSuggestion> suggestions,
-		List<Booking> conflicts
+		List<Schedule> conflicts
 	) {
 		boolean canOverwrite = context
 			.schedulerSystem()
-			.canOverwriteBookings(context.currentUser(), conflicts);
+			.canOverwriteSchedules(context.currentUser(), conflicts);
 		if (suggestions.isEmpty() && !canOverwrite) {
 			context.showError(
-				"Booking conflict",
+				"Schedule conflict",
 				conflictMessage +
 				System.lineSeparator() +
 				"No automated alternatives were found."
@@ -1181,7 +1485,7 @@ public final class BookingsSection implements MainViewSection {
 			return;
 		}
 		Dialog<ConflictResolutionSuggestion> dialog = new Dialog<>();
-		dialog.setTitle("Resolve Booking Conflict");
+		dialog.setTitle("Resolve Schedule Conflict");
 		dialog.setHeaderText("Select an alternative to resolve the conflict.");
 		ButtonType applyType = new ButtonType(
 			"Apply Selection",
@@ -1262,7 +1566,7 @@ public final class BookingsSection implements MainViewSection {
 				try {
 					context
 						.schedulerSystem()
-						.overwriteBookings(context.currentUser(), conflicts);
+						.overwriteSchedules(context.currentUser(), conflicts);
 					applyOverwrite(creating, existing, requested);
 					dialog.close();
 				} catch (RuntimeException ex) {
@@ -1284,42 +1588,49 @@ public final class BookingsSection implements MainViewSection {
 		dialog
 			.showAndWait()
 			.ifPresent(selection ->
-				applySuggestion(selection, creating, existing)
+				applySuggestion(selection, creating, existing, requested)
 			);
 	}
 
 	private void applySuggestion(
 		ConflictResolutionSuggestion suggestion,
 		boolean creating,
-		Booking existing
+		Schedule existing,
+		ScheduleForm requested
 	) {
 		try {
 			if (creating) {
-				Booking created = context
+				Schedule created = context
 					.schedulerSystem()
-					.createBooking(
+					.createSchedule(
 						context.currentUser(),
 						suggestion.roomName(),
-						suggestion.start(),
-						suggestion.end()
+						suggestion.start().toLocalDate(),
+						suggestion.start().toLocalTime(),
+						suggestion.end().toLocalTime(),
+						requested.recurrenceRule(),
+						requested.skippedDates()
 					);
 				context.setStatus(
 					"Created booking " +
-					bookingDisplayName(created) +
+					scheduleDisplayName(created) +
 					" via assistant"
 				);
 			} else if (existing != null) {
 				context
 					.schedulerSystem()
-					.updateBooking(
+					.updateSchedule(
 						context.currentUser(),
 						existing.getId(),
-						suggestion.start(),
-						suggestion.end()
+						suggestion.start().toLocalDate(),
+						suggestion.start().toLocalTime(),
+						suggestion.end().toLocalTime(),
+						requested.recurrenceRule(),
+						requested.skippedDates()
 					);
 				context.setStatus(
 					"Updated booking " +
-					bookingDisplayName(existing) +
+					scheduleDisplayName(existing) +
 					" via assistant"
 				);
 			}
@@ -1336,36 +1647,42 @@ public final class BookingsSection implements MainViewSection {
 
 	private void applyOverwrite(
 		boolean creating,
-		Booking existing,
-		BookingForm requested
+		Schedule existing,
+		ScheduleForm requested
 	) {
 		try {
 			if (creating) {
-				Booking created = context
+				Schedule created = context
 					.schedulerSystem()
-					.createBooking(
+					.createSchedule(
 						context.currentUser(),
 						requested.room().getName(),
-						requested.start(),
-						requested.end()
+						requested.firstDate(),
+						requested.startTime(),
+						requested.endTime(),
+						requested.recurrenceRule(),
+						requested.skippedDates()
 					);
 				context.setStatus(
 					"Created booking " +
-					bookingDisplayName(created) +
+					scheduleDisplayName(created) +
 					" after overwriting"
 				);
 			} else if (existing != null) {
 				context
 					.schedulerSystem()
-					.updateBooking(
+					.updateSchedule(
 						context.currentUser(),
 						existing.getId(),
-						requested.start(),
-						requested.end()
+						requested.firstDate(),
+						requested.startTime(),
+						requested.endTime(),
+						requested.recurrenceRule(),
+						requested.skippedDates()
 					);
 				context.setStatus(
 					"Updated booking " +
-					bookingDisplayName(existing) +
+					scheduleDisplayName(existing) +
 					" after overwriting"
 				);
 			}
@@ -1392,7 +1709,7 @@ public final class BookingsSection implements MainViewSection {
 
 	private void handleExport(String extension, String description) {
 		FileChooser chooser = new FileChooser();
-		chooser.setTitle("Export Bookings");
+		chooser.setTitle("Export Schedules");
 		chooser
 			.getExtensionFilters()
 			.setAll(
@@ -1406,7 +1723,7 @@ public final class BookingsSection implements MainViewSection {
 		try {
 			int count = context
 				.schedulerSystem()
-				.exportBookings(context.currentUser(), target.toPath());
+				.exportSchedules(context.currentUser(), target.toPath());
 			context.setStatus(
 				"Exported " + count + " booking(s) to " + target.getName()
 			);
@@ -1424,7 +1741,7 @@ public final class BookingsSection implements MainViewSection {
 
 	private void handleImport() {
 		FileChooser chooser = new FileChooser();
-		chooser.setTitle("Import Bookings");
+		chooser.setTitle("Import Schedules");
 		chooser
 			.getExtensionFilters()
 			.setAll(
@@ -1441,7 +1758,7 @@ public final class BookingsSection implements MainViewSection {
 		try {
 			BulkImportResult result = context
 				.schedulerSystem()
-				.importBookings(context.currentUser(), selected.toPath());
+				.importSchedules(context.currentUser(), selected.toPath());
 			context.coordinator().onBookingsChanged();
 			StringBuilder status = new StringBuilder(
 				"Imported " + result.successCount() + " booking(s)"
@@ -1494,9 +1811,9 @@ public final class BookingsSection implements MainViewSection {
 			.append(result.processedRowCount())
 			.append(System.lineSeparator())
 			.append(System.lineSeparator());
-		if (!result.createdBookings().isEmpty()) {
-			message.append("Created bookings:").append(System.lineSeparator());
-			appendBookings(message, result.createdBookings());
+		if (!result.createdSchedules().isEmpty()) {
+			message.append("Created schedules:").append(System.lineSeparator());
+			appendSchedules(message, result.createdSchedules());
 			message.append(System.lineSeparator());
 		}
 		if (!result.errors().isEmpty()) {
@@ -1518,15 +1835,18 @@ public final class BookingsSection implements MainViewSection {
 		alert.showAndWait();
 	}
 
-	private void appendBookings(StringBuilder builder, List<Booking> bookings) {
-		int limit = Math.min(5, bookings.size());
+	private void appendSchedules(
+		StringBuilder builder,
+		List<Schedule> schedules
+	) {
+		int limit = Math.min(5, schedules.size());
 		for (int i = 0; i < limit; i++) {
 			builder
 				.append("  - ")
-				.append(formatBooking(bookings.get(i)))
+				.append(formatSchedule(schedules.get(i)))
 				.append(System.lineSeparator());
 		}
-		int remaining = bookings.size() - limit;
+		int remaining = schedules.size() - limit;
 		if (remaining > 0) {
 			builder
 				.append("  ... and ")
@@ -1576,9 +1896,211 @@ public final class BookingsSection implements MainViewSection {
 			: issue.message();
 	}
 
-	private record BookingForm(
+	private String describeRecurrence(Schedule schedule) {
+		RecurrenceRule rule = schedule.getRecurrenceRule();
+		Locale locale = Locale.getDefault();
+		String description = rule.describe(locale);
+		StringBuilder builder = new StringBuilder(description);
+		rule
+			.until()
+			.ifPresent(until -> builder.append(" until ").append(until));
+		rule
+			.occurrenceCount()
+			.filter(count -> count > 0)
+			.ifPresent(count ->
+				builder
+					.append(" (")
+					.append(count)
+					.append(count == 1 ? " time" : " times")
+					.append(')')
+			);
+		int skipped = schedule.getSkippedDates().size();
+		if (skipped > 0) {
+			builder
+				.append(" (")
+				.append(skipped)
+				.append(skipped == 1 ? " skip" : " skips")
+				.append(')');
+		}
+		return builder.toString();
+	}
+
+	private static String formatWeekdayPatternLabel(
+		WeekOfMonth week,
+		DayOfWeek day,
+		Locale locale
+	) {
+		String weekLabel =
+			switch (week) {
+				case FIRST -> "1st";
+				case SECOND -> "2nd";
+				case THIRD -> "3rd";
+				case FOURTH -> "4th";
+				case LAST -> "Last";
+			};
+		String dayLabel = day.getDisplayName(TextStyle.SHORT, locale);
+		return weekLabel + " " + dayLabel;
+	}
+
+	private static List<WeekdayInMonth> selectedWeekdayPatterns(
+		List<CheckBox> patternChecks
+	) {
+		if (patternChecks == null || patternChecks.isEmpty()) {
+			return List.of();
+		}
+		List<WeekdayInMonth> selections = new ArrayList<>();
+		for (CheckBox box : patternChecks) {
+			if (box.isSelected()) {
+				Object data = box.getUserData();
+				if (data instanceof WeekdayInMonth pattern) {
+					selections.add(pattern);
+				}
+			}
+		}
+		return selections.isEmpty() ? List.of() : List.copyOf(selections);
+	}
+
+	private static void ensureMonthlyDefaults(
+		LocalDate anchor,
+		TextField monthDaysField,
+		List<CheckBox> patternChecks
+	) {
+		if (anchor == null || patternChecks == null) {
+			return;
+		}
+		boolean hasMonthDay =
+			monthDaysField.getText() != null &&
+			!monthDaysField.getText().isBlank();
+		boolean hasPattern = patternChecks
+			.stream()
+			.anyMatch(CheckBox::isSelected);
+		if (hasMonthDay || hasPattern) {
+			return;
+		}
+		WeekdayInMonth defaultPattern = new WeekdayInMonth(
+			resolveWeekOfMonth(anchor),
+			anchor.getDayOfWeek()
+		);
+		patternChecks
+			.stream()
+			.filter(box -> defaultPattern.equals(box.getUserData()))
+			.findFirst()
+			.ifPresent(box -> box.setSelected(true));
+	}
+
+	private static WeekOfMonth resolveWeekOfMonth(LocalDate date) {
+		int day = date.getDayOfMonth();
+		if (day > 28) {
+			return WeekOfMonth.LAST;
+		}
+		int ordinal = ((day - 1) / 7) + 1;
+		return switch (ordinal) {
+			case 1 -> WeekOfMonth.FIRST;
+			case 2 -> WeekOfMonth.SECOND;
+			case 3 -> WeekOfMonth.THIRD;
+			case 4 -> WeekOfMonth.FOURTH;
+			default -> WeekOfMonth.LAST;
+		};
+	}
+
+	private static LocalTime parseTimeStrict(String text, String errorMessage) {
+		if (text == null || text.isBlank()) {
+			throw new IllegalArgumentException(errorMessage);
+		}
+		try {
+			return LocalTime.parse(text.trim(), TIME_FORMAT);
+		} catch (DateTimeParseException ex) {
+			throw new IllegalArgumentException(errorMessage);
+		}
+	}
+
+	private static int parsePositiveInteger(String text, String errorMessage) {
+		try {
+			int value = Integer.parseInt(text);
+			if (value < 0) {
+				throw new IllegalArgumentException(
+					"Occurrence count cannot be negative"
+				);
+			}
+			return value;
+		} catch (NumberFormatException ex) {
+			throw new IllegalArgumentException(errorMessage);
+		}
+	}
+
+	private static List<Integer> parseDaysOfMonth(String input) {
+		if (input == null || input.isBlank()) {
+			return List.of();
+		}
+		LinkedHashSet<Integer> values = new LinkedHashSet<>();
+		String[] tokens = input.split(",");
+		for (String token : tokens) {
+			if (token == null || token.isBlank()) {
+				continue;
+			}
+			int value;
+			try {
+				value = Integer.parseInt(token.trim());
+			} catch (NumberFormatException ex) {
+				throw new IllegalArgumentException(
+					"Days of month must be numbers between 1 and 31"
+				);
+			}
+			if (value < 1 || value > 31) {
+				throw new IllegalArgumentException(
+					"Day of month out of range: " + value
+				);
+			}
+			values.add(value);
+		}
+		return List.copyOf(values);
+	}
+
+	private static List<LocalDate> parseSkippedDates(
+		String input,
+		LocalDate firstOccurrence
+	) {
+		if (input == null || input.isBlank()) {
+			return List.of();
+		}
+		LinkedHashSet<LocalDate> dates = new LinkedHashSet<>();
+		String[] tokens = input.split("[\\s,]+");
+		for (String token : tokens) {
+			if (token == null || token.isBlank()) {
+				continue;
+			}
+			LocalDate date;
+			try {
+				date = LocalDate.parse(token.trim());
+			} catch (DateTimeParseException ex) {
+				throw new IllegalArgumentException(
+					"Skipped dates must use yyyy-MM-dd"
+				);
+			}
+			if (date.isBefore(firstOccurrence)) {
+				throw new IllegalArgumentException(
+					"Skipped dates cannot be before the first occurrence"
+				);
+			}
+			dates.add(date);
+		}
+		return List.copyOf(dates);
+	}
+
+	private record ScheduleForm(
 		Room room,
-		LocalDateTime start,
-		LocalDateTime end
-	) {}
+		LocalDate firstDate,
+		LocalTime startTime,
+		LocalTime endTime,
+		RecurrenceRule recurrenceRule,
+		List<LocalDate> skippedDates
+	) {
+		LocalDateTime firstOccurrenceStart() {
+			return firstDate.atTime(startTime);
+		}
+
+		LocalDateTime firstOccurrenceEnd() {
+			return firstDate.atTime(endTime);
+		}
+	}
 }

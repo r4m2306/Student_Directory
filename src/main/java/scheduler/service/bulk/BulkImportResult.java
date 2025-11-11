@@ -1,7 +1,7 @@
 package scheduler.service.bulk;
 
 import java.util.List;
-import scheduler.model.Booking;
+import scheduler.model.Schedule;
 
 /**
  * Captures the outcome of a bulk import attempt, including any issues found.
@@ -10,20 +10,20 @@ public final class BulkImportResult {
 
 	private final BulkScheduleIO.Format format;
 	private final int processedRowCount;
-	private final List<Booking> createdBookings;
+	private final List<Schedule> createdSchedules;
 	private final List<Issue> errors;
 	private final List<Issue> warnings;
 
 	public BulkImportResult(
 		BulkScheduleIO.Format format,
 		int processedRowCount,
-		List<Booking> createdBookings,
+		List<Schedule> createdSchedules,
 		List<Issue> errors,
 		List<Issue> warnings
 	) {
 		this.format = format;
 		this.processedRowCount = Math.max(processedRowCount, 0);
-		this.createdBookings = List.copyOf(createdBookings);
+		this.createdSchedules = List.copyOf(createdSchedules);
 		this.errors = List.copyOf(errors);
 		this.warnings = List.copyOf(warnings);
 	}
@@ -36,8 +36,8 @@ public final class BulkImportResult {
 		return processedRowCount;
 	}
 
-	public List<Booking> createdBookings() {
-		return createdBookings;
+	public List<Schedule> createdSchedules() {
+		return createdSchedules;
 	}
 
 	public List<Issue> errors() {
@@ -49,7 +49,7 @@ public final class BulkImportResult {
 	}
 
 	public int successCount() {
-		return createdBookings.size();
+		return createdSchedules.size();
 	}
 
 	public int errorCount() {

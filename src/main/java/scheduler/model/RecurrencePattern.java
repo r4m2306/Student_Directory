@@ -3,7 +3,7 @@ package scheduler.model;
 import java.time.LocalDateTime;
 
 /**
- * Defines supported recurrence patterns for bookings.
+ * Defines supported recurrence patterns for schedules.
  */
 public enum RecurrencePattern {
 	NONE,

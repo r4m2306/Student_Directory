@@ -12,15 +12,15 @@ public record RoomUsageSnapshot(
 	Room room,
 	long windowMinutes,
 	long occupiedMinutes,
-	long totalBookingMinutes,
-	int bookingCount,
-	int maxConcurrentBookings,
-	List<BookingSlice> bookingSlices
+	long totalScheduleMinutes,
+	int scheduleCount,
+	int maxConcurrentSchedules,
+	List<ScheduleSlice> scheduleSlices
 ) {
 	public RoomUsageSnapshot {
 		Objects.requireNonNull(room, "room");
-		Objects.requireNonNull(bookingSlices, "bookingSlices");
-		bookingSlices = List.copyOf(bookingSlices);
+		Objects.requireNonNull(scheduleSlices, "scheduleSlices");
+		scheduleSlices = List.copyOf(scheduleSlices);
 	}
 
 	public double utilizationFraction() {
@@ -36,25 +36,25 @@ public record RoomUsageSnapshot(
 	public double loadFactor() {
 		return windowMinutes <= 0
 			? 0.0
-			: (double) totalBookingMinutes / windowMinutes;
+			: (double) totalScheduleMinutes / windowMinutes;
 	}
 
 	public boolean hasOverlaps() {
-		return maxConcurrentBookings > 1;
+		return maxConcurrentSchedules > 1;
 	}
 
 	/**
 	 * Represents the portion of a booking that lies within the analysis window.
 	 */
-	public record BookingSlice(
-		Booking booking,
+	public record ScheduleSlice(
+		Schedule schedule,
 		LocalDateTime sliceStart,
 		LocalDateTime sliceEnd,
 		boolean clippedStart,
 		boolean clippedEnd
 	) {
-		public BookingSlice {
-			Objects.requireNonNull(booking, "booking");
+		public ScheduleSlice {
+			Objects.requireNonNull(schedule, "schedule");
 			Objects.requireNonNull(sliceStart, "sliceStart");
 			Objects.requireNonNull(sliceEnd, "sliceEnd");
 			if (!sliceStart.isBefore(sliceEnd)) {

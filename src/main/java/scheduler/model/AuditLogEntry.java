@@ -17,7 +17,9 @@ public final class AuditLogEntry implements Serializable {
 	 * Type of entity associated with the audit record.
 	 */
 	public enum TargetType {
+		@Deprecated(forRemoval = true)
 		BOOKING,
+		SCHEDULE,
 		USER,
 	}
 

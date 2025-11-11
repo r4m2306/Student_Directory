@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import scheduler.model.Booking;
+import scheduler.model.Schedule;
 
 /**
  * Captures the outcome of a bulk cancellation request.
@@ -18,11 +18,11 @@ public final class BulkCancellationResult {
 		NOT_MANAGEABLE,
 	}
 
-	private final List<Booking> cancelled;
+	private final List<Schedule> cancelled;
 	private final Map<UUID, SkippedReason> skipped;
 
 	public BulkCancellationResult(
-		List<Booking> cancelled,
+		List<Schedule> cancelled,
 		Map<UUID, SkippedReason> skipped
 	) {
 		Objects.requireNonNull(cancelled, "cancelled");
@@ -33,7 +33,7 @@ public final class BulkCancellationResult {
 		);
 	}
 
-	public List<Booking> cancelled() {
+	public List<Schedule> cancelled() {
 		return cancelled;
 	}
 
