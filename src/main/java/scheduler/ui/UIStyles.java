@@ -69,7 +69,7 @@ public final class UIStyles {
 	public static ScrollPane wrapInScroll(Node content) {
 		ScrollPane scrollPane = new ScrollPane(content);
 		scrollPane.setFitToWidth(true);
-		scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+		scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
 		scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
 		scrollPane.setStyle(
 			"-fx-background-color: transparent; -fx-background: transparent;"

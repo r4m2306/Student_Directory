@@ -4,13 +4,14 @@ import java.util.Objects;
 import javafx.animation.PauseTransition;
 import javafx.application.Application;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import scheduler.service.Database;
@@ -29,17 +30,37 @@ public final class SchedulerApp extends Application {
 	private Stage primaryStage;
 	private Scene primaryScene;
 	private User currentUser;
+	private double initialSceneWidth = 1180;
+	private double initialSceneHeight = 720;
 
 	@Override
 	public void start(Stage stage) {
 		schedulerSystem = new SchedulerSystem(new Database());
 		primaryStage = stage;
 		primaryStage.setTitle("jikan — Scheduler System");
-		primaryStage.setMinWidth(1440);
-		primaryStage.setMinHeight(1000);
+		Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
+		double minWidthCandidate = Math.max(640, bounds.getWidth() * 0.7);
+		double minHeightCandidate = Math.max(480, bounds.getHeight() * 0.7);
+		double minWidth = Math.min(minWidthCandidate, bounds.getWidth());
+		double minHeight = Math.min(minHeightCandidate, bounds.getHeight());
+		initialSceneWidth = clamp(
+			bounds.getWidth() * 0.85,
+			minWidth,
+			bounds.getWidth()
+		);
+		initialSceneHeight = clamp(
+			bounds.getHeight() * 0.85,
+			minHeight,
+			bounds.getHeight()
+		);
+		primaryStage.setMinWidth(minWidth);
+		primaryStage.setMinHeight(minHeight);
 		loadWindowIcon();
 
 		showSplashThenLogin();
+		primaryStage.setWidth(initialSceneWidth);
+		primaryStage.setHeight(initialSceneHeight);
+		primaryStage.centerOnScreen();
 		primaryStage.show();
 	}
 
@@ -119,11 +140,19 @@ public final class SchedulerApp extends Application {
 
 	private void setSceneRoot(Parent root) {
 		if (primaryScene == null) {
-			primaryScene = new Scene(root, 1180, 720);
+			primaryScene = new Scene(
+				root,
+				initialSceneWidth,
+				initialSceneHeight
+			);
 			primaryStage.setScene(primaryScene);
 		} else {
 			primaryScene.setRoot(root);
 		}
+	}
+
+	private double clamp(double value, double min, double max) {
+		return Math.max(min, Math.min(value, max));
 	}
 
 	public static void main(String[] args) {

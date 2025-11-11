@@ -36,6 +36,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -466,7 +467,8 @@ public final class SchedulerMainView {
 		contentRow.getChildren().addAll(upcomingCard, pendingCard, chartCard);
 		root.getChildren().add(contentRow);
 
-		Tab tab = new Tab("Overview", root);
+		ScrollPane scroller = UIStyles.wrapInScroll(root);
+		Tab tab = new Tab("Overview", scroller);
 		tab.setClosable(false);
 		applyPieChartMonochromeStyle(utilizationPieChart);
 		refreshDashboardMetrics();
@@ -557,7 +559,8 @@ public final class SchedulerMainView {
 
 		VBox content = UIStyles.createPageContainer(roomsCard);
 
-		Tab tab = new Tab("Rooms", content);
+		ScrollPane scroller = UIStyles.wrapInScroll(content);
+		Tab tab = new Tab("Rooms", scroller);
 		tab.setClosable(false);
 		return tab;
 	}
@@ -932,7 +935,8 @@ public final class SchedulerMainView {
 			auditCard
 		);
 
-		Tab tab = new Tab("Bookings", content);
+		ScrollPane scroller = UIStyles.wrapInScroll(content);
+		Tab tab = new Tab("Bookings", scroller);
 		tab.setClosable(false);
 		updateBulkActions();
 		return tab;
@@ -1209,7 +1213,8 @@ public final class SchedulerMainView {
 			alertCard
 		);
 
-		Tab tab = new Tab("Timetable", content);
+		ScrollPane scroller = UIStyles.wrapInScroll(content);
+		Tab tab = new Tab("Timetable", scroller);
 		tab.setClosable(false);
 
 		Platform.runLater(() -> {
@@ -1418,7 +1423,8 @@ public final class SchedulerMainView {
 
 		VBox content = UIStyles.createPageContainer(usersCard, auditCard);
 
-		Tab tab = new Tab("Users", content);
+		ScrollPane scroller = UIStyles.wrapInScroll(content);
+		Tab tab = new Tab("Users", scroller);
 		tab.setClosable(false);
 		return tab;
 	}
@@ -1475,7 +1481,8 @@ public final class SchedulerMainView {
 
 		VBox content = UIStyles.createPageContainer(notificationsCard);
 
-		Tab tab = new Tab("Notifications", content);
+		ScrollPane scroller = UIStyles.wrapInScroll(content);
+		Tab tab = new Tab("Notifications", scroller);
 		tab.setClosable(false);
 		return tab;
 	}
