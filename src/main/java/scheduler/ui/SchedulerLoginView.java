@@ -116,7 +116,7 @@ public final class SchedulerLoginView {
 
 		Image logoImage = new Image(
 			Objects.requireNonNull(
-				SchedulerLoginView.class.getResource("/images/logo.png")
+				SchedulerLoginView.class.getResource("/images/logo-dark.png")
 			).toExternalForm()
 		);
 		ImageView logoView = new ImageView(logoImage);

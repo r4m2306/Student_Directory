@@ -14,14 +14,13 @@ import javafx.scene.layout.VBox;
 public final class UIStyles {
 
 	public static final String APP_BACKGROUND_STYLE =
-		"-fx-background-color: #f5f5f5;";
+		"-fx-background-color: #ffffff;";
 	public static final String CARD_STYLE =
 		"-fx-background-color: #ffffff;" +
-		"-fx-border-color: #111111;" +
+		"-fx-border-color: #000000;" +
 		"-fx-border-width: 1;" +
 		"-fx-background-radius: 0;" +
-		"-fx-border-radius: 0;" +
-		"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.14), 16, 0, 0, 6);";
+		"-fx-border-radius: 0;";
 	public static final String CARD_HEADER_STYLE =
 		"-fx-text-fill: #111111; -fx-font-size: 14px; -fx-font-weight: bold;";
 	public static final String CARD_CAPTION_STYLE =

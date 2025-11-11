@@ -2,6 +2,7 @@ package scheduler.ui;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URL;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -10,8 +11,10 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import javafx.application.Platform;
@@ -21,7 +24,9 @@ import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.geometry.VPos;
+import javafx.scene.Cursor;
 import javafx.scene.Parent;
 import javafx.scene.chart.PieChart;
 import javafx.scene.control.Alert;
@@ -30,27 +35,32 @@ import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SelectionMode;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -84,12 +94,48 @@ public final class SchedulerMainView {
 		DateTimeFormatter.ofPattern("HH:mm");
 	private static final DateTimeFormatter DISPLAY_DATE_FORMAT =
 		DateTimeFormatter.ofPattern("EEE, MMM d yyyy");
+	private static final double SIDEBAR_WIDTH = 220.0;
+	private static final String NAV_BUTTON_STYLE =
+		"-fx-background-color: transparent;" +
+		"-fx-text-fill: #ffffff;" +
+		"-fx-font-size: 14px;" +
+		"-fx-font-weight: bold;" +
+		"-fx-padding: 12 16;" +
+		"-fx-border-color: transparent;" +
+		"-fx-background-radius: 0;" +
+		"-fx-border-radius: 0;";
+	private static final String NAV_BUTTON_ACTIVE_STYLE =
+		"-fx-background-color: #1a1a1a;" +
+		"-fx-text-fill: #ffffff;" +
+		"-fx-font-size: 14px;" +
+		"-fx-font-weight: bold;" +
+		"-fx-padding: 12 16;" +
+		"-fx-border-color: transparent;" +
+		"-fx-background-radius: 0;" +
+		"-fx-border-radius: 0;";
+
+	private enum ViewSection {
+		OVERVIEW,
+		ROOMS,
+		BOOKINGS,
+		TIMETABLE,
+		USERS,
+		NOTIFICATIONS,
+	}
 
 	private final SchedulerSystem schedulerSystem;
 	private final Stage primaryStage;
 	private final User currentUser;
 	private final Runnable onLogout;
 	private final BorderPane root;
+	private final Map<ViewSection, Parent> viewCache = new EnumMap<>(
+		ViewSection.class
+	);
+	private final Map<ViewSection, Button> navButtons = new EnumMap<>(
+		ViewSection.class
+	);
+	private StackPane contentContainer;
+	private ContextMenu profileMenu;
 
 	private TableView<Room> roomTable;
 	private TableView<Booking> bookingTable;
@@ -195,53 +241,219 @@ public final class SchedulerMainView {
 
 	private BorderPane buildRoot() {
 		BorderPane container = new BorderPane();
-		container.setPadding(new Insets(12));
+		container.setPadding(new Insets(0));
 		container.setStyle(UIStyles.APP_BACKGROUND_STYLE);
 
-		container.setTop(buildHeader());
+		profileMenu = createProfileMenu();
+		contentContainer = new StackPane();
+		contentContainer.setStyle("-fx-background-color: #ffffff;");
+		contentContainer.setPadding(new Insets(24));
 
-		TabPane tabPane = new TabPane();
-		tabPane.setStyle("-fx-background-color: transparent;");
-		tabPane.getTabs().add(buildDashboardTab());
-		tabPane.getTabs().add(buildRoomsTab());
-		tabPane.getTabs().add(buildBookingsTab());
-		tabPane.getTabs().add(buildUsageTab());
-		Tab usersTab = buildUsersTab();
-		if (usersTab != null) {
-			tabPane.getTabs().add(usersTab);
-		}
-		tabPane.getTabs().add(buildNotificationsTab());
-		container.setCenter(tabPane);
+		container.setLeft(buildSidebar());
+		container.setCenter(contentContainer);
 
 		statusLabel = new Label("Ready");
-		statusLabel.setPadding(new Insets(6, 0, 0, 4));
+		statusLabel.setPadding(new Insets(12, 24, 12, 24));
+		statusLabel.setStyle(
+			"-fx-text-fill: #000000; -fx-background-color: #f0f0f0; -fx-font-size: 12px;"
+		);
+		statusLabel.setMaxWidth(Double.MAX_VALUE);
+		statusLabel.setAlignment(Pos.CENTER_LEFT);
 		container.setBottom(statusLabel);
+
+		showSection(ViewSection.OVERVIEW);
 		return container;
 	}
 
-	private HBox buildHeader() {
-		HBox header = new HBox(12);
-		header.setPadding(new Insets(0, 0, 12, 0));
+	private VBox buildSidebar() {
+		VBox sidebar = new VBox();
+		sidebar.setPrefWidth(SIDEBAR_WIDTH);
+		sidebar.setMinWidth(SIDEBAR_WIDTH);
+		sidebar.setMaxWidth(SIDEBAR_WIDTH);
+		sidebar.setPadding(new Insets(24, 24, 24, 24));
+		sidebar.setSpacing(24);
+		sidebar.setStyle("-fx-background-color: #000000;");
 
-		Label userLabel = new Label(
-			"Logged in as " +
-			currentUser.getUsername() +
-			" (" +
-			currentUser.getRole() +
-			")"
-		);
+		HBox logoRow = new HBox();
+		logoRow.setAlignment(Pos.TOP_LEFT);
+		logoRow.setPadding(new Insets(0, 0, 12, 0));
+		ImageView logoView = createLogoView();
+		if (logoView != null) {
+			logoRow.getChildren().add(logoView);
+		}
 
-		Button logout = new Button("Logout");
-		logout.setOnAction(event -> onLogout.run());
+		VBox navContainer = new VBox();
+		navContainer.setSpacing(4);
+		navContainer.setFillWidth(true);
+		navContainer.setPadding(new Insets(12, 0, 12, 0));
+		navContainer
+			.getChildren()
+			.add(createNavButton("Overview", ViewSection.OVERVIEW));
+		navContainer
+			.getChildren()
+			.add(createNavButton("Rooms", ViewSection.ROOMS));
+		navContainer
+			.getChildren()
+			.add(createNavButton("Bookings", ViewSection.BOOKINGS));
+		navContainer
+			.getChildren()
+			.add(createNavButton("Timetable", ViewSection.TIMETABLE));
+		if (
+			currentUser.getRole().canManageUsers() ||
+			currentUser.getRole() == Role.SCHEDULER
+		) {
+			navContainer
+				.getChildren()
+				.add(createNavButton("Users", ViewSection.USERS));
+		}
+		navContainer
+			.getChildren()
+			.add(createNavButton("Notifications", ViewSection.NOTIFICATIONS));
 
-		Button exit = new Button("Exit");
-		exit.setOnAction(event -> Platform.exit());
+		Region spacer = new Region();
+		VBox.setVgrow(spacer, Priority.ALWAYS);
 
-		header.getChildren().addAll(userLabel, logout, exit);
-		return header;
+		HBox profileSection = buildProfileSection();
+
+		sidebar
+			.getChildren()
+			.addAll(logoRow, navContainer, spacer, profileSection);
+		return sidebar;
 	}
 
-	private Tab buildDashboardTab() {
+	private Button createNavButton(String label, ViewSection section) {
+		Button button = new Button(label);
+		button.setAlignment(Pos.CENTER_LEFT);
+		button.setMaxWidth(Double.MAX_VALUE);
+		button.setStyle(NAV_BUTTON_STYLE);
+		button.setCursor(Cursor.HAND);
+		button.setFocusTraversable(false);
+		button.setOnAction(event -> showSection(section));
+		navButtons.put(section, button);
+		return button;
+	}
+
+	private HBox buildProfileSection() {
+		HBox container = new HBox(12);
+		container.setAlignment(Pos.CENTER_LEFT);
+		container.setStyle(
+			"-fx-padding: 16 12; -fx-background-color: transparent;"
+		);
+		ImageView avatarView = loadImage("/images/user.png", 36);
+		if (avatarView == null) {
+			Region placeholder = new Region();
+			placeholder.setPrefSize(36, 36);
+			placeholder.setStyle("-fx-background-color: #1a1a1a;");
+			container.getChildren().add(placeholder);
+		} else {
+			avatarView.setFitHeight(36);
+			avatarView.setFitWidth(36);
+			container.getChildren().add(avatarView);
+		}
+
+		Label usernameLabel = new Label(currentUser.getUsername());
+		usernameLabel.setStyle(
+			"-fx-text-fill: #ffffff; -fx-font-size: 13px; -fx-font-weight: bold;"
+		);
+		container.getChildren().add(usernameLabel);
+		container.setCursor(Cursor.HAND);
+		container.setOnMouseClicked(event -> {
+			if (
+				event.getButton() == MouseButton.PRIMARY && profileMenu != null
+			) {
+				profileMenu.show(
+					container,
+					event.getScreenX(),
+					event.getScreenY()
+				);
+			}
+		});
+		return container;
+	}
+
+	private ImageView createLogoView() {
+		ImageView logoView = loadImage("/images/logo-light.png", 48);
+		if (logoView != null) {
+			logoView.setPreserveRatio(true);
+		}
+		return logoView;
+	}
+
+	private ImageView loadImage(String resourcePath, double targetWidth) {
+		URL url = getClass().getResource(resourcePath);
+		if (url == null) {
+			LOG.debug("Resource missing: %s", resourcePath);
+			return null;
+		}
+		Image image = new Image(
+			url.toExternalForm(),
+			targetWidth,
+			0,
+			true,
+			true
+		);
+		ImageView view = new ImageView(image);
+		view.setFitWidth(targetWidth);
+		view.setPreserveRatio(true);
+		view.setSmooth(true);
+		return view;
+	}
+
+	private ContextMenu createProfileMenu() {
+		ContextMenu menu = new ContextMenu();
+		MenuItem logoutItem = new MenuItem("Logout");
+		logoutItem.setOnAction(event -> onLogout.run());
+		MenuItem exitItem = new MenuItem("Exit");
+		exitItem.setOnAction(event -> Platform.exit());
+		menu.getItems().addAll(logoutItem, exitItem);
+		return menu;
+	}
+
+	private void showSection(ViewSection section) {
+		if (section == null) {
+			return;
+		}
+		Parent content = viewCache.get(section);
+		if (content == null) {
+			content = switch (section) {
+				case OVERVIEW -> buildDashboardView();
+				case ROOMS -> buildRoomsView();
+				case BOOKINGS -> buildBookingsView();
+				case TIMETABLE -> buildUsageView();
+				case USERS -> buildUsersView();
+				case NOTIFICATIONS -> buildNotificationsView();
+			};
+			if (content != null) {
+				viewCache.put(section, content);
+			}
+		}
+		if (content == null) {
+			return;
+		}
+		contentContainer.getChildren().setAll(content);
+		updateNavSelection(section);
+		switch (section) {
+			case OVERVIEW -> refreshDashboardMetrics();
+			case ROOMS -> refreshRooms();
+			case BOOKINGS -> refreshBookings();
+			case TIMETABLE -> rerunUsageAnalysis();
+			case USERS -> refreshUsers();
+			case NOTIFICATIONS -> refreshNotifications();
+		}
+	}
+
+	private void updateNavSelection(ViewSection section) {
+		navButtons.forEach((view, button) -> {
+			if (button == null) {
+				return;
+			}
+			button.setStyle(
+				view == section ? NAV_BUTTON_ACTIVE_STYLE : NAV_BUTTON_STYLE
+			);
+		});
+	}
+
+	private Parent buildDashboardView() {
 		VBox root = new VBox(24);
 		root.setPadding(new Insets(18, 18, 24, 18));
 		root.setStyle("-fx-background-color: transparent;");
@@ -468,14 +680,12 @@ public final class SchedulerMainView {
 		root.getChildren().add(contentRow);
 
 		ScrollPane scroller = UIStyles.wrapInScroll(root);
-		Tab tab = new Tab("Overview", scroller);
-		tab.setClosable(false);
 		applyPieChartMonochromeStyle(utilizationPieChart);
 		refreshDashboardMetrics();
-		return tab;
+		return scroller;
 	}
 
-	private Tab buildRoomsTab() {
+	private Parent buildRoomsView() {
 		roomTable = new TableView<>();
 		roomTable.setItems(roomItems);
 		roomTable.setColumnResizePolicy(
@@ -560,12 +770,10 @@ public final class SchedulerMainView {
 		VBox content = UIStyles.createPageContainer(roomsCard);
 
 		ScrollPane scroller = UIStyles.wrapInScroll(content);
-		Tab tab = new Tab("Rooms", scroller);
-		tab.setClosable(false);
-		return tab;
+		return scroller;
 	}
 
-	private Tab buildBookingsTab() {
+	private Parent buildBookingsView() {
 		bookingTable = new TableView<>();
 		bookingTable.setItems(bookingItems);
 		bookingTable.setColumnResizePolicy(
@@ -936,13 +1144,11 @@ public final class SchedulerMainView {
 		);
 
 		ScrollPane scroller = UIStyles.wrapInScroll(content);
-		Tab tab = new Tab("Bookings", scroller);
-		tab.setClosable(false);
 		updateBulkActions();
-		return tab;
+		return scroller;
 	}
 
-	private Tab buildUsageTab() {
+	private Parent buildUsageView() {
 		usageTable = new TableView<>();
 		usageTable.setItems(usageItems);
 		usageTable.setColumnResizePolicy(
@@ -1214,8 +1420,6 @@ public final class SchedulerMainView {
 		);
 
 		ScrollPane scroller = UIStyles.wrapInScroll(content);
-		Tab tab = new Tab("Timetable", scroller);
-		tab.setClosable(false);
 
 		Platform.runLater(() -> {
 			try {
@@ -1238,10 +1442,10 @@ public final class SchedulerMainView {
 			}
 		});
 
-		return tab;
+		return scroller;
 	}
 
-	private Tab buildUsersTab() {
+	private Parent buildUsersView() {
 		boolean canView =
 			currentUser.getRole().canManageUsers() ||
 			currentUser.getRole() == Role.SCHEDULER;
@@ -1424,12 +1628,10 @@ public final class SchedulerMainView {
 		VBox content = UIStyles.createPageContainer(usersCard, auditCard);
 
 		ScrollPane scroller = UIStyles.wrapInScroll(content);
-		Tab tab = new Tab("Users", scroller);
-		tab.setClosable(false);
-		return tab;
+		return scroller;
 	}
 
-	private Tab buildNotificationsTab() {
+	private Parent buildNotificationsView() {
 		notificationList = new ListView<>();
 		notificationList.setItems(notificationItems);
 		notificationList.setCellFactory(view ->
@@ -1482,9 +1684,7 @@ public final class SchedulerMainView {
 		VBox content = UIStyles.createPageContainer(notificationsCard);
 
 		ScrollPane scroller = UIStyles.wrapInScroll(content);
-		Tab tab = new Tab("Notifications", scroller);
-		tab.setClosable(false);
-		return tab;
+		return scroller;
 	}
 
 	private void refreshRooms() {
