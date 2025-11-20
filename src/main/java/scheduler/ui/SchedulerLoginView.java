@@ -90,13 +90,13 @@ public final class SchedulerLoginView {
 	private VBox buildLoginIntroCard() {
 		Label headline = new Label("Plan with confidence");
 		headline.setStyle(
-			"-fx-text-fill: #111111; -fx-font-size: 18px; -fx-font-weight: bold;"
+			"-fx-text-fill: " + UIStyles.COLOR_ON_PRIMARY + "; -fx-font-size: 18px; -fx-font-weight: bold;"
 		);
 
 		Label blurb = new Label(
 			"Keep bookings, rooms, and attendance aligned from a single dashboard."
 		);
-		blurb.setStyle("-fx-text-fill: #333333; -fx-font-size: 12px;");
+		blurb.setStyle("-fx-text-fill: rgba(255,255,255,0.95); -fx-font-size: 12px;");
 		blurb.setWrapText(true);
 		blurb.setMaxWidth(280);
 
@@ -106,17 +106,17 @@ public final class SchedulerLoginView {
 			"• Track invites, RSVPs, and audit trails"
 		);
 		for (Label point : List.of(pointOne, pointTwo, pointThree)) {
-			point.setStyle("-fx-text-fill: #555555; -fx-font-size: 12px;");
+			point.setStyle("-fx-text-fill: rgba(255,255,255,0.95); -fx-font-size: 12px;");
 			point.setWrapText(true);
 		}
 
 		Label footer = new Label("Sign in to stay on top of every booking.");
-		footer.setStyle("-fx-text-fill: #333333; -fx-font-size: 12px;");
+		footer.setStyle("-fx-text-fill: rgba(255,255,255,0.9); -fx-font-size: 12px;");
 		footer.setWrapText(true);
 
 		Image logoImage = new Image(
 			Objects.requireNonNull(
-				SchedulerLoginView.class.getResource("/images/logo-dark.png")
+				SchedulerLoginView.class.getResource("/images/jikan_dark_logo.png")
 			).toExternalForm()
 		);
 		ImageView logoView = new ImageView(logoImage);
@@ -136,24 +136,26 @@ public final class SchedulerLoginView {
 		content.setFillWidth(true);
 
 		VBox card = UIStyles.createCardWithHeader(logoView, content);
-		card.setPrefWidth(340);
-		card.setMaxWidth(360);
+		// Apply the left intro gradient and rounded look
+		card.setStyle(UIStyles.LEFT_INTRO_STYLE);
+		card.setPrefWidth(360);
+		card.setMaxWidth(420);
 		return card;
 	}
 
 	private VBox buildLoginForm(Runnable showRegister) {
 		final String baseFieldStyle =
-			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #111111; " +
-			"-fx-border-width: 1; -fx-background-color: #ffffff; -fx-background-radius: 0; -fx-border-radius: 0;";
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #e6eef6; " +
+			"-fx-border-width: 1; -fx-background-color: #ffffff; -fx-background-radius: 8px; -fx-border-radius: 8px;";
 		final String focusFieldStyle =
-			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #000000; " +
-			"-fx-border-width: 2; -fx-background-color: #f7f7f7; -fx-background-radius: 0; -fx-border-radius: 0;";
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: " + UIStyles.COLOR_ACCENT + "; " +
+			"-fx-border-width: 2; -fx-background-color: #f7fbff; -fx-background-radius: 8px; -fx-border-radius: 8px;";
 		final String errorFieldStyle =
-			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: #b3261e; " +
-			"-fx-border-width: 1.5; -fx-background-color: #ffffff; -fx-background-radius: 0; -fx-border-radius: 0;";
+			"-fx-font-size: 14px; -fx-padding: 12; -fx-border-color: " + UIStyles.COLOR_DANGER + "; " +
+			"-fx-border-width: 1.5; -fx-background-color: #ffffff; -fx-background-radius: 8px; -fx-border-radius: 8px;";
 
 		Label subtitle = new Label("Access your schedules and notifications.");
-		subtitle.setStyle("-fx-text-fill: #333333; -fx-font-size: 12px;");
+		subtitle.setStyle("-fx-text-fill: " + UIStyles.COLOR_MUTED + "; -fx-font-size: 12px;");
 		subtitle.setWrapText(true);
 
 		Label usernameLabel = new Label("Username or email");

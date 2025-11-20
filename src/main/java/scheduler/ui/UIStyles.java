@@ -47,8 +47,9 @@ public final class UIStyles {
 		"-fx-background-color: " + COLOR_CARD_BG + ";" +
 		"-fx-border-color: " + COLOR_CARD_BORDER + ";" +
 		"-fx-border-width: 1;" +
-		"-fx-background-radius: 0;" +
-		"-fx-border-radius: 0;";
+		"-fx-background-radius: 12px;" +
+		"-fx-border-radius: 12px;" +
+		"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 10, 0.0, 0, 4);";
 	public static final String CARD_HEADER_STYLE =
 		"-fx-text-fill: " + COLOR_PRIMARY + "; -fx-font-size: 14px; -fx-font-weight: bold;";
 	public static final String CARD_CAPTION_STYLE =
@@ -57,7 +58,7 @@ public final class UIStyles {
 
 	// Button templates
 	private static final String BUTTON_BASE_TEMPLATE =
-		"-fx-font-size: 14px; -fx-padding: 12; -fx-font-weight: bold; -fx-background-radius: 0;";
+		"-fx-font-size: 14px; -fx-padding: 12 16; -fx-font-weight: bold; -fx-background-radius: 8px; -fx-border-radius: 8px;";
 
 	/** Apply a primary (filled) style and hover behaviour to a button. */
 	public static void stylePrimaryButton(Button b) {
@@ -68,17 +69,22 @@ public final class UIStyles {
 
 	/** Apply a secondary (outlined/neutral) style and hover behaviour. */
 	public static void styleSecondaryButton(Button b) {
-		String base = "-fx-background-color: transparent; -fx-border-color: " + COLOR_PRIMARY + "; -fx-border-width: 1; -fx-text-fill: " + COLOR_PRIMARY + "; " + BUTTON_BASE_TEMPLATE;
-		String hover = "-fx-background-color: " + COLOR_SECONDARY + "; -fx-border-color: " + COLOR_PRIMARY + "; -fx-text-fill: " + COLOR_PRIMARY + "; " + BUTTON_BASE_TEMPLATE;
+		String base = "-fx-background-color: transparent; -fx-border-color: " + COLOR_PRIMARY + "; -fx-border-width: 1; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-background-radius: 8px; -fx-border-radius: 8px; " + BUTTON_BASE_TEMPLATE;
+		String hover = "-fx-background-color: " + COLOR_SECONDARY + "; -fx-border-color: " + COLOR_PRIMARY + "; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-background-radius: 8px; -fx-border-radius: 8px; " + BUTTON_BASE_TEMPLATE;
 		applyHoverStyles(b, base, hover);
 	}
 
 	/** Apply a ghost/transparent button style. */
 	public static void styleGhostButton(Button b) {
-		String base = "-fx-background-color: transparent; -fx-text-fill: " + COLOR_PRIMARY + "; " + BUTTON_BASE_TEMPLATE;
-		String hover = "-fx-background-color: rgba(0,0,0,0.04); -fx-text-fill: " + COLOR_PRIMARY + "; " + BUTTON_BASE_TEMPLATE;
+		String base = "-fx-background-color: transparent; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-background-radius: 8px; -fx-border-radius: 8px; " + BUTTON_BASE_TEMPLATE;
+		String hover = "-fx-background-color: rgba(0,0,0,0.04); -fx-text-fill: " + COLOR_PRIMARY + "; -fx-background-radius: 8px; -fx-border-radius: 8px; " + BUTTON_BASE_TEMPLATE;
 		applyHoverStyles(b, base, hover);
 	}
+
+	// Style for the left intro card (gradient background)
+	public static final String LEFT_INTRO_STYLE =
+		"-fx-background-color: linear-gradient(from 0% 0% to 100% 100%, " + COLOR_PRIMARY + " 0%, " + COLOR_ACCENT + " 100%);" +
+		"-fx-text-fill: " + COLOR_ON_PRIMARY + "; -fx-background-radius: 12px; -fx-border-radius: 12px; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 14, 0.0, 0, 6);";
 
 	/** Nav button styling with active state and hover behaviour. */
 	public static void styleNavButton(Button b, boolean active) {
