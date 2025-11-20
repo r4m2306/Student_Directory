@@ -118,7 +118,7 @@ public final class SchedulerApp extends Application {
 
 	private Parent buildSplashRoot() {
 		StackPane container = new StackPane();
-		container.setStyle("-fx-background-color: #ffffff;");
+		container.setStyle(UIStyles.APP_BACKGROUND_STYLE);
 
 		Image logoImage = new Image(
 			Objects.requireNonNull(

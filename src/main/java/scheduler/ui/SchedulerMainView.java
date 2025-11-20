@@ -106,24 +106,7 @@ public final class SchedulerMainView {
 	private static final DateTimeFormatter DISPLAY_DATE_FORMAT =
 		DateTimeFormatter.ofPattern("EEE, MMM d yyyy");
 	private static final double SIDEBAR_WIDTH = 220.0;
-	private static final String NAV_BUTTON_STYLE =
-		"-fx-background-color: transparent;" +
-		"-fx-text-fill: #ffffff;" +
-		"-fx-font-size: 14px;" +
-		"-fx-font-weight: bold;" +
-		"-fx-padding: 12 16;" +
-		"-fx-border-color: transparent;" +
-		"-fx-background-radius: 0;" +
-		"-fx-border-radius: 0;";
-	private static final String NAV_BUTTON_ACTIVE_STYLE =
-		"-fx-background-color: #1a1a1a;" +
-		"-fx-text-fill: #ffffff;" +
-		"-fx-font-size: 14px;" +
-		"-fx-font-weight: bold;" +
-		"-fx-padding: 12 16;" +
-		"-fx-border-color: transparent;" +
-		"-fx-background-radius: 0;" +
-		"-fx-border-radius: 0;";
+
 
 	private enum ViewSection {
 		OVERVIEW,
@@ -257,7 +240,7 @@ public final class SchedulerMainView {
 
 		profileMenu = createProfileMenu();
 		contentContainer = new StackPane();
-		contentContainer.setStyle("-fx-background-color: #ffffff;");
+		contentContainer.setStyle("-fx-background-color: transparent;");
 		contentContainer.setPadding(new Insets(24));
 
 		container.setLeft(buildSidebar());
@@ -266,7 +249,7 @@ public final class SchedulerMainView {
 		statusLabel = new Label("Ready");
 		statusLabel.setPadding(new Insets(12, 24, 12, 24));
 		statusLabel.setStyle(
-			"-fx-text-fill: #000000; -fx-background-color: #f0f0f0; -fx-font-size: 12px;"
+			"-fx-text-fill: " + UIStyles.COLOR_TEXT + "; -fx-background-color: " + UIStyles.COLOR_SECONDARY + "; -fx-font-size: 12px;"
 		);
 		statusLabel.setMaxWidth(Double.MAX_VALUE);
 		statusLabel.setAlignment(Pos.CENTER_LEFT);
@@ -283,7 +266,7 @@ public final class SchedulerMainView {
 		sidebar.setMaxWidth(SIDEBAR_WIDTH);
 		sidebar.setPadding(new Insets(24, 24, 24, 24));
 		sidebar.setSpacing(24);
-		sidebar.setStyle("-fx-background-color: #000000;");
+		sidebar.setStyle("-fx-background-color: " + UIStyles.COLOR_PRIMARY + ";");
 
 		HBox logoRow = new HBox();
 		logoRow.setAlignment(Pos.TOP_LEFT);
@@ -336,7 +319,7 @@ public final class SchedulerMainView {
 		Button button = new Button(label);
 		button.setAlignment(Pos.CENTER_LEFT);
 		button.setMaxWidth(Double.MAX_VALUE);
-		button.setStyle(NAV_BUTTON_STYLE);
+		UIStyles.styleNavButton(button, false);
 		button.setCursor(Cursor.HAND);
 		button.setFocusTraversable(false);
 		button.setOnAction(event -> showSection(section));
@@ -354,7 +337,7 @@ public final class SchedulerMainView {
 		if (avatarView == null) {
 			Region placeholder = new Region();
 			placeholder.setPrefSize(36, 36);
-			placeholder.setStyle("-fx-background-color: #1a1a1a;");
+			placeholder.setStyle("-fx-background-color: " + UIStyles.COLOR_PRIMARY_HOVER + ";");
 			container.getChildren().add(placeholder);
 		} else {
 			avatarView.setFitHeight(36);
@@ -364,7 +347,7 @@ public final class SchedulerMainView {
 
 		Label usernameLabel = new Label(currentUser.getUsername());
 		usernameLabel.setStyle(
-			"-fx-text-fill: #ffffff; -fx-font-size: 13px; -fx-font-weight: bold;"
+			"-fx-text-fill: " + UIStyles.COLOR_ON_PRIMARY + "; -fx-font-size: 13px; -fx-font-weight: bold;"
 		);
 		container.getChildren().add(usernameLabel);
 		container.setCursor(Cursor.HAND);
@@ -458,9 +441,7 @@ public final class SchedulerMainView {
 			if (button == null) {
 				return;
 			}
-			button.setStyle(
-				view == section ? NAV_BUTTON_ACTIVE_STYLE : NAV_BUTTON_STYLE
-			);
+			UIStyles.setNavButtonActive(button, view == section);
 		});
 	}
 
@@ -724,12 +705,15 @@ public final class SchedulerMainView {
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshRooms());
+        UIStyles.styleSecondaryButton(refresh);
 
 		Button add = new Button("Add Room");
 		add.setOnAction(event -> showRoomDialog(null));
+        UIStyles.stylePrimaryButton(add);
 
 		Button edit = new Button("Edit Room");
 		edit.setOnAction(event -> {
+					UIStyles.styleSecondaryButton(edit);
 			Room selected = roomTable.getSelectionModel().getSelectedItem();
 			if (selected != null) {
 				showRoomDialog(selected);
@@ -738,6 +722,7 @@ public final class SchedulerMainView {
 
 		Button delete = new Button("Delete Room");
 		delete.setOnAction(event -> {
+					UIStyles.styleSecondaryButton(delete);
 			Room selected = roomTable.getSelectionModel().getSelectedItem();
 			if (selected != null) {
 				confirmDeleteRoom(selected);
@@ -910,9 +895,11 @@ public final class SchedulerMainView {
 		refreshAttendeesButton.setOnAction(event ->
 			loadAttendees(scheduleTable.getSelectionModel().getSelectedItem())
 		);
+        UIStyles.styleSecondaryButton(refreshAttendeesButton);
 
 		inviteAttendeesButton = new Button("Invite Attendees");
 		inviteAttendeesButton.setOnAction(event -> {
+					UIStyles.stylePrimaryButton(inviteAttendeesButton);
 			Schedule selected = scheduleTable
 				.getSelectionModel()
 				.getSelectedItem();
@@ -922,6 +909,7 @@ public final class SchedulerMainView {
 		});
 
 		acceptInviteButton = new Button("RSVP Accept");
+				UIStyles.styleSecondaryButton(acceptInviteButton);
 		acceptInviteButton.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -932,6 +920,7 @@ public final class SchedulerMainView {
 		});
 
 		declineInviteButton = new Button("RSVP Decline");
+				UIStyles.styleSecondaryButton(declineInviteButton);
 		declineInviteButton.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -942,6 +931,7 @@ public final class SchedulerMainView {
 		});
 
 		remindAttendeesButton = new Button("Send Reminder");
+				UIStyles.styleSecondaryButton(remindAttendeesButton);
 		remindAttendeesButton.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -1043,11 +1033,14 @@ public final class SchedulerMainView {
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshSchedules());
+        UIStyles.styleSecondaryButton(refresh);
 
 		Button add = new Button("Create Schedule");
 		add.setOnAction(event -> showScheduleDialog(null));
+        UIStyles.stylePrimaryButton(add);
 
 		Button edit = new Button("Update Schedule");
+				UIStyles.styleSecondaryButton(edit);
 		edit.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -1058,6 +1051,7 @@ public final class SchedulerMainView {
 		});
 
 		Button delete = new Button("Cancel Schedule");
+				UIStyles.styleSecondaryButton(delete);
 		delete.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -1070,19 +1064,23 @@ public final class SchedulerMainView {
 		bulkCancelButton = new Button("Cancel Selected");
 		bulkCancelButton.setOnAction(event -> handleBulkCancelSchedules());
 		bulkCancelButton.setDisable(true);
+		UIStyles.styleSecondaryButton(bulkCancelButton);
 
 		Button exportCsv = new Button("Export CSV");
 		exportCsv.setOnAction(event -> handleExport(".csv", "CSV Files (*.csv)")
 		);
+		UIStyles.styleSecondaryButton(exportCsv);
 
 		Button exportXlsx = new Button("Export Excel");
 		exportXlsx.setOnAction(event ->
 			handleExport(".xlsx", "Excel Files (*.xlsx)")
 		);
+		UIStyles.styleSecondaryButton(exportXlsx);
 
 		Button importButton = new Button("Import Schedules");
 		importButton.setOnAction(event -> handleImport());
 		importButton.setDisable(currentUser.getRole() == Role.GUEST);
+		UIStyles.styleSecondaryButton(importButton);
 
 		boolean canCreate = currentUser.getRole() != Role.GUEST;
 		add.setDisable(!canCreate);
@@ -1365,6 +1363,7 @@ public final class SchedulerMainView {
 		Button analyzeButton = new Button("Analyze");
 		Label errorLabel = new Label();
 		errorLabel.setStyle("-fx-text-fill: red;");
+		UIStyles.stylePrimaryButton(analyzeButton);
 
 		analyzeButton.setOnAction(event -> {
 			try {
@@ -1580,12 +1579,15 @@ public final class SchedulerMainView {
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshUsers());
+        UIStyles.styleSecondaryButton(refresh);
 
 		Button add = new Button("Create User");
 		add.setOnAction(event -> showUserDialog());
+        UIStyles.stylePrimaryButton(add);
 
 		Button changeRole = new Button("Change Role");
 		changeRole.setOnAction(event -> {
+					UIStyles.styleSecondaryButton(changeRole);
 			User selected = userTable.getSelectionModel().getSelectedItem();
 			if (selected != null) {
 				showRoleChangeDialog(selected);
@@ -1594,6 +1596,7 @@ public final class SchedulerMainView {
 
 		Button delete = new Button("Delete User");
 		delete.setOnAction(event -> {
+					UIStyles.styleSecondaryButton(delete);
 			User selected = userTable.getSelectionModel().getSelectedItem();
 			if (selected != null) {
 				confirmDeleteUser(selected);
@@ -1674,9 +1677,11 @@ public final class SchedulerMainView {
 
 		Button refreshButton = new Button("Refresh");
 		refreshButton.setOnAction(event -> refreshNotifications());
+		UIStyles.styleSecondaryButton(refreshButton);
 
 		Button markAllRead = new Button("Mark All Read");
 		markAllRead.setOnAction(event -> {
+					UIStyles.styleSecondaryButton(markAllRead);
 			if (currentUser != null) {
 				schedulerSystem.clearNotifications(currentUser);
 				refreshNotifications();

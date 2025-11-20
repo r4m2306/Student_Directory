@@ -185,17 +185,11 @@ public final class SchedulerLoginView {
 
 		Button loginButton = new Button("Sign In");
 		loginButton.setDefaultButton(true);
-		loginButton.setStyle(
-			"-fx-background-color: #111111; -fx-text-fill: #ffffff; -fx-font-size: 14px; " +
-			"-fx-font-weight: bold; -fx-padding: 12; -fx-background-radius: 0;"
-		);
+		UIStyles.stylePrimaryButton(loginButton);
 		loginButton.setMaxWidth(Double.MAX_VALUE);
 
 		Button registerButton = new Button("Create an account");
-		registerButton.setStyle(
-			"-fx-background-color: transparent; -fx-border-color: #111111; -fx-border-width: 1; " +
-			"-fx-text-fill: #111111; -fx-font-size: 14px; -fx-padding: 12; -fx-background-radius: 0; -fx-border-radius: 0;"
-		);
+		UIStyles.styleSecondaryButton(registerButton);
 		registerButton.setMaxWidth(Double.MAX_VALUE);
 		registerButton.setFocusTraversable(false);
 
@@ -349,17 +343,11 @@ public final class SchedulerLoginView {
 
 		Button createAccountButton = new Button("Create Account");
 		createAccountButton.setDefaultButton(true);
-		createAccountButton.setStyle(
-			"-fx-background-color: #111111; -fx-text-fill: #ffffff; -fx-font-size: 14px; " +
-			"-fx-font-weight: bold; -fx-padding: 12; -fx-background-radius: 0;"
-		);
+		UIStyles.stylePrimaryButton(createAccountButton);
 		createAccountButton.setMaxWidth(Double.MAX_VALUE);
 
 		Button backToLoginButton = new Button("Back to sign in");
-		backToLoginButton.setStyle(
-			"-fx-background-color: transparent; -fx-border-color: #111111; -fx-border-width: 1; " +
-			"-fx-text-fill: #111111; -fx-font-size: 14px; -fx-padding: 12; -fx-background-radius: 0; -fx-border-radius: 0;"
-		);
+		UIStyles.styleSecondaryButton(backToLoginButton);
 		backToLoginButton.setMaxWidth(Double.MAX_VALUE);
 		backToLoginButton.setFocusTraversable(false);
 
