@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 import scheduler.Role;
 import scheduler.model.AttendanceSnapshot;
 import scheduler.model.AuditLogEntry;
+import scheduler.model.ClassSection;
 import scheduler.model.ConflictResolutionSuggestion;
 import scheduler.model.RecurrenceRule;
 import scheduler.model.Room;
@@ -34,6 +35,7 @@ import scheduler.model.RoomUsageSnapshot;
 import scheduler.model.Schedule;
 import scheduler.model.Schedule.Attendance;
 import scheduler.model.Schedule.AttendanceStatus;
+import scheduler.model.Semester;
 import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.notification.NotificationService;
@@ -41,9 +43,8 @@ import scheduler.service.bulk.BulkCancellationResult;
 import scheduler.service.bulk.BulkImportResult;
 import scheduler.service.bulk.BulkScheduleIO;
 import scheduler.user.Admin;
-import scheduler.user.Guest;
-import scheduler.user.Member;
-import scheduler.user.Scheduler;
+import scheduler.user.Student;
+import scheduler.user.Teacher;
 import scheduler.user.User;
 import scheduler.util.ConflictChecker;
 
@@ -55,6 +56,8 @@ public final class SchedulerSystem {
 	private final Database fileManager;
 	private final List<User> users;
 	private final List<Room> rooms;
+	private final List<Semester> semesters;
+	private final List<ClassSection> classSections;
 	private final List<Schedule> schedules;
 	private final List<AuditLogEntry> auditEntries;
 	private final NotificationService notificationService;
@@ -106,6 +109,10 @@ public final class SchedulerSystem {
 		);
 		this.users = new ArrayList<>(fileManager.loadUsers());
 		this.rooms = new ArrayList<>(fileManager.loadRooms());
+		this.semesters = new ArrayList<>(fileManager.loadSemesters());
+		this.classSections = new ArrayList<>(
+			fileManager.loadClassSections(this.semesters)
+		);
 		this.schedules = new ArrayList<>(fileManager.loadSchedules());
 		this.auditEntries = new ArrayList<>(fileManager.loadAuditLog());
 		ensureDefaultAdmin();
@@ -142,7 +149,7 @@ public final class SchedulerSystem {
 		return newcomer;
 	}
 
-	public User registerGuest(String username, String password) {
+	public User registerStudent(String username, String password) {
 		String sanitizedUsername = Objects.requireNonNull(
 			username,
 			"username"
@@ -156,7 +163,7 @@ public final class SchedulerSystem {
 		}
 		ensureUniqueUsername(sanitizedUsername);
 		User newcomer = instantiateUser(
-			Role.GUEST,
+			Role.STUDENT,
 			sanitizedUsername,
 			password
 		);
@@ -248,11 +255,7 @@ public final class SchedulerSystem {
 	}
 
 	public List<User> listUsers(User actingUser) {
-		requirePermission(
-			actingUser,
-			role -> role.canManageUsers() || role == Role.SCHEDULER,
-			"view users"
-		);
+		requirePermission(actingUser, Role::canManageUsers, "view users");
 		return Collections.unmodifiableList(users);
 	}
 
@@ -303,6 +306,359 @@ public final class SchedulerSystem {
 
 	public List<Room> listRooms() {
 		return Collections.unmodifiableList(rooms);
+	}
+
+	public List<Semester> listSemesters(User actingUser) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		if (!actingUser.getRole().canViewSchedules()) {
+			throw new SecurityException("Cannot view semesters");
+		}
+		return Collections.unmodifiableList(semesters);
+	}
+
+	public Semester createSemester(
+		User actingUser,
+		String code,
+		String name,
+		LocalDate startDate,
+		LocalDate endDate,
+		Semester.Status status
+	) {
+		requirePermission(actingUser, Role::canManageRooms, "create semesters");
+		Objects.requireNonNull(startDate, "startDate");
+		Objects.requireNonNull(endDate, "endDate");
+		Semester.Status desiredStatus = Objects.requireNonNull(
+			status,
+			"status"
+		);
+		String normalizedCode = normalizeCode(code, "code");
+		String normalizedName = normalizeDisplayName(name, "name");
+		ensureSemesterCodeUnique(normalizedCode, null);
+		Semester semester = Semester.create(
+			normalizedCode,
+			normalizedName,
+			startDate,
+			endDate,
+			desiredStatus
+		);
+		semesters.add(semester);
+		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.SEMESTER,
+			semester.getId().toString(),
+			"CREATE",
+			"code",
+			null,
+			normalizedCode
+		);
+		return semester;
+	}
+
+	public Semester updateSemester(
+		User actingUser,
+		UUID semesterId,
+		String code,
+		String name,
+		LocalDate startDate,
+		LocalDate endDate,
+		Semester.Status status
+	) {
+		requirePermission(actingUser, Role::canManageRooms, "update semesters");
+		Objects.requireNonNull(semesterId, "semesterId");
+		Objects.requireNonNull(startDate, "startDate");
+		Objects.requireNonNull(endDate, "endDate");
+		Semester.Status desiredStatus = Objects.requireNonNull(
+			status,
+			"status"
+		);
+		Semester existing = getSemester(semesterId);
+		String normalizedCode = normalizeCode(code, "code");
+		String normalizedName = normalizeDisplayName(name, "name");
+		if (!existing.getCode().equalsIgnoreCase(normalizedCode)) {
+			ensureSemesterCodeUnique(normalizedCode, semesterId);
+		}
+		Semester updated = Semester.restore(
+			existing.getId(),
+			normalizedCode,
+			normalizedName,
+			startDate,
+			endDate,
+			desiredStatus
+		);
+		replaceSemester(updated);
+		persist();
+		recordSemesterChanges(actingUser, existing, updated);
+		return updated;
+	}
+
+	public void deleteSemester(User actingUser, UUID semesterId) {
+		requirePermission(actingUser, Role::canManageRooms, "delete semesters");
+		Objects.requireNonNull(semesterId, "semesterId");
+		Semester semester = getSemester(semesterId);
+		boolean hasSections = classSections
+			.stream()
+			.anyMatch(section -> section.getSemesterId().equals(semesterId));
+		if (hasSections) {
+			throw new IllegalStateException(
+				"Cannot delete semester with existing class sections"
+			);
+		}
+		semesters.remove(semester);
+		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.SEMESTER,
+			semesterId.toString(),
+			"DELETE",
+			"code",
+			semester.getCode(),
+			null
+		);
+	}
+
+	public List<ClassSection> listClassSections(
+		User actingUser,
+		UUID semesterId
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		if (!actingUser.getRole().canViewSchedules()) {
+			throw new SecurityException("Cannot view class sections");
+		}
+		if (semesterId == null) {
+			return Collections.unmodifiableList(classSections);
+		}
+		List<ClassSection> filtered = classSections
+			.stream()
+			.filter(section -> section.getSemesterId().equals(semesterId))
+			.toList();
+		return Collections.unmodifiableList(filtered);
+	}
+
+	public ClassSection createClassSection(
+		User actingUser,
+		UUID semesterId,
+		String name,
+		String adviserUsername,
+		List<String> studentUsernames
+	) {
+		requirePermission(
+			actingUser,
+			Role::canManageRooms,
+			"create class sections"
+		);
+		Objects.requireNonNull(semesterId, "semesterId");
+		Semester semester = getSemester(semesterId);
+		ensureSemesterAcceptsChanges(semester);
+		String sanitizedName = normalizeDisplayName(name, "name");
+		String normalizedAdviser = normalizeDisplayName(
+			Objects.requireNonNull(adviserUsername, "adviserUsername"),
+			"adviserUsername"
+		);
+		User adviser = findUser(normalizedAdviser).orElseThrow(() ->
+			new IllegalArgumentException("User not found: " + normalizedAdviser)
+		);
+		if (
+			adviser.getRole() != Role.TEACHER && adviser.getRole() != Role.ADMIN
+		) {
+			throw new IllegalArgumentException(
+				"Only teaching staff or administrators may advise a class section"
+			);
+		}
+		ClassSection section = ClassSection.create(
+			semester.getId(),
+			sanitizedName,
+			adviser.getUsername()
+		);
+		List<String> sanitizedStudents = sanitizeStudentList(studentUsernames);
+		if (!sanitizedStudents.isEmpty()) {
+			section = section.replaceStudents(sanitizedStudents);
+		}
+		classSections.add(section);
+		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.CLASS_SECTION,
+			section.getId().toString(),
+			"CREATE",
+			"name",
+			null,
+			sanitizedName
+		);
+		return section;
+	}
+
+	public ClassSection updateClassSection(
+		User actingUser,
+		UUID sectionId,
+		String name,
+		String adviserUsername,
+		List<String> studentUsernames
+	) {
+		requirePermission(
+			actingUser,
+			Role::canManageRooms,
+			"update class sections"
+		);
+		Objects.requireNonNull(sectionId, "sectionId");
+		ClassSection existing = getClassSection(sectionId);
+		Semester semester = getSemester(existing.getSemesterId());
+		ensureSemesterAcceptsChanges(semester);
+		ClassSection updated = existing;
+		if (name != null) {
+			String sanitizedName = normalizeDisplayName(name, "name");
+			if (!sanitizedName.equals(existing.getName())) {
+				updated = updated.rename(sanitizedName);
+			}
+		}
+		if (adviserUsername != null) {
+			String normalizedAdviser = normalizeDisplayName(
+				adviserUsername,
+				"adviserUsername"
+			);
+			User adviser = findUser(normalizedAdviser).orElseThrow(() ->
+				new IllegalArgumentException(
+					"User not found: " + normalizedAdviser
+				)
+			);
+			if (
+				adviser.getRole() != Role.TEACHER &&
+				adviser.getRole() != Role.ADMIN
+			) {
+				throw new IllegalArgumentException(
+					"Only teaching staff or administrators may advise a class section"
+				);
+			}
+			if (
+				!adviser
+					.getUsername()
+					.equalsIgnoreCase(updated.getAdviserUsername())
+			) {
+				updated = updated.reassignAdviser(adviser.getUsername());
+			}
+		}
+		if (studentUsernames != null) {
+			List<String> sanitizedStudents = sanitizeStudentList(
+				studentUsernames
+			);
+			updated = updated.replaceStudents(sanitizedStudents);
+		}
+		if (updated == existing) {
+			return existing;
+		}
+		replaceClassSection(updated);
+		persist();
+		recordClassSectionUpdates(actingUser, existing, updated);
+		return updated;
+	}
+
+	public void deleteClassSection(User actingUser, UUID sectionId) {
+		requirePermission(
+			actingUser,
+			Role::canManageRooms,
+			"delete class sections"
+		);
+		Objects.requireNonNull(sectionId, "sectionId");
+		ClassSection existing = getClassSection(sectionId);
+		classSections.remove(existing);
+		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.CLASS_SECTION,
+			sectionId.toString(),
+			"DELETE",
+			"name",
+			existing.getName(),
+			null
+		);
+	}
+
+	public ClassSection enrollStudentInClassSection(
+		User actingUser,
+		UUID sectionId,
+		String studentUsername
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(sectionId, "sectionId");
+		String sanitizedStudent = normalizeDisplayName(
+			studentUsername,
+			"studentUsername"
+		);
+		ClassSection section = getClassSection(sectionId);
+		Semester semester = getSemester(section.getSemesterId());
+		ensureSemesterAcceptsChanges(semester);
+		boolean selfEnrollment = actingUser
+			.getUsername()
+			.equalsIgnoreCase(sanitizedStudent);
+		if (!selfEnrollment) {
+			ensureClassSectionManagement(actingUser, section);
+		}
+		User student = findUser(sanitizedStudent).orElseThrow(() ->
+			new IllegalArgumentException("User not found: " + sanitizedStudent)
+		);
+		if (student.getRole() != Role.STUDENT) {
+			throw new IllegalArgumentException(
+				"Only student accounts may enroll in class sections"
+			);
+		}
+		if (section.includesStudent(student.getUsername())) {
+			throw new IllegalStateException(
+				"Student is already part of this section"
+			);
+		}
+		ClassSection updated = section.addStudent(student.getUsername());
+		replaceClassSection(updated);
+		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.CLASS_SECTION,
+			sectionId.toString(),
+			"ADD_STUDENT",
+			student.getUsername(),
+			null,
+			"ADDED"
+		);
+		return updated;
+	}
+
+	public ClassSection removeStudentFromClassSection(
+		User actingUser,
+		UUID sectionId,
+		String studentUsername
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(sectionId, "sectionId");
+		String sanitizedStudent = normalizeDisplayName(
+			studentUsername,
+			"studentUsername"
+		);
+		ClassSection section = getClassSection(sectionId);
+		Semester semester = getSemester(section.getSemesterId());
+		ensureSemesterAcceptsChanges(semester);
+		boolean selfRemoval = actingUser
+			.getUsername()
+			.equalsIgnoreCase(sanitizedStudent);
+		if (!selfRemoval) {
+			ensureClassSectionManagement(actingUser, section);
+		}
+		if (!section.includesStudent(sanitizedStudent)) {
+			throw new IllegalArgumentException(
+				"Student is not part of this class section"
+			);
+		}
+		ClassSection updated = section.removeStudent(sanitizedStudent);
+		replaceClassSection(updated);
+		persist();
+		recordAudit(
+			actingUser,
+			AuditLogEntry.TargetType.CLASS_SECTION,
+			sectionId.toString(),
+			"REMOVE_STUDENT",
+			sanitizedStudent,
+			"PRESENT",
+			"REMOVED"
+		);
+		return updated;
 	}
 
 	public Schedule createSchedule(
@@ -415,7 +771,7 @@ public final class SchedulerSystem {
 	public List<Schedule> listSchedules(User actingUser) {
 		if (
 			actingUser.getRole().canManageAllBookings() ||
-			actingUser.getRole() == Role.GUEST
+			actingUser.getRole() == Role.STUDENT
 		) {
 			return Collections.unmodifiableList(schedules);
 		}
@@ -811,7 +1167,7 @@ public final class SchedulerSystem {
 		String username = actingUser.getUsername();
 		if (
 			!actingUser.getRole().canManageAllBookings() &&
-			actingUser.getRole() != Role.GUEST
+			actingUser.getRole() != Role.STUDENT
 		) {
 			for (Schedule schedule : schedules) {
 				if (
@@ -892,7 +1248,7 @@ public final class SchedulerSystem {
 		List<RoomUsageSnapshot> filteredUsage = usageSnapshots;
 		if (
 			!actingUser.getRole().canManageAllBookings() &&
-			actingUser.getRole() != Role.GUEST
+			actingUser.getRole() != Role.STUDENT
 		) {
 			filteredUsage = usageSnapshots
 				.stream()
@@ -940,6 +1296,10 @@ public final class SchedulerSystem {
 				entry.getOccurredAt().toLocalDate().equals(rangeStart)
 			)
 			.count();
+		int totalSections = classSections.size();
+		int activeSections = totalSections;
+		int draftSections = 0;
+		int archivedSections = 0;
 		return new DashboardMetrics(
 			rangeStart,
 			rangeEnd,
@@ -953,7 +1313,11 @@ public final class SchedulerSystem {
 			schedulesToday,
 			schedulesCreatedToday,
 			Math.max(currentCapacity, 0),
-			Math.max(maxCapacity, 0)
+			Math.max(maxCapacity, 0),
+			totalSections,
+			activeSections,
+			draftSections,
+			archivedSections
 		);
 	}
 
@@ -1677,6 +2041,123 @@ public final class SchedulerSystem {
 		}
 	}
 
+	private List<String> sanitizeStudentList(List<String> studentUsernames) {
+		if (studentUsernames == null || studentUsernames.isEmpty()) {
+			return List.of();
+		}
+		LinkedHashMap<String, String> normalized = new LinkedHashMap<>();
+		for (String candidate : studentUsernames) {
+			if (candidate == null || candidate.isBlank()) {
+				continue;
+			}
+			String sanitized = normalizeDisplayName(
+				candidate,
+				"studentUsername"
+			);
+			User user = findUser(sanitized).orElseThrow(() ->
+				new IllegalArgumentException("User not found: " + sanitized)
+			);
+			if (user.getRole() != Role.STUDENT) {
+				throw new IllegalArgumentException(
+					"Only students can be rostered in class sections"
+				);
+			}
+			String key = user.getUsername().toLowerCase(Locale.ROOT);
+			normalized.putIfAbsent(key, user.getUsername());
+		}
+		return List.copyOf(normalized.values());
+	}
+
+	private void ensureClassSectionManagement(
+		User actingUser,
+		ClassSection section
+	) {
+		Objects.requireNonNull(actingUser, "actingUser");
+		Objects.requireNonNull(section, "section");
+		if (actingUser.getRole().canManageRooms()) {
+			return;
+		}
+		if (
+			actingUser
+				.getUsername()
+				.equalsIgnoreCase(section.getAdviserUsername())
+		) {
+			return;
+		}
+		throw new SecurityException("Cannot manage this class section");
+	}
+
+	private void ensureSemesterCodeUnique(String code, UUID excludeId) {
+		boolean exists = semesters
+			.stream()
+			.anyMatch(
+				semester ->
+					semester.getCode().equalsIgnoreCase(code) &&
+					(excludeId == null || !semester.getId().equals(excludeId))
+			);
+		if (exists) {
+			throw new IllegalArgumentException(
+				"Semester code already exists: " + code
+			);
+		}
+	}
+
+	private void ensureSemesterAcceptsChanges(Semester semester) {
+		if (semester.getStatus() == Semester.Status.CLOSED) {
+			throw new IllegalStateException(
+				"Cannot modify class sections for a closed semester"
+			);
+		}
+	}
+
+	private Semester getSemester(UUID semesterId) {
+		return semesters
+			.stream()
+			.filter(semester -> semester.getId().equals(semesterId))
+			.findFirst()
+			.orElseThrow(() ->
+				new IllegalArgumentException(
+					"Semester not found: " + semesterId
+				)
+			);
+	}
+
+	private void replaceSemester(Semester updated) {
+		for (int i = 0; i < semesters.size(); i++) {
+			if (semesters.get(i).getId().equals(updated.getId())) {
+				semesters.set(i, updated);
+				return;
+			}
+		}
+		throw new IllegalStateException(
+			"Semester not tracked in memory: " + updated.getId()
+		);
+	}
+
+	private ClassSection getClassSection(UUID sectionId) {
+		return classSections
+			.stream()
+			.filter(section -> section.getId().equals(sectionId))
+			.findFirst()
+			.orElseThrow(() ->
+				new IllegalArgumentException(
+					"Class section not found: " + sectionId
+				)
+			);
+	}
+
+	private void replaceClassSection(ClassSection updated) {
+		for (int i = 0; i < classSections.size(); i++) {
+			if (classSections.get(i).getId().equals(updated.getId())) {
+				classSections.set(i, updated);
+				return;
+			}
+		}
+		throw new IllegalStateException(
+			"Class section not tracked in memory: " + updated.getId()
+		);
+	}
+
 	private Room getRoomByName(String name) {
 		return rooms
 			.stream()
@@ -1712,7 +2193,13 @@ public final class SchedulerSystem {
 	}
 
 	private void persist() {
-		fileManager.persistAll(users, rooms, schedules);
+		fileManager.persistAll(
+			users,
+			rooms,
+			schedules,
+			semesters,
+			classSections
+		);
 	}
 
 	private void ensureNoConflict(
@@ -1858,6 +2345,129 @@ public final class SchedulerSystem {
 		};
 	}
 
+	private void recordSemesterChanges(
+		User actingUser,
+		Semester previous,
+		Semester updated
+	) {
+		if (!previous.getCode().equals(updated.getCode())) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.SEMESTER,
+				updated.getId().toString(),
+				"UPDATE",
+				"code",
+				previous.getCode(),
+				updated.getCode()
+			);
+		}
+		if (!previous.getName().equals(updated.getName())) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.SEMESTER,
+				updated.getId().toString(),
+				"UPDATE",
+				"name",
+				previous.getName(),
+				updated.getName()
+			);
+		}
+		if (!previous.getStartDate().equals(updated.getStartDate())) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.SEMESTER,
+				updated.getId().toString(),
+				"UPDATE",
+				"startDate",
+				previous.getStartDate().toString(),
+				updated.getStartDate().toString()
+			);
+		}
+		if (!previous.getEndDate().equals(updated.getEndDate())) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.SEMESTER,
+				updated.getId().toString(),
+				"UPDATE",
+				"endDate",
+				previous.getEndDate().toString(),
+				updated.getEndDate().toString()
+			);
+		}
+		if (previous.getStatus() != updated.getStatus()) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.SEMESTER,
+				updated.getId().toString(),
+				"UPDATE",
+				"status",
+				previous.getStatus().name(),
+				updated.getStatus().name()
+			);
+		}
+	}
+
+	private void recordClassSectionUpdates(
+		User actingUser,
+		ClassSection previous,
+		ClassSection updated
+	) {
+		String targetId = updated.getId().toString();
+		if (!previous.getName().equals(updated.getName())) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.CLASS_SECTION,
+				targetId,
+				"UPDATE",
+				"name",
+				previous.getName(),
+				updated.getName()
+			);
+		}
+		if (
+			!previous
+				.getAdviserUsername()
+				.equalsIgnoreCase(updated.getAdviserUsername())
+		) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.CLASS_SECTION,
+				targetId,
+				"UPDATE",
+				"adviser",
+				previous.getAdviserUsername(),
+				updated.getAdviserUsername()
+			);
+		}
+		if (!previous.getStudents().equals(updated.getStudents())) {
+			recordAudit(
+				actingUser,
+				AuditLogEntry.TargetType.CLASS_SECTION,
+				targetId,
+				"UPDATE",
+				"students",
+				Integer.toString(previous.studentCount()),
+				Integer.toString(updated.studentCount())
+			);
+		}
+	}
+
+	private String normalizeCode(String value, String fieldName) {
+		String sanitized = Objects.requireNonNull(value, fieldName).trim();
+		if (sanitized.isEmpty()) {
+			throw new IllegalArgumentException(fieldName + " is required");
+		}
+		return sanitized.toUpperCase(Locale.ROOT);
+	}
+
+	private String normalizeDisplayName(String value, String fieldName) {
+		String sanitized = Objects.requireNonNull(value, fieldName).trim();
+		if (sanitized.isEmpty()) {
+			throw new IllegalArgumentException(fieldName + " is required");
+		}
+		return sanitized;
+	}
+
 	private void recordAudit(
 		User actor,
 		AuditLogEntry.TargetType targetType,
@@ -1935,8 +2545,10 @@ public final class SchedulerSystem {
 			throw new SecurityException("User must be logged in");
 		}
 		Role role = actingUser.getRole();
-		if (role == Role.GUEST) {
-			throw new SecurityException("Guests cannot create schedules");
+		if (!role.canManageAllBookings()) {
+			throw new SecurityException(
+				"Only staff members can create schedules"
+			);
 		}
 	}
 
@@ -1963,9 +2575,8 @@ public final class SchedulerSystem {
 	private User instantiateUser(Role role, String username, String password) {
 		return switch (role) {
 			case ADMIN -> new Admin(username, password);
-			case SCHEDULER -> new Scheduler(username, password);
-			case MEMBER -> new Member(username, password);
-			case GUEST -> new Guest(username, password);
+			case TEACHER -> new Teacher(username, password);
+			case STUDENT -> new Student(username, password);
 		};
 	}
 

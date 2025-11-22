@@ -233,7 +233,7 @@ public final class DashboardSection implements MainViewSection {
 						)
 					);
 			}
-			case SCHEDULER -> {
+			case TEACHER -> {
 				statRow
 					.getChildren()
 					.add(
@@ -271,7 +271,7 @@ public final class DashboardSection implements MainViewSection {
 						)
 					);
 			}
-			case MEMBER, GUEST -> {
+			case STUDENT -> {
 				// Base cards only.
 			}
 		}

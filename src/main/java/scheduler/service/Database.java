@@ -28,6 +28,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import scheduler.Role;
 import scheduler.model.AuditLogEntry;
+import scheduler.model.ClassSection;
 import scheduler.model.RecurrenceRule;
 import scheduler.model.RecurrenceRule.Frequency;
 import scheduler.model.RecurrenceRule.WeekOfMonth;
@@ -36,10 +37,10 @@ import scheduler.model.Room;
 import scheduler.model.Schedule;
 import scheduler.model.Schedule.Attendance;
 import scheduler.model.Schedule.AttendanceStatus;
+import scheduler.model.Semester;
 import scheduler.user.Admin;
-import scheduler.user.Guest;
-import scheduler.user.Member;
-import scheduler.user.Scheduler;
+import scheduler.user.Student;
+import scheduler.user.Teacher;
 import scheduler.user.User;
 
 /**
@@ -78,7 +79,7 @@ public final class Database {
 				while (rs.next()) {
 					String username = rs.getString("username");
 					String password = rs.getString("password");
-					Role role = Role.valueOf(rs.getString("role"));
+					Role role = Role.fromString(rs.getString("role"));
 					results.add(instantiateUser(role, username, password));
 				}
 			}
@@ -115,6 +116,107 @@ public final class Database {
 			);
 		}
 		return results;
+	}
+
+	public List<Semester> loadSemesters() {
+		List<Semester> results = new ArrayList<>();
+		String sql =
+			"SELECT id, code, name, start_date, end_date, status FROM semesters ORDER BY start_date";
+		try (
+			Connection conn = getConnection();
+			PreparedStatement ps = conn.prepareStatement(sql)
+		) {
+			enableForeignKeys(conn);
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					UUID id = UUID.fromString(rs.getString("id"));
+					String code = rs.getString("code");
+					String name = rs.getString("name");
+					LocalDate start = LocalDate.parse(
+						rs.getString("start_date")
+					);
+					LocalDate end = LocalDate.parse(rs.getString("end_date"));
+					Semester.Status status = Semester.Status.valueOf(
+						rs.getString("status")
+					);
+					results.add(
+						Semester.restore(id, code, name, start, end, status)
+					);
+				}
+			}
+		} catch (SQLException e) {
+			throw new IllegalStateException(
+				"Unable to load semesters from database",
+				e
+			);
+		}
+		return results;
+	}
+
+	public List<ClassSection> loadClassSections(List<Semester> semesters) {
+		Map<UUID, Semester> semesterIndex = semesters
+			.stream()
+			.collect(Collectors.toMap(Semester::getId, semester -> semester));
+		List<ClassSection> sections = new ArrayList<>();
+		String enrollmentSql =
+			"SELECT section_id, student_username FROM class_section_students";
+		String sectionSql =
+			"SELECT id, semester_id, name, adviser_username FROM class_sections ORDER BY name";
+		try (Connection conn = getConnection()) {
+			enableForeignKeys(conn);
+			Map<UUID, List<String>> enrollmentIndex = new HashMap<>();
+			try (
+				PreparedStatement enrollmentPs = conn.prepareStatement(
+					enrollmentSql
+				);
+				ResultSet enrollmentRs = enrollmentPs.executeQuery()
+			) {
+				while (enrollmentRs.next()) {
+					UUID sectionId = UUID.fromString(
+						enrollmentRs.getString("section_id")
+					);
+					String username = enrollmentRs.getString(
+						"student_username"
+					);
+					enrollmentIndex
+						.computeIfAbsent(sectionId, ignored -> new ArrayList<>()
+						)
+						.add(username);
+				}
+			}
+			try (
+				PreparedStatement sectionPs = conn.prepareStatement(sectionSql);
+				ResultSet rs = sectionPs.executeQuery()
+			) {
+				while (rs.next()) {
+					UUID id = UUID.fromString(rs.getString("id"));
+					UUID semesterId = UUID.fromString(
+						rs.getString("semester_id")
+					);
+					if (!semesterIndex.containsKey(semesterId)) {
+						continue;
+					}
+					String name = rs.getString("name");
+					String adviser = rs.getString("adviser_username");
+					List<String> students = enrollmentIndex.getOrDefault(
+						id,
+						List.of()
+					);
+					sections.add(
+						ClassSection.restore(
+							id,
+							semesterId,
+							name,
+							adviser,
+							students
+						)
+					);
+				}
+			}
+		} catch (SQLException e) {
+			throw new IllegalStateException("Unable to load class sections", e);
+		}
+		return sections;
 	}
 
 	public List<Schedule> loadSchedules() {
@@ -494,30 +596,25 @@ public final class Database {
 		return entry;
 	}
 
-	public void saveUsers(List<User> users) {
-		persistAll(users, loadRooms(), loadSchedules());
-	}
-
-	public void saveRooms(List<Room> rooms) {
-		persistAll(loadUsers(), rooms, loadSchedules());
-	}
-
-	public void saveSchedules(List<Schedule> schedules) {
-		persistAll(loadUsers(), loadRooms(), schedules);
-	}
-
 	public void persistAll(
 		List<User> users,
 		List<Room> rooms,
-		List<Schedule> schedules
+		List<Schedule> schedules,
+		List<Semester> semesters,
+		List<ClassSection> classSections
 	) {
 		Objects.requireNonNull(users, "users");
 		Objects.requireNonNull(rooms, "rooms");
 		Objects.requireNonNull(schedules, "schedules");
+		Objects.requireNonNull(semesters, "semesters");
+		Objects.requireNonNull(classSections, "classSections");
 		try (Connection conn = getConnection()) {
 			enableForeignKeys(conn);
 			conn.setAutoCommit(false);
 			try {
+				clearTable(conn, "class_section_students");
+				clearTable(conn, "class_sections");
+				clearTable(conn, "semesters");
 				clearTable(conn, "schedule_skipped_dates");
 				clearTable(conn, "schedule_attendees");
 				clearTable(conn, "schedules");
@@ -525,9 +622,12 @@ public final class Database {
 				clearTable(conn, "users");
 				insertUsers(conn, users);
 				insertRooms(conn, rooms);
+				insertSemesters(conn, semesters);
 				insertSchedules(conn, schedules);
 				insertScheduleAttendees(conn, schedules);
 				insertScheduleSkippedDates(conn, schedules);
+				insertClassSections(conn, classSections);
+				insertClassSectionStudents(conn, classSections);
 				conn.commit();
 			} catch (SQLException e) {
 				rollbackQuietly(conn);
@@ -578,6 +678,16 @@ public final class Database {
 				"name TEXT PRIMARY KEY," +
 				"capacity INTEGER NOT NULL," +
 				"description TEXT NOT NULL" +
+				")"
+			);
+			stmt.executeUpdate(
+				"CREATE TABLE IF NOT EXISTS semesters (" +
+				"id TEXT PRIMARY KEY," +
+				"code TEXT NOT NULL UNIQUE," +
+				"name TEXT NOT NULL," +
+				"start_date TEXT NOT NULL," +
+				"end_date TEXT NOT NULL," +
+				"status TEXT NOT NULL" +
 				")"
 			);
 			stmt.executeUpdate(
@@ -634,11 +744,118 @@ public final class Database {
 				"FOREIGN KEY(schedule_id) REFERENCES schedules(id) ON DELETE CASCADE" +
 				")"
 			);
+			stmt.executeUpdate(
+				"CREATE TABLE IF NOT EXISTS class_sections (" +
+				"id TEXT PRIMARY KEY," +
+				"semester_id TEXT NOT NULL," +
+				"name TEXT NOT NULL," +
+				"adviser_username TEXT NOT NULL," +
+				"FOREIGN KEY(semester_id) REFERENCES semesters(id) ON DELETE CASCADE," +
+				"FOREIGN KEY(adviser_username) REFERENCES users(username) ON DELETE CASCADE" +
+				")"
+			);
+			stmt.executeUpdate(
+				"CREATE TABLE IF NOT EXISTS class_section_students (" +
+				"section_id TEXT NOT NULL," +
+				"student_username TEXT NOT NULL," +
+				"PRIMARY KEY (section_id, student_username)," +
+				"FOREIGN KEY(section_id) REFERENCES class_sections(id) ON DELETE CASCADE," +
+				"FOREIGN KEY(student_username) REFERENCES users(username) ON DELETE CASCADE" +
+				")"
+			);
+			ensureSimpleClassSectionSchema(conn);
 		} catch (SQLException e) {
 			throw new IllegalStateException(
 				"Unable to initialize database schema",
 				e
 			);
+		}
+	}
+
+	private void ensureSimpleClassSectionSchema(Connection conn)
+		throws SQLException {
+		boolean requiresMigration = false;
+		boolean hasNameColumn = false;
+		try (
+			Statement stmt = conn.createStatement();
+			ResultSet rs = stmt.executeQuery(
+				"PRAGMA table_info(class_sections)"
+			)
+		) {
+			while (rs.next()) {
+				String columnName = rs.getString("name");
+				if ("name".equalsIgnoreCase(columnName)) {
+					hasNameColumn = true;
+				}
+				if (
+					"code".equalsIgnoreCase(columnName) ||
+					"title".equalsIgnoreCase(columnName) ||
+					"room_name".equalsIgnoreCase(columnName)
+				) {
+					requiresMigration = true;
+				}
+			}
+		}
+		if (!requiresMigration && hasNameColumn) {
+			return;
+		}
+		boolean originalAutoCommit = conn.getAutoCommit();
+		conn.setAutoCommit(false);
+		disableForeignKeys(conn);
+		try (Statement stmt = conn.createStatement()) {
+			stmt.executeUpdate(
+				"ALTER TABLE class_sections RENAME TO class_sections_legacy"
+			);
+			stmt.executeUpdate(
+				"CREATE TABLE class_sections (" +
+				"id TEXT PRIMARY KEY," +
+				"semester_id TEXT NOT NULL," +
+				"name TEXT NOT NULL," +
+				"adviser_username TEXT NOT NULL," +
+				"FOREIGN KEY(semester_id) REFERENCES semesters(id) ON DELETE CASCADE," +
+				"FOREIGN KEY(adviser_username) REFERENCES users(username) ON DELETE CASCADE" +
+				")"
+			);
+			stmt.executeUpdate(
+				"INSERT INTO class_sections (" +
+				"id, semester_id, name, adviser_username" +
+				") SELECT " +
+				"id, semester_id, COALESCE(NULLIF(title, ''), code), teacher_username " +
+				"FROM class_sections_legacy"
+			);
+			stmt.executeUpdate("DROP TABLE class_sections_legacy");
+			stmt.executeUpdate(
+				"ALTER TABLE class_section_students RENAME TO class_section_students_legacy"
+			);
+			stmt.executeUpdate(
+				"CREATE TABLE class_section_students (" +
+				"section_id TEXT NOT NULL," +
+				"student_username TEXT NOT NULL," +
+				"PRIMARY KEY (section_id, student_username)," +
+				"FOREIGN KEY(section_id) REFERENCES class_sections(id) ON DELETE CASCADE," +
+				"FOREIGN KEY(student_username) REFERENCES users(username) ON DELETE CASCADE" +
+				")"
+			);
+			stmt.executeUpdate(
+				"INSERT INTO class_section_students (section_id, student_username) " +
+				"SELECT section_id, student_username " +
+				"FROM class_section_students_legacy " +
+				"WHERE status IS NULL OR UPPER(status) != 'DROPPED'"
+			);
+			stmt.executeUpdate("DROP TABLE class_section_students_legacy");
+			conn.commit();
+		} catch (SQLException ex) {
+			conn.rollback();
+			throw ex;
+		} finally {
+			conn.setAutoCommit(originalAutoCommit);
+			enableForeignKeys(conn);
+		}
+	}
+
+	private void disableForeignKeys(Connection conn) throws SQLException {
+		try (Statement pragma = conn.createStatement()) {
+			pragma.execute("PRAGMA foreign_keys = OFF");
 		}
 	}
 
@@ -700,6 +917,24 @@ public final class Database {
 				ps.setString(1, room.getName());
 				ps.setInt(2, room.getCapacity());
 				ps.setString(3, room.getDescription());
+				ps.addBatch();
+			}
+			ps.executeBatch();
+		}
+	}
+
+	private void insertSemesters(Connection conn, List<Semester> semesters)
+		throws SQLException {
+		String sql =
+			"INSERT INTO semesters (id, code, name, start_date, end_date, status) VALUES (?, ?, ?, ?, ?, ?)";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			for (Semester semester : semesters) {
+				ps.setString(1, semester.getId().toString());
+				ps.setString(2, semester.getCode());
+				ps.setString(3, semester.getName());
+				ps.setString(4, semester.getStartDate().toString());
+				ps.setString(5, semester.getEndDate().toString());
+				ps.setString(6, semester.getStatus().name());
 				ps.addBatch();
 			}
 			ps.executeBatch();
@@ -768,6 +1003,26 @@ public final class Database {
 		}
 	}
 
+	private void insertClassSections(
+		Connection conn,
+		List<ClassSection> classSections
+	) throws SQLException {
+		String sql =
+			"INSERT INTO class_sections (" +
+			"id, semester_id, name, adviser_username" +
+			") VALUES (?, ?, ?, ?)";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			for (ClassSection section : classSections) {
+				ps.setString(1, section.getId().toString());
+				ps.setString(2, section.getSemesterId().toString());
+				ps.setString(3, section.getName());
+				ps.setString(4, section.getAdviserUsername());
+				ps.addBatch();
+			}
+			ps.executeBatch();
+		}
+	}
+
 	private void insertScheduleAttendees(
 		Connection conn,
 		List<Schedule> schedules
@@ -813,12 +1068,29 @@ public final class Database {
 		}
 	}
 
+	private void insertClassSectionStudents(
+		Connection conn,
+		List<ClassSection> classSections
+	) throws SQLException {
+		String sql =
+			"INSERT INTO class_section_students (section_id, student_username) VALUES (?, ?)";
+		try (PreparedStatement ps = conn.prepareStatement(sql)) {
+			for (ClassSection section : classSections) {
+				for (String student : section.getStudents()) {
+					ps.setString(1, section.getId().toString());
+					ps.setString(2, student);
+					ps.addBatch();
+				}
+			}
+			ps.executeBatch();
+		}
+	}
+
 	private User instantiateUser(Role role, String username, String password) {
 		return switch (role) {
 			case ADMIN -> new Admin(username, password);
-			case SCHEDULER -> new Scheduler(username, password);
-			case MEMBER -> new Member(username, password);
-			case GUEST -> new Guest(username, password);
+			case TEACHER -> new Teacher(username, password);
+			case STUDENT -> new Student(username, password);
 		};
 	}
 

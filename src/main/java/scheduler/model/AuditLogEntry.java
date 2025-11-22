@@ -21,6 +21,8 @@ public final class AuditLogEntry implements Serializable {
 		BOOKING,
 		SCHEDULE,
 		USER,
+		SEMESTER,
+		CLASS_SECTION,
 	}
 
 	private final long id;

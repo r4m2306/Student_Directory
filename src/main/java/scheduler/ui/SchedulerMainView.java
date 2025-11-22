@@ -18,8 +18,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -75,14 +75,16 @@ import javafx.stage.Stage;
 import scheduler.Role;
 import scheduler.model.AttendanceSnapshot;
 import scheduler.model.AuditLogEntry;
+import scheduler.model.ClassSection;
 import scheduler.model.ConflictResolutionSuggestion;
+import scheduler.model.RecurrenceRule;
+import scheduler.model.RecurrenceRule.WeekOfMonth;
+import scheduler.model.RecurrenceRule.WeekdayInMonth;
 import scheduler.model.Room;
 import scheduler.model.RoomUsageSnapshot;
 import scheduler.model.Schedule;
 import scheduler.model.Schedule.AttendanceStatus;
-import scheduler.model.RecurrenceRule;
-import scheduler.model.RecurrenceRule.WeekOfMonth;
-import scheduler.model.RecurrenceRule.WeekdayInMonth;
+import scheduler.model.Semester;
 import scheduler.model.TimeSlot;
 import scheduler.notification.NotificationMessage;
 import scheduler.service.DashboardMetrics;
@@ -107,11 +109,11 @@ public final class SchedulerMainView {
 		DateTimeFormatter.ofPattern("EEE, MMM d yyyy");
 	private static final double SIDEBAR_WIDTH = 220.0;
 
-
 	private enum ViewSection {
 		OVERVIEW,
 		ROOMS,
 		SCHEDULES,
+		ACADEMICS,
 		TIMETABLE,
 		USERS,
 		NOTIFICATIONS,
@@ -141,6 +143,9 @@ public final class SchedulerMainView {
 	private TableView<RoomUsageSnapshot> usageTable;
 	private TableView<RoomUsageSnapshot.ScheduleSlice> usageDetailTable;
 	private ListView<String> usageAlertList;
+	private TableView<Semester> semesterTable;
+	private TableView<ClassSection> classSectionTable;
+	private TableView<String> sectionRosterTable;
 
 	private final ObservableList<Room> roomItems =
 		FXCollections.observableArrayList();
@@ -168,6 +173,12 @@ public final class SchedulerMainView {
 	private final ObservableList<
 		DashboardMetrics.PendingApproval
 	> dashboardPendingItems = FXCollections.observableArrayList();
+	private final ObservableList<Semester> semesterItems =
+		FXCollections.observableArrayList();
+	private final ObservableList<ClassSection> classSectionItems =
+		FXCollections.observableArrayList();
+	private final ObservableList<String> sectionRosterItems =
+		FXCollections.observableArrayList();
 
 	private Label statusLabel;
 	private Label scheduleAuditPlaceholder;
@@ -177,6 +188,10 @@ public final class SchedulerMainView {
 	private Label usageSummaryLabel;
 	private Label usageDetailPlaceholder;
 	private Label usageAlertPlaceholder;
+	private Label semesterPlaceholder;
+	private Label classSectionPlaceholder;
+	private Label sectionRosterPlaceholder;
+	private Label classSectionDetailsLabel;
 	private Button bulkCancelButton;
 	private Button inviteAttendeesButton;
 	private Button remindAttendeesButton;
@@ -198,6 +213,10 @@ public final class SchedulerMainView {
 	private Label dashboardTodayCreatedLabel;
 	private Label dashboardCapacityLabel;
 	private Label dashboardUtilizationDetailLabel;
+	private Label dashboardSectionTotalLabel;
+	private Label dashboardSectionActiveLabel;
+	private Label dashboardSectionDraftLabel;
+	private Label dashboardSectionArchivedLabel;
 	private ListView<Schedule> dashboardUpcomingList;
 	private ListView<DashboardMetrics.PendingApproval> dashboardPendingList;
 	private Label dashboardUpcomingPlaceholder;
@@ -205,6 +224,7 @@ public final class SchedulerMainView {
 	private PieChart utilizationPieChart;
 	private PieChart.Data dashboardBookedSlice;
 	private PieChart.Data dashboardIdleSlice;
+	private UUID classSectionFilterSemesterId;
 
 	public SchedulerMainView(
 		SchedulerSystem schedulerSystem,
@@ -249,7 +269,11 @@ public final class SchedulerMainView {
 		statusLabel = new Label("Ready");
 		statusLabel.setPadding(new Insets(12, 24, 12, 24));
 		statusLabel.setStyle(
-			"-fx-text-fill: " + UIStyles.COLOR_TEXT + "; -fx-background-color: " + UIStyles.COLOR_SECONDARY + "; -fx-font-size: 12px;"
+			"-fx-text-fill: " +
+			UIStyles.COLOR_TEXT +
+			"; -fx-background-color: " +
+			UIStyles.COLOR_SECONDARY +
+			"; -fx-font-size: 12px;"
 		);
 		statusLabel.setMaxWidth(Double.MAX_VALUE);
 		statusLabel.setAlignment(Pos.CENTER_LEFT);
@@ -266,7 +290,9 @@ public final class SchedulerMainView {
 		sidebar.setMaxWidth(SIDEBAR_WIDTH);
 		sidebar.setPadding(new Insets(24, 24, 24, 24));
 		sidebar.setSpacing(24);
-		sidebar.setStyle("-fx-background-color: " + UIStyles.COLOR_PRIMARY + ";");
+		sidebar.setStyle(
+			"-fx-background-color: " + UIStyles.COLOR_PRIMARY + ";"
+		);
 
 		HBox logoRow = new HBox();
 		logoRow.setAlignment(Pos.TOP_LEFT);
@@ -291,11 +317,11 @@ public final class SchedulerMainView {
 			.add(createNavButton("Schedules", ViewSection.SCHEDULES));
 		navContainer
 			.getChildren()
+			.add(createNavButton("Academics", ViewSection.ACADEMICS));
+		navContainer
+			.getChildren()
 			.add(createNavButton("Timetable", ViewSection.TIMETABLE));
-		if (
-			currentUser.getRole().canManageUsers() ||
-			currentUser.getRole() == Role.SCHEDULER
-		) {
+		if (currentUser.getRole().canManageUsers()) {
 			navContainer
 				.getChildren()
 				.add(createNavButton("Users", ViewSection.USERS));
@@ -337,7 +363,9 @@ public final class SchedulerMainView {
 		if (avatarView == null) {
 			Region placeholder = new Region();
 			placeholder.setPrefSize(36, 36);
-			placeholder.setStyle("-fx-background-color: " + UIStyles.COLOR_PRIMARY_HOVER + ";");
+			placeholder.setStyle(
+				"-fx-background-color: " + UIStyles.COLOR_PRIMARY_HOVER + ";"
+			);
 			container.getChildren().add(placeholder);
 		} else {
 			avatarView.setFitHeight(36);
@@ -347,7 +375,9 @@ public final class SchedulerMainView {
 
 		Label usernameLabel = new Label(currentUser.getUsername());
 		usernameLabel.setStyle(
-			"-fx-text-fill: " + UIStyles.COLOR_ON_PRIMARY + "; -fx-font-size: 13px; -fx-font-weight: bold;"
+			"-fx-text-fill: " +
+			UIStyles.COLOR_ON_PRIMARY +
+			"; -fx-font-size: 13px; -fx-font-weight: bold;"
 		);
 		container.getChildren().add(usernameLabel);
 		container.setCursor(Cursor.HAND);
@@ -413,6 +443,7 @@ public final class SchedulerMainView {
 				case OVERVIEW -> buildDashboardView();
 				case ROOMS -> buildRoomsView();
 				case SCHEDULES -> buildSchedulesView();
+				case ACADEMICS -> buildAcademicsView();
 				case TIMETABLE -> buildUsageView();
 				case USERS -> buildUsersView();
 				case NOTIFICATIONS -> buildNotificationsView();
@@ -430,6 +461,7 @@ public final class SchedulerMainView {
 			case OVERVIEW -> refreshDashboardMetrics();
 			case ROOMS -> refreshRooms();
 			case SCHEDULES -> refreshSchedules();
+			case ACADEMICS -> refreshSemesters();
 			case TIMETABLE -> rerunUsageAnalysis();
 			case USERS -> refreshUsers();
 			case NOTIFICATIONS -> refreshNotifications();
@@ -527,8 +559,9 @@ public final class SchedulerMainView {
 							"Current vs total capacity"
 						)
 					);
+				statRow.getChildren().add(createSectionStatsCard());
 			}
-			case SCHEDULER -> {
+			case TEACHER -> {
 				statRow
 					.getChildren()
 					.add(
@@ -565,9 +598,10 @@ public final class SchedulerMainView {
 							"Current vs total capacity"
 						)
 					);
+				statRow.getChildren().add(createSectionStatsCard());
 			}
-			case MEMBER, GUEST -> {
-				// Members and guests keep the base cards only.
+			case STUDENT -> {
+				// Students keep the base cards only.
 			}
 		}
 		root.getChildren().add(statRow);
@@ -705,15 +739,15 @@ public final class SchedulerMainView {
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshRooms());
-        UIStyles.styleSecondaryButton(refresh);
+		UIStyles.styleSecondaryButton(refresh);
 
 		Button add = new Button("Add Room");
 		add.setOnAction(event -> showRoomDialog(null));
-        UIStyles.stylePrimaryButton(add);
+		UIStyles.stylePrimaryButton(add);
 
 		Button edit = new Button("Edit Room");
 		edit.setOnAction(event -> {
-					UIStyles.styleSecondaryButton(edit);
+			UIStyles.styleSecondaryButton(edit);
 			Room selected = roomTable.getSelectionModel().getSelectedItem();
 			if (selected != null) {
 				showRoomDialog(selected);
@@ -722,7 +756,7 @@ public final class SchedulerMainView {
 
 		Button delete = new Button("Delete Room");
 		delete.setOnAction(event -> {
-					UIStyles.styleSecondaryButton(delete);
+			UIStyles.styleSecondaryButton(delete);
 			Room selected = roomTable.getSelectionModel().getSelectedItem();
 			if (selected != null) {
 				confirmDeleteRoom(selected);
@@ -895,11 +929,11 @@ public final class SchedulerMainView {
 		refreshAttendeesButton.setOnAction(event ->
 			loadAttendees(scheduleTable.getSelectionModel().getSelectedItem())
 		);
-        UIStyles.styleSecondaryButton(refreshAttendeesButton);
+		UIStyles.styleSecondaryButton(refreshAttendeesButton);
 
 		inviteAttendeesButton = new Button("Invite Attendees");
 		inviteAttendeesButton.setOnAction(event -> {
-					UIStyles.stylePrimaryButton(inviteAttendeesButton);
+			UIStyles.stylePrimaryButton(inviteAttendeesButton);
 			Schedule selected = scheduleTable
 				.getSelectionModel()
 				.getSelectedItem();
@@ -909,7 +943,7 @@ public final class SchedulerMainView {
 		});
 
 		acceptInviteButton = new Button("RSVP Accept");
-				UIStyles.styleSecondaryButton(acceptInviteButton);
+		UIStyles.styleSecondaryButton(acceptInviteButton);
 		acceptInviteButton.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -920,7 +954,7 @@ public final class SchedulerMainView {
 		});
 
 		declineInviteButton = new Button("RSVP Decline");
-				UIStyles.styleSecondaryButton(declineInviteButton);
+		UIStyles.styleSecondaryButton(declineInviteButton);
 		declineInviteButton.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -931,7 +965,7 @@ public final class SchedulerMainView {
 		});
 
 		remindAttendeesButton = new Button("Send Reminder");
-				UIStyles.styleSecondaryButton(remindAttendeesButton);
+		UIStyles.styleSecondaryButton(remindAttendeesButton);
 		remindAttendeesButton.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -1033,14 +1067,14 @@ public final class SchedulerMainView {
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshSchedules());
-        UIStyles.styleSecondaryButton(refresh);
+		UIStyles.styleSecondaryButton(refresh);
 
 		Button add = new Button("Create Schedule");
 		add.setOnAction(event -> showScheduleDialog(null));
-        UIStyles.stylePrimaryButton(add);
+		UIStyles.stylePrimaryButton(add);
 
 		Button edit = new Button("Update Schedule");
-				UIStyles.styleSecondaryButton(edit);
+		UIStyles.styleSecondaryButton(edit);
 		edit.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -1051,7 +1085,7 @@ public final class SchedulerMainView {
 		});
 
 		Button delete = new Button("Cancel Schedule");
-				UIStyles.styleSecondaryButton(delete);
+		UIStyles.styleSecondaryButton(delete);
 		delete.setOnAction(event -> {
 			Schedule selected = scheduleTable
 				.getSelectionModel()
@@ -1079,13 +1113,16 @@ public final class SchedulerMainView {
 
 		Button importButton = new Button("Import Schedules");
 		importButton.setOnAction(event -> handleImport());
-		importButton.setDisable(currentUser.getRole() == Role.GUEST);
+		boolean canManageBookings = currentUser
+			.getRole()
+			.canManageAllBookings();
+		importButton.setDisable(!canManageBookings);
 		UIStyles.styleSecondaryButton(importButton);
 
-		boolean canCreate = currentUser.getRole() != Role.GUEST;
+		boolean canCreate = canManageBookings;
 		add.setDisable(!canCreate);
 
-		boolean canModify = currentUser.getRole() != Role.GUEST;
+		boolean canModify = canManageBookings;
 		if (canModify) {
 			edit
 				.disableProperty()
@@ -1154,6 +1191,334 @@ public final class SchedulerMainView {
 
 		ScrollPane scroller = UIStyles.wrapInScroll(content);
 		updateBulkActions();
+		return scroller;
+	}
+
+	private Parent buildAcademicsView() {
+		boolean canManage = currentUser.getRole().canManageRooms();
+		semesterTable = new TableView<>();
+		semesterTable.setItems(semesterItems);
+		semesterTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+		TableColumn<Semester, String> semesterCodeCol = new TableColumn<>(
+			"Code"
+		);
+		semesterCodeCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getCode()
+			)
+		);
+		TableColumn<Semester, String> semesterNameCol = new TableColumn<>(
+			"Name"
+		);
+		semesterNameCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getName()
+			)
+		);
+		TableColumn<Semester, String> semesterWindowCol = new TableColumn<>(
+			"Window"
+		);
+		semesterWindowCol.setCellValueFactory(data -> {
+			Semester semester = data.getValue();
+			String text =
+				semester.getStartDate().format(DISPLAY_DATE_FORMAT) +
+				" -> " +
+				semester.getEndDate().format(DISPLAY_DATE_FORMAT);
+			return new javafx.beans.property.SimpleStringProperty(text);
+		});
+		TableColumn<Semester, String> semesterStatusCol = new TableColumn<>(
+			"Status"
+		);
+		semesterStatusCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getStatus().name()
+			)
+		);
+		semesterTable
+			.getColumns()
+			.setAll(
+				List.of(
+					semesterCodeCol,
+					semesterNameCol,
+					semesterWindowCol,
+					semesterStatusCol
+				)
+			);
+		semesterTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
+		semesterPlaceholder = new Label("No semesters defined yet.");
+		semesterTable.setPlaceholder(semesterPlaceholder);
+		semesterTable
+			.getSelectionModel()
+			.selectedItemProperty()
+			.addListener((obs, oldSelection, newSelection) -> {
+				classSectionFilterSemesterId = newSelection == null
+					? null
+					: newSelection.getId();
+				refreshClassSections();
+			});
+
+		Button refreshSemestersButton = new Button("Refresh");
+		refreshSemestersButton.setOnAction(event -> refreshSemesters());
+		UIStyles.styleSecondaryButton(refreshSemestersButton);
+		Button addSemesterButton = new Button("Add Semester");
+		addSemesterButton.setOnAction(event -> showSemesterDialog(null));
+		UIStyles.stylePrimaryButton(addSemesterButton);
+		Button editSemesterButton = new Button("Edit Semester");
+		editSemesterButton.setOnAction(event -> {
+			Semester selected = semesterTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				showSemesterDialog(selected);
+			}
+		});
+		UIStyles.styleSecondaryButton(editSemesterButton);
+		Button deleteSemesterButton = new Button("Delete Semester");
+		deleteSemesterButton.setOnAction(event -> {
+			Semester selected = semesterTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				confirmDeleteSemester(selected);
+			}
+		});
+		UIStyles.styleSecondaryButton(deleteSemesterButton);
+		addSemesterButton.setDisable(!canManage);
+		if (canManage) {
+			editSemesterButton
+				.disableProperty()
+				.bind(
+					semesterTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
+			deleteSemesterButton
+				.disableProperty()
+				.bind(
+					semesterTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
+		} else {
+			editSemesterButton.setDisable(true);
+			deleteSemesterButton.setDisable(true);
+		}
+		HBox semesterActions = UIStyles.createActionRow(
+			refreshSemestersButton,
+			addSemesterButton,
+			editSemesterButton,
+			deleteSemesterButton
+		);
+		VBox.setVgrow(semesterTable, Priority.ALWAYS);
+		VBox semestersCard = UIStyles.createCard(
+			"Semesters",
+			semesterTable,
+			semesterActions
+		);
+
+		classSectionTable = new TableView<>();
+		classSectionTable.setItems(classSectionItems);
+		classSectionTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+		TableColumn<ClassSection, String> sectionNameCol = new TableColumn<>(
+			"Name"
+		);
+		sectionNameCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getName()
+			)
+		);
+		TableColumn<ClassSection, String> sectionAdviserCol = new TableColumn<>(
+			"Adviser"
+		);
+		sectionAdviserCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				data.getValue().getAdviserUsername()
+			)
+		);
+		TableColumn<ClassSection, String> sectionSemesterCol =
+			new TableColumn<>("Semester");
+		sectionSemesterCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(
+				resolveSemesterName(data.getValue().getSemesterId())
+			)
+		);
+		TableColumn<ClassSection, Integer> sectionStudentCountCol =
+			new TableColumn<>("Students");
+		sectionStudentCountCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleIntegerProperty(
+				data.getValue().studentCount()
+			).asObject()
+		);
+		classSectionTable
+			.getColumns()
+			.setAll(
+				List.of(
+					sectionNameCol,
+					sectionAdviserCol,
+					sectionSemesterCol,
+					sectionStudentCountCol
+				)
+			);
+		classSectionTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
+		classSectionPlaceholder = new Label("No class sections yet.");
+		classSectionTable.setPlaceholder(classSectionPlaceholder);
+		classSectionTable
+			.getSelectionModel()
+			.selectedItemProperty()
+			.addListener((obs, oldSelection, newSelection) ->
+				populateSectionDetails(newSelection)
+			);
+		classSectionDetailsLabel = new Label(
+			"Select a class section to view roster details."
+		);
+		classSectionDetailsLabel.setWrapText(true);
+		Button refreshSectionsButton = new Button("Refresh");
+		refreshSectionsButton.setOnAction(event -> refreshClassSections());
+		UIStyles.styleSecondaryButton(refreshSectionsButton);
+		Button addSectionButton = new Button("Add Section");
+		addSectionButton.setOnAction(event -> showClassSectionDialog(null));
+		UIStyles.stylePrimaryButton(addSectionButton);
+		Button editSectionButton = new Button("Edit Section");
+		editSectionButton.setOnAction(event -> {
+			ClassSection selected = classSectionTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				showClassSectionDialog(selected);
+			}
+		});
+		UIStyles.styleSecondaryButton(editSectionButton);
+		Button deleteSectionButton = new Button("Delete Section");
+		deleteSectionButton.setOnAction(event -> {
+			ClassSection selected = classSectionTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				confirmDeleteClassSection(selected);
+			}
+		});
+		UIStyles.styleSecondaryButton(deleteSectionButton);
+		addSectionButton.setDisable(!canManage);
+		if (canManage) {
+			editSectionButton
+				.disableProperty()
+				.bind(
+					classSectionTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
+			deleteSectionButton
+				.disableProperty()
+				.bind(
+					classSectionTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
+		} else {
+			editSectionButton.setDisable(true);
+			deleteSectionButton.setDisable(true);
+		}
+		HBox sectionActions = UIStyles.createActionRow(
+			refreshSectionsButton,
+			addSectionButton,
+			editSectionButton,
+			deleteSectionButton
+		);
+		VBox.setVgrow(classSectionTable, Priority.ALWAYS);
+		VBox sectionsCard = UIStyles.createCard(
+			"Class Sections",
+			classSectionTable,
+			classSectionDetailsLabel,
+			sectionActions
+		);
+
+		sectionRosterTable = new TableView<>();
+		sectionRosterTable.setItems(sectionRosterItems);
+		sectionRosterTable.setColumnResizePolicy(
+			TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+		);
+		TableColumn<String, String> rosterUsernameCol = new TableColumn<>(
+			"Student"
+		);
+		rosterUsernameCol.setCellValueFactory(data ->
+			new javafx.beans.property.SimpleStringProperty(data.getValue())
+		);
+		sectionRosterTable.getColumns().setAll(List.of(rosterUsernameCol));
+		sectionRosterTable.setStyle(
+			"-fx-background-color: transparent; -fx-border-color: transparent;"
+		);
+		sectionRosterPlaceholder = new Label(
+			"Select a class section to view the roster."
+		);
+		sectionRosterTable.setPlaceholder(sectionRosterPlaceholder);
+		Button refreshRosterButton = new Button("Refresh Roster");
+		refreshRosterButton.setOnAction(event -> refreshClassSections());
+		UIStyles.styleSecondaryButton(refreshRosterButton);
+		Button enrollStudentButton = new Button("Enroll Student");
+		enrollStudentButton.setOnAction(event -> {
+			ClassSection selected = classSectionTable
+				.getSelectionModel()
+				.getSelectedItem();
+			if (selected != null) {
+				showEnrollStudentDialog(selected);
+			}
+		});
+		UIStyles.stylePrimaryButton(enrollStudentButton);
+		Button dropStudentButton = new Button("Remove Student");
+		dropStudentButton.setOnAction(event -> handleRemoveSelectedStudent());
+		UIStyles.styleSecondaryButton(dropStudentButton);
+		Button joinSectionButton = new Button("Join Myself");
+		joinSectionButton.setOnAction(event -> handleSelfEnrollment());
+		UIStyles.styleSecondaryButton(joinSectionButton);
+		Button leaveSectionButton = new Button("Leave Section");
+		leaveSectionButton.setOnAction(event -> handleSelfRemoval());
+		UIStyles.styleSecondaryButton(leaveSectionButton);
+		boolean canModifyRoster = currentUser.getRole().canManageRooms();
+		enrollStudentButton.setDisable(!canModifyRoster);
+		if (!canModifyRoster) {
+			dropStudentButton.setDisable(true);
+		} else {
+			dropStudentButton
+				.disableProperty()
+				.bind(
+					sectionRosterTable
+						.getSelectionModel()
+						.selectedItemProperty()
+						.isNull()
+				);
+		}
+		HBox enrollmentActions = UIStyles.createActionRow(
+			refreshRosterButton,
+			enrollStudentButton,
+			dropStudentButton,
+			joinSectionButton,
+			leaveSectionButton
+		);
+		VBox.setVgrow(sectionRosterTable, Priority.ALWAYS);
+		VBox enrollmentsCard = UIStyles.createCard(
+			"Roster",
+			sectionRosterTable,
+			enrollmentActions
+		);
+
+		VBox content = UIStyles.createPageContainer(
+			semestersCard,
+			sectionsCard,
+			enrollmentsCard
+		);
+		ScrollPane scroller = UIStyles.wrapInScroll(content);
 		return scroller;
 	}
 
@@ -1456,9 +1821,7 @@ public final class SchedulerMainView {
 	}
 
 	private Parent buildUsersView() {
-		boolean canView =
-			currentUser.getRole().canManageUsers() ||
-			currentUser.getRole() == Role.SCHEDULER;
+		boolean canView = currentUser.getRole().canManageUsers();
 		if (!canView) {
 			return null;
 		}
@@ -1579,15 +1942,15 @@ public final class SchedulerMainView {
 
 		Button refresh = new Button("Refresh");
 		refresh.setOnAction(event -> refreshUsers());
-        UIStyles.styleSecondaryButton(refresh);
+		UIStyles.styleSecondaryButton(refresh);
 
 		Button add = new Button("Create User");
 		add.setOnAction(event -> showUserDialog());
-        UIStyles.stylePrimaryButton(add);
+		UIStyles.stylePrimaryButton(add);
 
 		Button changeRole = new Button("Change Role");
 		changeRole.setOnAction(event -> {
-					UIStyles.styleSecondaryButton(changeRole);
+			UIStyles.styleSecondaryButton(changeRole);
 			User selected = userTable.getSelectionModel().getSelectedItem();
 			if (selected != null) {
 				showRoleChangeDialog(selected);
@@ -1596,7 +1959,7 @@ public final class SchedulerMainView {
 
 		Button delete = new Button("Delete User");
 		delete.setOnAction(event -> {
-					UIStyles.styleSecondaryButton(delete);
+			UIStyles.styleSecondaryButton(delete);
 			User selected = userTable.getSelectionModel().getSelectedItem();
 			if (selected != null) {
 				confirmDeleteUser(selected);
@@ -1681,7 +2044,7 @@ public final class SchedulerMainView {
 
 		Button markAllRead = new Button("Mark All Read");
 		markAllRead.setOnAction(event -> {
-					UIStyles.styleSecondaryButton(markAllRead);
+			UIStyles.styleSecondaryButton(markAllRead);
 			if (currentUser != null) {
 				schedulerSystem.clearNotifications(currentUser);
 				refreshNotifications();
@@ -1760,6 +2123,167 @@ public final class SchedulerMainView {
 		}
 	}
 
+	private void refreshSemesters() {
+		if (schedulerSystem == null || currentUser == null) {
+			return;
+		}
+		try {
+			List<Semester> semesters = schedulerSystem.listSemesters(
+				currentUser
+			);
+			UUID desiredSelection = classSectionFilterSemesterId;
+			if (semesterTable != null) {
+				Semester currentSelection = semesterTable
+					.getSelectionModel()
+					.getSelectedItem();
+				if (currentSelection != null) {
+					desiredSelection = currentSelection.getId();
+				}
+			}
+			semesterItems.setAll(semesters);
+			if (semesterTable != null) {
+				if (semesters.isEmpty()) {
+					semesterTable.getSelectionModel().clearSelection();
+					classSectionFilterSemesterId = null;
+					if (semesterPlaceholder != null) {
+						semesterPlaceholder.setText(
+							"No semesters defined yet."
+						);
+					}
+				} else {
+					Semester toSelect = null;
+					if (desiredSelection != null) {
+						for (Semester semester : semesters) {
+							if (semester.getId().equals(desiredSelection)) {
+								toSelect = semester;
+								break;
+							}
+						}
+					}
+					if (toSelect == null) {
+						toSelect = semesters.get(0);
+					}
+					semesterTable.getSelectionModel().select(toSelect);
+					semesterTable.scrollTo(toSelect);
+					classSectionFilterSemesterId = toSelect.getId();
+				}
+			} else if (
+				classSectionFilterSemesterId == null && !semesters.isEmpty()
+			) {
+				classSectionFilterSemesterId = semesters.get(0).getId();
+			}
+		} catch (RuntimeException ex) {
+			LOG.debug("Unable to load semesters: %s", ex.getMessage());
+			if (semesterPlaceholder != null) {
+				semesterPlaceholder.setText("Unable to load semesters.");
+			}
+		}
+		refreshClassSections();
+	}
+
+	private void refreshClassSections() {
+		if (schedulerSystem == null || currentUser == null) {
+			return;
+		}
+		UUID filterId = classSectionFilterSemesterId;
+		try {
+			List<ClassSection> sections = schedulerSystem.listClassSections(
+				currentUser,
+				filterId
+			);
+			UUID desiredSectionId = null;
+			if (classSectionTable != null) {
+				ClassSection selected = classSectionTable
+					.getSelectionModel()
+					.getSelectedItem();
+				if (selected != null) {
+					desiredSectionId = selected.getId();
+				}
+			}
+			classSectionItems.setAll(sections);
+			if (classSectionTable != null) {
+				if (sections.isEmpty()) {
+					classSectionTable.getSelectionModel().clearSelection();
+					if (classSectionPlaceholder != null) {
+						classSectionPlaceholder.setText(
+							filterId == null
+								? "No class sections yet."
+								: "No class sections for the selected semester."
+						);
+					}
+				} else {
+					ClassSection toSelect = null;
+					if (desiredSectionId != null) {
+						for (ClassSection section : sections) {
+							if (section.getId().equals(desiredSectionId)) {
+								toSelect = section;
+								break;
+							}
+						}
+					}
+					if (toSelect == null) {
+						toSelect = sections.get(0);
+					}
+					classSectionTable.getSelectionModel().select(toSelect);
+					classSectionTable.scrollTo(toSelect);
+				}
+			}
+			ClassSection active = classSectionTable == null
+				? null
+				: classSectionTable.getSelectionModel().getSelectedItem();
+			populateSectionDetails(active);
+		} catch (RuntimeException ex) {
+			LOG.debug("Unable to load class sections: %s", ex.getMessage());
+			classSectionItems.clear();
+			if (classSectionPlaceholder != null) {
+				classSectionPlaceholder.setText(
+					"Unable to load class sections."
+				);
+			}
+			populateSectionDetails(null);
+		}
+	}
+
+	private void populateSectionDetails(ClassSection section) {
+		if (classSectionDetailsLabel != null) {
+			if (section == null) {
+				classSectionDetailsLabel.setText(
+					"Select a class section to view roster details."
+				);
+			} else {
+				StringBuilder details = new StringBuilder();
+				details
+					.append(section.getName())
+					.append(System.lineSeparator())
+					.append("Adviser: ")
+					.append(section.getAdviserUsername())
+					.append(System.lineSeparator())
+					.append("Students: ")
+					.append(section.studentCount());
+				classSectionDetailsLabel.setText(details.toString());
+			}
+		}
+		if (section == null) {
+			sectionRosterItems.clear();
+			if (sectionRosterPlaceholder != null) {
+				sectionRosterPlaceholder.setText(
+					"Select a class section to view the roster."
+				);
+			}
+			return;
+		}
+		List<String> students = new ArrayList<>(section.getStudents());
+		students.sort(String::compareToIgnoreCase);
+		sectionRosterItems.setAll(students);
+		if (sectionRosterPlaceholder != null) {
+			sectionRosterPlaceholder.setText(
+				students.isEmpty()
+					? "No students enrolled yet."
+					: "Roster loaded."
+			);
+		}
+	}
+
 	private void refreshDashboardMetrics() {
 		if (
 			schedulerSystem == null ||
@@ -1817,6 +2341,26 @@ public final class SchedulerMainView {
 			String capacityText =
 				metrics.currentCapacity() + " / " + metrics.maxCapacity();
 			dashboardCapacityLabel.setText(capacityText);
+		}
+		if (dashboardSectionTotalLabel != null) {
+			dashboardSectionTotalLabel.setText(
+				Integer.toString(metrics.totalClassSections())
+			);
+		}
+		if (dashboardSectionActiveLabel != null) {
+			dashboardSectionActiveLabel.setText(
+				"Active: " + metrics.activeClassSections()
+			);
+		}
+		if (dashboardSectionDraftLabel != null) {
+			dashboardSectionDraftLabel.setText(
+				"Draft: " + metrics.draftClassSections()
+			);
+		}
+		if (dashboardSectionArchivedLabel != null) {
+			dashboardSectionArchivedLabel.setText(
+				"Archived: " + metrics.archivedClassSections()
+			);
 		}
 		if (dashboardUtilizationDetailLabel != null) {
 			String detail = totalMinutes <= 0
@@ -2117,6 +2661,38 @@ public final class SchedulerMainView {
 		card.setStyle(UIStyles.CARD_STYLE);
 		card.setMinWidth(220);
 		return card;
+	}
+
+	private VBox createSectionStatsCard() {
+		Label heading = new Label("Class sections");
+		heading.setStyle(
+			"-fx-text-fill: #111111; -fx-font-size: 12px; -fx-font-weight: bold;"
+		);
+		dashboardSectionTotalLabel = createMetricValueLabel();
+		dashboardSectionActiveLabel = createSectionDetailLabel("Active: --");
+		dashboardSectionDraftLabel = createSectionDetailLabel("Draft: --");
+		dashboardSectionArchivedLabel = createSectionDetailLabel(
+			"Archived: --"
+		);
+		VBox statusBox = new VBox(
+			4,
+			dashboardSectionActiveLabel,
+			dashboardSectionDraftLabel,
+			dashboardSectionArchivedLabel
+		);
+		statusBox.setFillWidth(true);
+		VBox card = new VBox(8, heading, dashboardSectionTotalLabel, statusBox);
+		card.setPadding(UIStyles.CARD_PADDING);
+		card.setStyle(UIStyles.CARD_STYLE);
+		card.setMinWidth(220);
+		return card;
+	}
+
+	private Label createSectionDetailLabel(String text) {
+		Label label = new Label(text);
+		label.setStyle(UIStyles.CARD_CAPTION_STYLE);
+		label.setWrapText(true);
+		return label;
 	}
 
 	private VBox createContentCard(String title) {
@@ -2534,6 +3110,133 @@ public final class SchedulerMainView {
 			});
 	}
 
+	private void showSemesterDialog(Semester existing) {
+		boolean creating = existing == null;
+		Dialog<ButtonType> dialog = new Dialog<>();
+		dialog.setTitle(creating ? "Add Semester" : "Edit Semester");
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(ButtonType.OK, ButtonType.CANCEL);
+
+		TextField codeField = new TextField(creating ? "" : existing.getCode());
+		codeField.setPromptText("Code");
+		TextField nameField = new TextField(creating ? "" : existing.getName());
+		nameField.setPromptText("Name");
+		DatePicker startPicker = new DatePicker(
+			creating ? LocalDate.now() : existing.getStartDate()
+		);
+		DatePicker endPicker = new DatePicker(
+			creating ? LocalDate.now().plusMonths(4) : existing.getEndDate()
+		);
+		ComboBox<Semester.Status> statusChoice = new ComboBox<>(
+			FXCollections.observableArrayList(Semester.Status.values())
+		);
+		statusChoice
+			.getSelectionModel()
+			.select(creating ? Semester.Status.PLANNED : existing.getStatus());
+
+		Label errorLabel = new Label();
+		errorLabel.setStyle("-fx-text-fill: red;");
+
+		GridPane grid = new GridPane();
+		grid.setHgap(10);
+		grid.setVgap(10);
+		grid.addRow(0, new Label("Code"), codeField);
+		grid.addRow(1, new Label("Name"), nameField);
+		grid.addRow(2, new Label("Start Date"), startPicker);
+		grid.addRow(3, new Label("End Date"), endPicker);
+		grid.addRow(4, new Label("Status"), statusChoice);
+		grid.add(errorLabel, 0, 5, 2, 1);
+		dialog.getDialogPane().setContent(grid);
+
+		Button okButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(ButtonType.OK);
+		okButton.addEventFilter(ActionEvent.ACTION, event -> {
+			try {
+				String code = codeField.getText().trim();
+				String name = nameField.getText().trim();
+				LocalDate start = Optional.ofNullable(
+					startPicker.getValue()
+				).orElseThrow(() ->
+					new IllegalArgumentException("Start date required")
+				);
+				LocalDate end = Optional.ofNullable(
+					endPicker.getValue()
+				).orElseThrow(() ->
+					new IllegalArgumentException("End date required")
+				);
+				Semester.Status status = Optional.ofNullable(
+					statusChoice.getValue()
+				).orElse(Semester.Status.PLANNED);
+				if (code.isEmpty()) {
+					throw new IllegalArgumentException("Code is required");
+				}
+				if (name.isEmpty()) {
+					throw new IllegalArgumentException("Name is required");
+				}
+				if (creating) {
+					schedulerSystem.createSemester(
+						currentUser,
+						code,
+						name,
+						start,
+						end,
+						status
+					);
+					setStatus("Created semester " + code);
+				} else {
+					schedulerSystem.updateSemester(
+						currentUser,
+						existing.getId(),
+						code,
+						name,
+						start,
+						end,
+						status
+					);
+					setStatus("Updated semester " + code);
+				}
+				errorLabel.setText("");
+				refreshSemesters();
+			} catch (RuntimeException ex) {
+				errorLabel.setText(ex.getMessage());
+				event.consume();
+			}
+		});
+
+		dialog.showAndWait();
+	}
+
+	private void confirmDeleteSemester(Semester semester) {
+		if (semester == null) {
+			return;
+		}
+		Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+		alert.setTitle("Delete Semester");
+		alert.setHeaderText("Delete semester " + semester.getCode() + "?");
+		alert.setContentText(
+			"All associated class sections must be removed first."
+		);
+		alert
+			.showAndWait()
+			.ifPresent(response -> {
+				if (response == ButtonType.OK) {
+					try {
+						schedulerSystem.deleteSemester(
+							currentUser,
+							semester.getId()
+						);
+						setStatus("Deleted semester " + semester.getCode());
+						refreshSemesters();
+					} catch (RuntimeException ex) {
+						showError("Unable to delete semester", ex.getMessage());
+					}
+				}
+			});
+	}
+
 	private void showScheduleDialog(Schedule existing) {
 		boolean creating = existing == null;
 		Dialog<ScheduleForm> dialog = new Dialog<>();
@@ -2656,11 +3359,15 @@ public final class SchedulerMainView {
 			endTimeField.setText(existing.getEndTime().format(TIME_FORMAT));
 			weekdayChecks.forEach(box -> box.setSelected(false));
 			monthlyPatternChecks.forEach(box -> box.setSelected(false));
-			RecurrenceRule rule = Optional
-				.ofNullable(existing.getRecurrenceRule())
-				.orElse(RecurrenceRule.builder(RecurrenceRule.Frequency.NONE).build());
+			RecurrenceRule rule = Optional.ofNullable(
+				existing.getRecurrenceRule()
+			).orElse(
+				RecurrenceRule.builder(RecurrenceRule.Frequency.NONE).build()
+			);
 			if (rule.frequency() == RecurrenceRule.Frequency.WEEKLY) {
-				Set<DayOfWeek> selected = new LinkedHashSet<>(rule.sortedWeekdays());
+				Set<DayOfWeek> selected = new LinkedHashSet<>(
+					rule.sortedWeekdays()
+				);
 				for (CheckBox box : weekdayChecks) {
 					DayOfWeek day = (DayOfWeek) box.getUserData();
 					box.setSelected(selected.contains(day));
@@ -2925,8 +3632,7 @@ public final class SchedulerMainView {
 							form.skippedDates()
 						);
 						setStatus(
-							"Updated Schedule " +
-								scheduleDisplayName(existing)
+							"Updated Schedule " + scheduleDisplayName(existing)
 						);
 					}
 					refreshSchedules();
@@ -2936,6 +3642,399 @@ public final class SchedulerMainView {
 					showError("Schedule error", ex.getMessage());
 				}
 			});
+	}
+
+	private void showClassSectionDialog(ClassSection existing) {
+		boolean creating = existing == null;
+		List<Semester> semesters = schedulerSystem.listSemesters(currentUser);
+		if (semesters.isEmpty()) {
+			showError(
+				"No Semesters",
+				"Create a semester before adding class sections."
+			);
+			return;
+		}
+		List<User> adviserCandidates;
+		try {
+			adviserCandidates = schedulerSystem
+				.listUsers(currentUser)
+				.stream()
+				.filter(
+					user ->
+						user.getRole() == Role.TEACHER ||
+						user.getRole() == Role.ADMIN
+				)
+				.toList();
+		} catch (SecurityException ex) {
+			adviserCandidates = List.of(currentUser);
+		}
+		if (adviserCandidates.isEmpty()) {
+			showError(
+				"No Advisers",
+				"Create a teacher or admin account to assign as the adviser."
+			);
+			return;
+		}
+
+		Dialog<ButtonType> dialog = new Dialog<>();
+		dialog.setTitle(creating ? "Add Class Section" : "Edit Class Section");
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(ButtonType.OK, ButtonType.CANCEL);
+
+		ComboBox<Semester> semesterChoice = new ComboBox<>(
+			FXCollections.observableArrayList(semesters)
+		);
+		Semester defaultSemester = existing == null
+			? resolveDefaultSemesterSelection(semesters)
+			: semesters
+				.stream()
+				.filter(semester ->
+					semester.getId().equals(existing.getSemesterId())
+				)
+				.findFirst()
+				.orElse(semesters.get(0));
+		semesterChoice.getSelectionModel().select(defaultSemester);
+		semesterChoice.setDisable(!creating);
+
+		TextField nameField = new TextField(creating ? "" : existing.getName());
+		nameField.setPromptText("Section name");
+
+		ComboBox<User> adviserChoice = new ComboBox<>(
+			FXCollections.observableArrayList(adviserCandidates)
+		);
+		adviserChoice.setCellFactory(list ->
+			new ListCell<>() {
+				@Override
+				protected void updateItem(User item, boolean empty) {
+					super.updateItem(item, empty);
+					if (empty || item == null) {
+						setText(null);
+						return;
+					}
+					setText(
+						item.getUsername() + " (" + item.getRole().name() + ")"
+					);
+				}
+			}
+		);
+		adviserChoice.setButtonCell(
+			new ListCell<>() {
+				@Override
+				protected void updateItem(User item, boolean empty) {
+					super.updateItem(item, empty);
+					if (empty || item == null) {
+						setText(null);
+						return;
+					}
+					setText(
+						item.getUsername() + " (" + item.getRole().name() + ")"
+					);
+				}
+			}
+		);
+		User defaultAdviser = existing == null
+			? adviserCandidates.get(0)
+			: adviserCandidates
+				.stream()
+				.filter(user ->
+					user
+						.getUsername()
+						.equalsIgnoreCase(existing.getAdviserUsername())
+				)
+				.findFirst()
+				.orElse(adviserCandidates.get(0));
+		adviserChoice.getSelectionModel().select(defaultAdviser);
+
+		TextArea rosterArea = new TextArea();
+		rosterArea.setPromptText(
+			"Enter student usernames, one per line (optional)"
+		);
+		rosterArea.setPrefRowCount(6);
+		rosterArea.setText(
+			existing == null
+				? ""
+				: String.join(System.lineSeparator(), existing.getStudents())
+		);
+
+		Label rosterHint = new Label(
+			"Students must already exist as accounts and be assigned the student role."
+		);
+		rosterHint.setStyle(
+			"-fx-font-size: 11px; -fx-text-fill: -fx-secondary-text;"
+		);
+
+		Label errorLabel = new Label();
+		errorLabel.setStyle("-fx-text-fill: red;");
+
+		GridPane grid = new GridPane();
+		grid.setHgap(10);
+		grid.setVgap(10);
+		grid.addRow(0, new Label("Semester"), semesterChoice);
+		grid.addRow(1, new Label("Name"), nameField);
+		grid.addRow(2, new Label("Adviser"), adviserChoice);
+		grid.addRow(3, new Label("Roster"), rosterArea);
+		grid.add(rosterHint, 1, 4);
+		grid.add(errorLabel, 0, 5, 2, 1);
+		dialog.getDialogPane().setContent(grid);
+
+		Button okButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(ButtonType.OK);
+		okButton.addEventFilter(ActionEvent.ACTION, event -> {
+			try {
+				Semester semester = Optional.ofNullable(
+					semesterChoice.getValue()
+				).orElseThrow(() ->
+					new IllegalArgumentException("Semester is required")
+				);
+				User adviser = Optional.ofNullable(
+					adviserChoice.getValue()
+				).orElseThrow(() ->
+					new IllegalArgumentException("Adviser is required")
+				);
+				String name = nameField.getText().trim();
+				if (name.isEmpty()) {
+					throw new IllegalArgumentException("Name is required");
+				}
+				List<String> rosterEntries = parseRosterInput(
+					rosterArea.getText()
+				);
+				if (creating) {
+					ClassSection created = schedulerSystem.createClassSection(
+						currentUser,
+						semester.getId(),
+						name,
+						adviser.getUsername(),
+						rosterEntries
+					);
+					setStatus("Created class section " + created.getName());
+				} else {
+					schedulerSystem.updateClassSection(
+						currentUser,
+						existing.getId(),
+						name,
+						adviser.getUsername(),
+						rosterEntries
+					);
+					setStatus("Updated class section " + name);
+				}
+				refreshClassSections();
+				errorLabel.setText("");
+			} catch (RuntimeException ex) {
+				errorLabel.setText(ex.getMessage());
+				event.consume();
+			}
+		});
+
+		dialog.showAndWait();
+	}
+
+	private Semester resolveDefaultSemesterSelection(List<Semester> semesters) {
+		if (semesters.isEmpty()) {
+			return null;
+		}
+		if (classSectionFilterSemesterId == null) {
+			return semesters.get(0);
+		}
+		return semesters
+			.stream()
+			.filter(semester ->
+				semester.getId().equals(classSectionFilterSemesterId)
+			)
+			.findFirst()
+			.orElse(semesters.get(0));
+	}
+
+	private List<String> parseRosterInput(String rawInput) {
+		if (rawInput == null || rawInput.isBlank()) {
+			return List.of();
+		}
+		String[] tokens = rawInput.split("[\\n,]");
+		List<String> usernames = new ArrayList<>();
+		for (String token : tokens) {
+			String trimmed = token.trim();
+			if (!trimmed.isEmpty()) {
+				usernames.add(trimmed);
+			}
+		}
+		return usernames;
+	}
+
+	private String resolveSemesterName(UUID semesterId) {
+		if (semesterId == null) {
+			return "-";
+		}
+		Optional<String> cached = semesterItems
+			.stream()
+			.filter(semester -> semester.getId().equals(semesterId))
+			.map(Semester::getName)
+			.findFirst();
+		if (cached.isPresent()) {
+			return cached.get();
+		}
+		try {
+			return schedulerSystem
+				.listSemesters(currentUser)
+				.stream()
+				.filter(semester -> semester.getId().equals(semesterId))
+				.map(Semester::getName)
+				.findFirst()
+				.orElse("Unknown");
+		} catch (RuntimeException ex) {
+			return "Unknown";
+		}
+	}
+
+	private void confirmDeleteClassSection(ClassSection section) {
+		if (section == null) {
+			return;
+		}
+		Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+		alert.setTitle("Delete Class Section");
+		alert.setHeaderText("Delete section " + section.getName() + "?");
+		alert.setContentText("This will remove its roster entries.");
+		alert
+			.showAndWait()
+			.ifPresent(response -> {
+				if (response == ButtonType.OK) {
+					try {
+						schedulerSystem.deleteClassSection(
+							currentUser,
+							section.getId()
+						);
+						setStatus("Deleted class section " + section.getName());
+						refreshClassSections();
+					} catch (RuntimeException ex) {
+						showError(
+							"Unable to delete class section",
+							ex.getMessage()
+						);
+					}
+				}
+			});
+	}
+
+	private void showEnrollStudentDialog(ClassSection section) {
+		if (section == null) {
+			return;
+		}
+		Dialog<ButtonType> dialog = new Dialog<>();
+		dialog.setTitle("Enroll Student");
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(ButtonType.OK, ButtonType.CANCEL);
+		Label prompt = new Label(
+			"Enter the username to enroll in " + section.getName()
+		);
+		TextField usernameField = new TextField(currentUser.getUsername());
+		usernameField.setPromptText("Username");
+		Label errorLabel = new Label();
+		errorLabel.setStyle("-fx-text-fill: red;");
+		VBox container = new VBox(10, prompt, usernameField, errorLabel);
+		dialog.getDialogPane().setContent(container);
+		Button okButton = (Button) dialog
+			.getDialogPane()
+			.lookupButton(ButtonType.OK);
+		okButton.addEventFilter(ActionEvent.ACTION, event -> {
+			try {
+				String username = usernameField.getText().trim();
+				if (username.isEmpty()) {
+					throw new IllegalArgumentException("Username is required");
+				}
+				schedulerSystem.enrollStudentInClassSection(
+					currentUser,
+					section.getId(),
+					username
+				);
+				setStatus("Enrolled " + username + " to " + section.getName());
+				refreshClassSections();
+				errorLabel.setText("");
+			} catch (RuntimeException ex) {
+				errorLabel.setText(ex.getMessage());
+				event.consume();
+			}
+		});
+		dialog.showAndWait();
+	}
+
+	private void handleRemoveSelectedStudent() {
+		if (classSectionTable == null || sectionRosterTable == null) {
+			return;
+		}
+		ClassSection section = classSectionTable
+			.getSelectionModel()
+			.getSelectedItem();
+		String student = sectionRosterTable
+			.getSelectionModel()
+			.getSelectedItem();
+		if (section == null || student == null) {
+			return;
+		}
+		try {
+			schedulerSystem.removeStudentFromClassSection(
+				currentUser,
+				section.getId(),
+				student
+			);
+			setStatus("Removed " + student + " from " + section.getName());
+			refreshClassSections();
+		} catch (RuntimeException ex) {
+			showError("Unable to update roster", ex.getMessage());
+		}
+	}
+
+	private void handleSelfEnrollment() {
+		if (classSectionTable == null || currentUser == null) {
+			return;
+		}
+		ClassSection section = classSectionTable
+			.getSelectionModel()
+			.getSelectedItem();
+		if (section == null) {
+			return;
+		}
+		try {
+			schedulerSystem.enrollStudentInClassSection(
+				currentUser,
+				section.getId(),
+				currentUser.getUsername()
+			);
+			setStatus(
+				"Joined section " +
+				section.getName() +
+				" as " +
+				currentUser.getUsername()
+			);
+			refreshClassSections();
+		} catch (RuntimeException ex) {
+			showError("Unable to join section", ex.getMessage());
+		}
+	}
+
+	private void handleSelfRemoval() {
+		if (classSectionTable == null || currentUser == null) {
+			return;
+		}
+		ClassSection section = classSectionTable
+			.getSelectionModel()
+			.getSelectedItem();
+		if (section == null) {
+			return;
+		}
+		try {
+			schedulerSystem.removeStudentFromClassSection(
+				currentUser,
+				section.getId(),
+				currentUser.getUsername()
+			);
+			setStatus("Left section " + section.getName());
+			refreshClassSections();
+		} catch (RuntimeException ex) {
+			showError("Unable to leave section", ex.getMessage());
+		}
 	}
 
 	private void confirmDeleteSchedule(Schedule schedule) {
@@ -3125,7 +4224,9 @@ public final class SchedulerMainView {
 		if (bulkCancelButton == null || scheduleTable == null) {
 			return;
 		}
-		if (currentUser == null || currentUser.getRole() == Role.GUEST) {
+		if (
+			currentUser == null || !currentUser.getRole().canManageAllBookings()
+		) {
 			bulkCancelButton.setDisable(true);
 			return;
 		}
@@ -3158,7 +4259,7 @@ public final class SchedulerMainView {
 		ComboBox<Role> roleChoice = new ComboBox<>(
 			FXCollections.observableArrayList(Role.values())
 		);
-		roleChoice.getSelectionModel().select(Role.MEMBER);
+		roleChoice.getSelectionModel().select(Role.STUDENT);
 
 		Label errorLabel = new Label();
 		errorLabel.setStyle("-fx-text-fill: red;");
@@ -3306,9 +4407,7 @@ public final class SchedulerMainView {
 
 	private LocalDateTime scheduleEnd(Schedule schedule) {
 		Objects.requireNonNull(schedule, "schedule");
-		return schedule
-			.getFirstOccurrenceDate()
-			.atTime(schedule.getEndTime());
+		return schedule.getFirstOccurrenceDate().atTime(schedule.getEndTime());
 	}
 
 	private static String formatWeekdayPatternLabel(
@@ -3389,10 +4488,7 @@ public final class SchedulerMainView {
 		};
 	}
 
-	private static LocalTime parseTimeStrict(
-		String text,
-		String errorMessage
-	) {
+	private static LocalTime parseTimeStrict(String text, String errorMessage) {
 		if (text == null || text.isBlank()) {
 			throw new IllegalArgumentException(errorMessage);
 		}
@@ -3403,10 +4499,7 @@ public final class SchedulerMainView {
 		}
 	}
 
-	private static int parsePositiveInteger(
-		String text,
-		String errorMessage
-	) {
+	private static int parsePositiveInteger(String text, String errorMessage) {
 		try {
 			int value = Integer.parseInt(text);
 			if (value < 0) {

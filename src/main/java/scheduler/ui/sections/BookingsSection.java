@@ -49,7 +49,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
-import scheduler.Role;
 import scheduler.model.AttendanceSnapshot;
 import scheduler.model.AuditLogEntry;
 import scheduler.model.ConflictResolutionSuggestion;
@@ -450,12 +449,16 @@ public final class BookingsSection implements MainViewSection {
 
 		Button importButton = new Button("Import Schedules");
 		importButton.setOnAction(event -> handleImport());
-		importButton.setDisable(context.currentUser().getRole() == Role.GUEST);
+		boolean canManageBookings = context
+			.currentUser()
+			.getRole()
+			.canManageAllBookings();
+		importButton.setDisable(!canManageBookings);
 
-		boolean canCreate = context.currentUser().getRole() != Role.GUEST;
+		boolean canCreate = canManageBookings;
 		add.setDisable(!canCreate);
 
-		boolean canModify = context.currentUser().getRole() != Role.GUEST;
+		boolean canModify = canManageBookings;
 		if (canModify) {
 			edit
 				.disableProperty()
@@ -965,7 +968,7 @@ public final class BookingsSection implements MainViewSection {
 		if (bulkCancelButton == null || bookingTable == null) {
 			return;
 		}
-		if (context.currentUser().getRole() == Role.GUEST) {
+		if (!context.currentUser().getRole().canManageAllBookings()) {
 			bulkCancelButton.setDisable(true);
 			return;
 		}

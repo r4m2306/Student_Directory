@@ -21,7 +21,11 @@ public record DashboardMetrics(
 	int schedulesToday,
 	int schedulesCreatedToday,
 	int currentCapacity,
-	int maxCapacity
+	int maxCapacity,
+	int totalClassSections,
+	int activeClassSections,
+	int draftClassSections,
+	int archivedClassSections
 ) {
 	public DashboardMetrics {
 		Objects.requireNonNull(rangeStart, "rangeStart");
@@ -62,6 +66,26 @@ public record DashboardMetrics(
 		if (maxCapacity < 0) {
 			throw new IllegalArgumentException(
 				"maxCapacity cannot be negative"
+			);
+		}
+		if (totalClassSections < 0) {
+			throw new IllegalArgumentException(
+				"totalClassSections cannot be negative"
+			);
+		}
+		if (activeClassSections < 0) {
+			throw new IllegalArgumentException(
+				"activeClassSections cannot be negative"
+			);
+		}
+		if (draftClassSections < 0) {
+			throw new IllegalArgumentException(
+				"draftClassSections cannot be negative"
+			);
+		}
+		if (archivedClassSections < 0) {
+			throw new IllegalArgumentException(
+				"archivedClassSections cannot be negative"
 			);
 		}
 	}
