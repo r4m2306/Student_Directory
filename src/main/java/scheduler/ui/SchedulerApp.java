@@ -122,7 +122,7 @@ public final class SchedulerApp extends Application {
 
 		Image logoImage = new Image(
 			Objects.requireNonNull(
-				SchedulerApp.class.getResource("/images/Jikan_white_logo.png")
+				SchedulerApp.class.getResource("/images/logo-dark.png")
 			).toExternalForm()
 		);
 		ImageView logoView = new ImageView(logoImage);
