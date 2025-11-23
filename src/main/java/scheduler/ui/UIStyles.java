@@ -18,59 +18,65 @@ import javafx.scene.layout.VBox;
  * Shared UI styling helpers for Scheduler views.
  */
 public final class UIStyles {
-	// Color palette 
+	// Color palette
 	public static final String COLOR_WHITE = "#ffffff";
-	public static final String COLOR_REGAL_BLUE = "#01427a"; // Regal Blue
-	public static final String COLOR_CERULEAN = "#01b3ef"; // Cerulean
-	public static final String COLOR_SILVER_CHALICE = "#afafaf"; // Silver Chalice
-	public static final String COLOR_CERISE = "#e14177"; // Cerise Red
-	public static final String COLOR_DOVE_GRAY = "#6c6c6c"; // Dove Gray
-	public static final String COLOR_WOODSMOKE = "#0c0c0d"; // Woodsmoke
-	public static final String COLOR_MALIBU = "#6dcffb"; // Malibu
+	public static final String COLOR_OVERNIGHT = "#0f172a";
+	public static final String COLOR_NAVY = "#1d2a4b";
+	public static final String COLOR_INDIGO = "#5c6ef7";
+	public static final String COLOR_SKY = "#34c6ff";
+	public static final String COLOR_LILAC = "#c7d2fe";
+	public static final String COLOR_ROSE = "#ff7eb6";
+	public static final String COLOR_MUTED = "#4f566b";
+	public static final String COLOR_SMOKE = "rgba(15, 23, 42, 0.08)";
 
 	// App-level semantic colors
-	public static final String COLOR_BG = "#fbfdff"; // very light, gentle cerulean tint
+	public static final String COLOR_BG = "#f5f7ff";
 	public static final String COLOR_CARD_BG = COLOR_WHITE;
-	public static final String COLOR_CARD_BORDER = COLOR_SILVER_CHALICE;
-	public static final String COLOR_PRIMARY = COLOR_REGAL_BLUE; // primary brand
-	public static final String COLOR_PRIMARY_HOVER = "#01345f"; // slightly darker regal
+	public static final String COLOR_CARD_BORDER = COLOR_SMOKE;
+	public static final String COLOR_PRIMARY = COLOR_INDIGO;
+	public static final String COLOR_PRIMARY_HOVER = "#454bd6";
 	public static final String COLOR_ON_PRIMARY = COLOR_WHITE;
-	public static final String COLOR_SECONDARY = "#f7f9fb"; // subtle off-white
-	public static final String COLOR_SECONDARY_HOVER = "#eef6fb"; // light cerulean hover
-	public static final String COLOR_ACCENT = COLOR_CERULEAN; // bright accent
-	public static final String COLOR_DANGER = COLOR_CERISE;
-	public static final String COLOR_MUTED = COLOR_DOVE_GRAY;
-	public static final String COLOR_TEXT = COLOR_WOODSMOKE; // softer than pure black
+	public static final String COLOR_SECONDARY = "#eef2ff";
+	public static final String COLOR_SECONDARY_HOVER = "#e0e7ff";
+	public static final String COLOR_ACCENT = COLOR_SKY;
+	public static final String COLOR_DANGER = COLOR_ROSE;
+	public static final String COLOR_TEXT = "#0f172a";
 
-	public static final String APP_BACKGROUND_STYLE = "-fx-background-color: " + COLOR_BG + ";";
+	public static final String APP_BACKGROUND_STYLE =
+		"-fx-background-color: linear-gradient(to bottom right, #f4f6ff, #e3ebff);";
 	public static final String CARD_STYLE =
 		"-fx-background-color: " + COLOR_CARD_BG + ";" +
 		"-fx-border-color: " + COLOR_CARD_BORDER + ";" +
 		"-fx-border-width: 1;" +
-		"-fx-background-radius: 12px;" +
-		"-fx-border-radius: 12px;" +
-		"-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 10, 0.0, 0, 4);";
+		"-fx-background-radius: 16px;" +
+		"-fx-border-radius: 16px;" +
+		"-fx-effect: dropshadow(gaussian, rgba(15,23,42,0.12), 22, 0.0, 0, 8);";
+	public static final String CARD_ALT_STYLE =
+		"-fx-background-color: linear-gradient(from 0% 100% to 100% 0%, " + COLOR_INDIGO + " 0%, " + COLOR_SKY + " 100%);" +
+		"-fx-background-radius: 20px;" +
+		"-fx-border-radius: 20px;" +
+		"-fx-effect: dropshadow(gaussian, rgba(92,110,247,0.35), 28, 0.0, 0, 10);";
 	public static final String CARD_HEADER_STYLE =
-		"-fx-text-fill: " + COLOR_PRIMARY + "; -fx-font-size: 14px; -fx-font-weight: bold;";
+		"-fx-text-fill: " + COLOR_NAVY + "; -fx-font-size: 14px; -fx-font-weight: bold;";
 	public static final String CARD_CAPTION_STYLE =
 		"-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;";
 	public static final Insets CARD_PADDING = new Insets(18);
 
 	// Button templates
 	private static final String BUTTON_BASE_TEMPLATE =
-		"-fx-font-size: 14px; -fx-padding: 12 16; -fx-font-weight: bold; -fx-background-radius: 8px; -fx-border-radius: 8px;";
+		"-fx-font-size: 14px; -fx-padding: 12 22; -fx-font-weight: bold; -fx-background-radius: 12px; -fx-border-radius: 12px;";
 
 	/** Apply a primary (filled) style and hover behaviour to a button. */
 	public static void stylePrimaryButton(Button b) {
-		String base = "-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: " + COLOR_ON_PRIMARY + "; " + BUTTON_BASE_TEMPLATE;
-		String hover = "-fx-background-color: " + COLOR_PRIMARY_HOVER + "; -fx-text-fill: " + COLOR_ON_PRIMARY + "; " + BUTTON_BASE_TEMPLATE;
+		String base = "-fx-background-color: linear-gradient(from 0% 100% to 100% 0%, " + COLOR_INDIGO + " 0%, " + COLOR_SKY + " 100%); -fx-text-fill: " + COLOR_ON_PRIMARY + "; " + BUTTON_BASE_TEMPLATE;
+		String hover = "-fx-background-color: linear-gradient(from 0% 100% to 100% 0%, #454bd6 0%, #2cb0ff 100%); -fx-text-fill: " + COLOR_ON_PRIMARY + "; " + BUTTON_BASE_TEMPLATE;
 		applyHoverStyles(b, base, hover);
 	}
 
 	/** Apply a secondary (outlined/neutral) style and hover behaviour. */
 	public static void styleSecondaryButton(Button b) {
-		String base = "-fx-background-color: transparent; -fx-border-color: " + COLOR_PRIMARY + "; -fx-border-width: 1; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-background-radius: 8px; -fx-border-radius: 8px; " + BUTTON_BASE_TEMPLATE;
-		String hover = "-fx-background-color: " + COLOR_SECONDARY + "; -fx-border-color: " + COLOR_PRIMARY + "; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-background-radius: 8px; -fx-border-radius: 8px; " + BUTTON_BASE_TEMPLATE;
+		String base = "-fx-background-color: transparent; -fx-border-color: transparent; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-background-radius: 12px; -fx-border-radius: 12px; " + BUTTON_BASE_TEMPLATE;
+		String hover = "-fx-background-color: rgba(92,110,247,0.12); -fx-border-color: transparent; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-background-radius: 12px; -fx-border-radius: 12px; " + BUTTON_BASE_TEMPLATE;
 		applyHoverStyles(b, base, hover);
 	}
 
