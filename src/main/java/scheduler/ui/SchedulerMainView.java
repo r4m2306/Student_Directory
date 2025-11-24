@@ -269,11 +269,7 @@ public final class SchedulerMainView {
 		statusLabel = new Label("Ready");
 		statusLabel.setPadding(new Insets(12, 24, 12, 24));
 		statusLabel.setStyle(
-			"-fx-text-fill: " +
-			UIStyles.COLOR_TEXT +
-			"; -fx-background-color: " +
-			UIStyles.COLOR_SECONDARY +
-			"; -fx-font-size: 12px;"
+			"-fx-text-fill: " + UIStyles.COLOR_NAVY + "; -fx-background-color: rgba(255,255,255,0.85); -fx-font-size: 12px; -fx-border-radius: 0 0 12px 12px; -fx-background-radius: 0 0 12px 12px; -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.12), 16, 0, 0, -2);"
 		);
 		statusLabel.setMaxWidth(Double.MAX_VALUE);
 		statusLabel.setAlignment(Pos.CENTER_LEFT);
@@ -2652,14 +2648,22 @@ public final class SchedulerMainView {
 	) {
 		Label heading = new Label(title);
 		heading.setStyle(
-			"-fx-text-fill: #111111; -fx-font-size: 12px; -fx-font-weight: bold;"
+			"-fx-text-fill: rgba(255,255,255,0.92); -fx-font-size: 12px; -fx-font-weight: bold;"
 		);
 		Label caption = new Label(subtitle);
-		caption.setStyle(UIStyles.CARD_CAPTION_STYLE);
+		caption.setStyle(
+			"-fx-text-fill: rgba(255,255,255,0.72); -fx-font-size: 12px;"
+		);
+		valueLabel.setStyle(
+			"-fx-text-fill: #ffffff; -fx-font-size: 32px; -fx-font-weight: bold; -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.3), 10, 0, 0, 2);"
+		);
 		VBox card = new VBox(8, heading, valueLabel, caption);
 		card.setPadding(UIStyles.CARD_PADDING);
-		card.setStyle(UIStyles.CARD_STYLE);
 		card.setMinWidth(220);
+		card.setMaxWidth(260);
+		card.setPrefWidth(240);
+		card.setStyle(UIStyles.CARD_ALT_STYLE);
+		card.setAlignment(Pos.TOP_LEFT);
 		return card;
 	}
 
@@ -2683,16 +2687,12 @@ public final class SchedulerMainView {
 		statusBox.setFillWidth(true);
 		VBox card = new VBox(8, heading, dashboardSectionTotalLabel, statusBox);
 		card.setPadding(UIStyles.CARD_PADDING);
-		card.setStyle(UIStyles.CARD_STYLE);
 		card.setMinWidth(220);
+		card.setMaxWidth(260);
+		card.setPrefWidth(240);
+		card.setStyle(UIStyles.CARD_ALT_STYLE);
+		card.setAlignment(Pos.TOP_LEFT);
 		return card;
-	}
-
-	private Label createSectionDetailLabel(String text) {
-		Label label = new Label(text);
-		label.setStyle(UIStyles.CARD_CAPTION_STYLE);
-		label.setWrapText(true);
-		return label;
 	}
 
 	private VBox createContentCard(String title) {
@@ -2701,7 +2701,9 @@ public final class SchedulerMainView {
 
 	private Label createDashboardPlaceholder(String message) {
 		Label placeholder = new Label(message);
-		placeholder.setStyle("-fx-text-fill: #666666; -fx-font-size: 12px;");
+		placeholder.setStyle(
+			"-fx-text-fill: " + UIStyles.COLOR_MUTED + "; -fx-font-size: 12px;"
+		);
 		placeholder.setWrapText(true);
 		return placeholder;
 	}
@@ -2711,10 +2713,10 @@ public final class SchedulerMainView {
 		list.setFocusTraversable(false);
 		list.setStyle(
 			"-fx-background-color: transparent;" +
-			"-fx-control-inner-background: #ffffff;" +
+			"-fx-control-inner-background: rgba(255,255,255,0.9);" +
 			"-fx-border-color: transparent;" +
-			"-fx-selection-bar: #111111;" +
-			"-fx-selection-bar-text: #ffffff;"
+			"-fx-selection-bar: " + UIStyles.COLOR_NAVY + ";" +
+			"-fx-selection-bar-text: " + UIStyles.COLOR_ON_PRIMARY + ";"
 		);
 	}
 
