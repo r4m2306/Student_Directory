@@ -4,16 +4,16 @@ Role-aware scheduling application with both console and JavaFX user interfaces.
 
 ## Features
 
-- Role-aware login with default `admin` / `admin` credentials
-- Room catalogue management with capacity tracking
-- Booking creation, update, and cancellation with conflict detection
-- File-based persistence stored under `data/`
-- JavaFX desktop UI for viewing and managing rooms, bookings, and users (subject to permissions)
+-   Role-aware login with default `admin` / `admin` credentials
+-   Room catalogue management with capacity tracking
+-   Booking creation, update, and cancellation with conflict detection
+-   File-based persistence stored under `data/`
+-   JavaFX desktop UI for viewing and managing rooms, bookings, and users (subject to permissions)
 
 ## Requirements
 
-- Java 21 or later
-- JavaFX 21 SDK
+-   Java 21 or later
+-   JavaFX 21 SDK
 
 ## Building
 
@@ -34,20 +34,20 @@ If you keep the SDK inside the project (for example at `lib/javafx`), change `$m
 ### Console interface
 
 ```pwsh
-java -cp out scheduler.Main
+java -cp out scheduler.App.App
 ```
 
 ### JavaFX interface
 
 ```pwsh
 $modulePath = "$env:JAVAFX_HOME/lib"
-java --module-path $modulePath --add-modules "javafx.controls,javafx.fxml" -cp out scheduler.Main
+java --module-path $modulePath --add-modules "javafx.controls,javafx.fxml" -cp out scheduler.App.App
 ```
 
 Set `$modulePath` to `lib/javafx` if you copied the SDK into the repository.
 
 ## Usage notes
 
-- The first run seeds a default admin account (`admin` / `admin`). Change or delete it once you create new admins.
-- Dates use the `yyyy-MM-dd HH:mm` format (24-hour clock).
-- Delete the `data/` directory to reset the application state.
+-   The first run seeds a default admin account (`admin` / `admin`). Change or delete it once you create new admins.
+-   Dates use the `yyyy-MM-dd HH:mm` format (24-hour clock).
+-   Delete the `data/` directory to reset the application state.

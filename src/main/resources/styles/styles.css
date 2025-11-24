@@ -1,0 +1,41 @@
+.root {
+	-fx-font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+	-fx-font-size: 14px;
+}
+
+.schedule-grid {
+	-fx-background-color: #f4f4f4;
+	-fx-grid-lines-visible: true;
+}
+
+.schedule-cell {
+	-fx-background-color: white;
+	-fx-border-color: #e0e0e0;
+	-fx-border-width: 0.5;
+}
+
+.schedule-cell:hover {
+	-fx-background-color: #f0f8ff;
+}
+
+.drag-valid {
+	-fx-background-color: #d0f0c0; /* Light Green */
+}
+
+.drag-conflict {
+	-fx-background-color: #ffcccb; /* Light Red */
+}
+
+.schedule-block {
+	-fx-background-color: #3498db;
+	-fx-text-fill: white;
+	-fx-background-radius: 4;
+	-fx-padding: 2;
+	-fx-font-size: 12px;
+}
+
+.header-label {
+	-fx-font-weight: bold;
+	-fx-padding: 5;
+	-fx-alignment: center;
+}

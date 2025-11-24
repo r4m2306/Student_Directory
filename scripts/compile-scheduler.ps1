@@ -40,7 +40,20 @@ if ($javafxLocations.Count -eq 0) {
 $modulePath = $javafxLocations -join ';'
 $modules = "javafx.controls,javafx.fxml"
 
-javac --release 21 -d (Join-Path $repoRoot "out") --module-path $modulePath --add-modules $modules @($sources.FullName)
+$libPath = Join-Path $repoRoot "src/main/java/lib"
+$classPath = ""
+if (Test-Path $libPath) {
+    $jars = Get-ChildItem -Path $libPath -Filter *.jar
+    if ($jars.Count -gt 0) {
+        $classPath = ($jars.FullName -join ';')
+    }
+}
+
+if ($classPath) {
+    javac --release 21 -d (Join-Path $repoRoot "out") --module-path $modulePath --add-modules $modules -cp $classPath @($sources.FullName)
+} else {
+    javac --release 21 -d (Join-Path $repoRoot "out") --module-path $modulePath --add-modules $modules @($sources.FullName)
+}
 
 # Copy resources if they exist
 $resourcesPath = Join-Path $repoRoot "src/main/resources"

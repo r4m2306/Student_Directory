@@ -1,0 +1,124 @@
+package scheduler.controller;
+
+import java.sql.SQLException;
+import java.util.List;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.cell.PropertyValueFactory;
+import scheduler.dao.SectionDAO;
+import scheduler.model.Section;
+
+public class SectionController {
+
+	@FXML
+	private TextField nameField;
+
+	@FXML
+	private TextField sizeField;
+
+	@FXML
+	private TextField durationField;
+
+	@FXML
+	private TableView<Section> sectionTable;
+
+	@FXML
+	private TableColumn<Section, Integer> idColumn;
+
+	@FXML
+	private TableColumn<Section, String> nameColumn;
+
+	@FXML
+	private TableColumn<Section, Integer> sizeColumn;
+
+	@FXML
+	private TableColumn<Section, Integer> durationColumn;
+
+	private final SectionDAO sectionDAO = new SectionDAO();
+	private final ObservableList<Section> sectionList =
+		FXCollections.observableArrayList();
+
+	@FXML
+	public void initialize() {
+		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
+		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
+		sizeColumn.setCellValueFactory(new PropertyValueFactory<>("size"));
+		durationColumn.setCellValueFactory(
+			new PropertyValueFactory<>("durationMinutes")
+		);
+
+		sectionTable.setItems(sectionList);
+		loadSections();
+	}
+
+	private void loadSections() {
+		try {
+			List<Section> list = sectionDAO.findAll();
+			sectionList.setAll(list);
+		} catch (SQLException e) {
+			showAlert("Error loading sections", e.getMessage());
+		}
+	}
+
+	@FXML
+	void addSection(ActionEvent event) {
+		String name = nameField.getText();
+		String sizeStr = sizeField.getText();
+		String durationStr = durationField.getText();
+
+		if (name.isEmpty() || sizeStr.isEmpty() || durationStr.isEmpty()) {
+			showAlert("Validation Error", "Please fill in all fields.");
+			return;
+		}
+
+		try {
+			int size = Integer.parseInt(sizeStr);
+			int duration = Integer.parseInt(durationStr);
+			Section section = new Section(name, size, duration);
+			sectionDAO.insert(section);
+			nameField.clear();
+			sizeField.clear();
+			durationField.setText("60");
+			loadSections();
+		} catch (NumberFormatException e) {
+			showAlert("Validation Error", "Size and Duration must be numbers.");
+		} catch (SQLException e) {
+			showAlert(
+				"Database Error",
+				"Could not add section: " + e.getMessage()
+			);
+		}
+	}
+
+	@FXML
+	void deleteSection(ActionEvent event) {
+		Section selected = sectionTable.getSelectionModel().getSelectedItem();
+		if (selected != null) {
+			try {
+				sectionDAO.delete(selected.getId());
+				loadSections();
+			} catch (SQLException e) {
+				showAlert(
+					"Database Error",
+					"Could not delete section: " + e.getMessage()
+				);
+			}
+		} else {
+			showAlert("Selection Error", "Please select a section to delete.");
+		}
+	}
+
+	private void showAlert(String title, String content) {
+		Alert alert = new Alert(Alert.AlertType.ERROR);
+		alert.setTitle(title);
+		alert.setHeaderText(null);
+		alert.setContentText(content);
+		alert.showAndWait();
+	}
+}

@@ -3,23 +3,16 @@
 	"configurations": [
 		{
 			"type": "java",
-			"name": "SchedulerApp",
-			"request": "launch",
-			"mainClass": "scheduler.ui.SchedulerApp",
-			"projectName": "Scheduler"
-		},
-		{
-			"type": "java",
 			"name": "Run",
 			"request": "launch",
-			"mainClass": "scheduler.Main",
+			"mainClass": "scheduler.app.App",
 			"projectName": "Scheduler",
 			"classPaths": [
 				"${workspaceFolder}/out",
 				"${workspaceFolder}/lib/sqlite-jdbc.jar",
 				"${workspaceFolder}/src/main/java/lib/sqlite-jdbc.jar"
 			],
-			"vmArgs": "-Djava.library.path=\"${workspaceFolder}/src/main/java/lib/javafx/bin\" --module-path \"${workspaceFolder}/src/main/java/lib/javafx\" --add-modules javafx.controls,javafx.fxml --enable-native-access=javafx.graphics -Dprism.order=sw",
+			"vmArgs": "--module-path \"${workspaceFolder}/src/main/java/lib/javafx\" --add-modules javafx.controls,javafx.fxml -Djava.library.path=\"${workspaceFolder}/src/main/java/lib/javafx/bin\" --enable-native-access=javafx.graphics",
 			"preLaunchTask": "Compile",
 			"console": "externalTerminal"
 		}

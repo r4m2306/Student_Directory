@@ -1,0 +1,119 @@
+package scheduler.controller;
+
+import java.sql.SQLException;
+import java.util.List;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.cell.PropertyValueFactory;
+import scheduler.dao.ClassroomDAO;
+import scheduler.model.Classroom;
+
+public class ClassroomController {
+
+	@FXML
+	private TextField nameField;
+
+	@FXML
+	private TextField capacityField;
+
+	@FXML
+	private TableView<Classroom> classroomTable;
+
+	@FXML
+	private TableColumn<Classroom, Integer> idColumn;
+
+	@FXML
+	private TableColumn<Classroom, String> nameColumn;
+
+	@FXML
+	private TableColumn<Classroom, Integer> capacityColumn;
+
+	private final ClassroomDAO classroomDAO = new ClassroomDAO();
+	private final ObservableList<Classroom> classroomList =
+		FXCollections.observableArrayList();
+
+	@FXML
+	public void initialize() {
+		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
+		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
+		capacityColumn.setCellValueFactory(
+			new PropertyValueFactory<>("capacity")
+		);
+
+		classroomTable.setItems(classroomList);
+		loadClassrooms();
+	}
+
+	private void loadClassrooms() {
+		try {
+			List<Classroom> list = classroomDAO.findAll();
+			classroomList.setAll(list);
+		} catch (SQLException e) {
+			showAlert("Error loading classrooms", e.getMessage());
+		}
+	}
+
+	@FXML
+	void addClassroom(ActionEvent event) {
+		String name = nameField.getText();
+		String capacityStr = capacityField.getText();
+
+		if (name.isEmpty() || capacityStr.isEmpty()) {
+			showAlert("Validation Error", "Please fill in all fields.");
+			return;
+		}
+
+		try {
+			int capacity = Integer.parseInt(capacityStr);
+			Classroom classroom = new Classroom(name, capacity);
+			classroomDAO.insert(classroom);
+			nameField.clear();
+			capacityField.clear();
+			loadClassrooms();
+		} catch (NumberFormatException e) {
+			showAlert("Validation Error", "Capacity must be a number.");
+		} catch (SQLException e) {
+			showAlert(
+				"Database Error",
+				"Could not add classroom: " + e.getMessage()
+			);
+		}
+	}
+
+	@FXML
+	void deleteClassroom(ActionEvent event) {
+		Classroom selected = classroomTable
+			.getSelectionModel()
+			.getSelectedItem();
+		if (selected != null) {
+			try {
+				classroomDAO.delete(selected.getId());
+				loadClassrooms();
+			} catch (SQLException e) {
+				showAlert(
+					"Database Error",
+					"Could not delete classroom: " + e.getMessage()
+				);
+			}
+		} else {
+			showAlert(
+				"Selection Error",
+				"Please select a classroom to delete."
+			);
+		}
+	}
+
+	private void showAlert(String title, String content) {
+		Alert alert = new Alert(Alert.AlertType.ERROR);
+		alert.setTitle(title);
+		alert.setHeaderText(null);
+		alert.setContentText(content);
+		alert.showAndWait();
+	}
+}
