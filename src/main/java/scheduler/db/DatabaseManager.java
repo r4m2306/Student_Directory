@@ -99,19 +99,16 @@ public class DatabaseManager {
 		String defaultColor = COURSE_DEFAULTS.getColor() != null
 			? COURSE_DEFAULTS.getColor().replace("'", "''")
 			: "#3498db";
-		int defaultDuration = COURSE_DEFAULTS.getDurationMinutes();
 		String sqlCourses = String.format(
 			"CREATE TABLE IF NOT EXISTS courses (" +
 			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
 			"name TEXT NOT NULL UNIQUE," +
 			"size INTEGER NOT NULL," +
-			"duration_minutes INTEGER DEFAULT %d," +
 			"color TEXT DEFAULT '%s'," +
 			"instructor_id INTEGER," +
 			"required_room_type TEXT," +
 			"FOREIGN KEY (instructor_id) REFERENCES instructors(id)" +
 			");",
-			defaultDuration,
 			defaultColor
 		);
 		stmt.execute(sqlCourses);
@@ -250,10 +247,9 @@ public class DatabaseManager {
 			return;
 		}
 		int instructorId = findInstructorId(conn, courseSeed.getInstructor());
-		int courseDuration = calculateCourseDuration(courseSeed.getSchedules());
 
 		String sqlCourse =
-			"INSERT INTO courses (name, size, duration_minutes, color, instructor_id) VALUES (?, ?, ?, ?, ?)";
+			"INSERT INTO courses (name, size, color, instructor_id) VALUES (?, ?, ?, ?)";
 
 		int courseId = -1;
 		try (
@@ -264,12 +260,11 @@ public class DatabaseManager {
 		) {
 			pstmt.setString(1, courseSeed.getName());
 			pstmt.setInt(2, courseSeed.getSize());
-			pstmt.setInt(3, courseDuration);
-			pstmt.setString(4, courseSeed.getColor());
+			pstmt.setString(3, courseSeed.getColor());
 			if (instructorId != -1) {
-				pstmt.setInt(5, instructorId);
+				pstmt.setInt(4, instructorId);
 			} else {
-				pstmt.setNull(5, java.sql.Types.INTEGER);
+				pstmt.setNull(4, java.sql.Types.INTEGER);
 			}
 			pstmt.executeUpdate();
 
@@ -420,27 +415,6 @@ public class DatabaseManager {
 		// "9:00AM - 10:30AM"
 		String[] parts = timeRange.split(" - ");
 		return new int[] { parseTime(parts[0]), parseTime(parts[1]) };
-	}
-
-	private static int calculateCourseDuration(List<ScheduleSeed> schedules) {
-		int defaultDuration = COURSE_DEFAULTS.getDurationMinutes();
-		if (schedules == null || schedules.isEmpty()) {
-			return defaultDuration;
-		}
-
-		int maxDuration = 0;
-		for (ScheduleSeed schedule : schedules) {
-			if (schedule == null || schedule.getTime() == null) {
-				continue;
-			}
-			int[] times = parseTimeRange(schedule.getTime());
-			int duration = times[1] - times[0];
-			if (duration > maxDuration) {
-				maxDuration = duration;
-			}
-		}
-
-		return maxDuration > 0 ? maxDuration : defaultDuration;
 	}
 
 	private static int parseTime(String timeStr) {

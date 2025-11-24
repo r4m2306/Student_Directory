@@ -67,7 +67,6 @@ public class ScheduleDAO {
 					rs.getInt("course_id"),
 					rs.getString("c_name"),
 					rs.getInt("c_size"),
-					60, // Duration not in query, defaulting
 					rs.getString("c_color"),
 					0, // Instructor ID not in query
 					null // Required room type not in query
@@ -226,6 +225,19 @@ public class ScheduleDAO {
 			PreparedStatement pstmt = conn.prepareStatement(sql)
 		) {
 			pstmt.setInt(1, id);
+			pstmt.executeUpdate();
+		}
+	}
+
+	public void updateEndTime(int scheduleId, int newEndTime)
+		throws SQLException {
+		String sql = "UPDATE schedules SET end_time = ? WHERE id = ?";
+		try (
+			Connection conn = DatabaseManager.connect();
+			PreparedStatement pstmt = conn.prepareStatement(sql)
+		) {
+			pstmt.setInt(1, newEndTime);
+			pstmt.setInt(2, scheduleId);
 			pstmt.executeUpdate();
 		}
 	}

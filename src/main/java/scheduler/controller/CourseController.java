@@ -23,9 +23,6 @@ public class CourseController {
 	private TextField sizeField;
 
 	@FXML
-	private TextField durationField;
-
-	@FXML
 	private TableView<Course> courseTable;
 
 	@FXML
@@ -37,9 +34,6 @@ public class CourseController {
 	@FXML
 	private TableColumn<Course, Integer> sizeColumn;
 
-	@FXML
-	private TableColumn<Course, Integer> durationColumn;
-
 	private final CourseDAO courseDAO = new CourseDAO();
 	private final ObservableList<Course> courseList =
 		FXCollections.observableArrayList();
@@ -49,9 +43,6 @@ public class CourseController {
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
 		sizeColumn.setCellValueFactory(new PropertyValueFactory<>("size"));
-		durationColumn.setCellValueFactory(
-			new PropertyValueFactory<>("durationMinutes")
-		);
 
 		courseTable.setItems(courseList);
 
@@ -62,9 +53,6 @@ public class CourseController {
 				if (newSelection != null) {
 					nameField.setText(newSelection.getName());
 					sizeField.setText(String.valueOf(newSelection.getSize()));
-					durationField.setText(
-						String.valueOf(newSelection.getDurationMinutes())
-					);
 				}
 			});
 
@@ -84,27 +72,24 @@ public class CourseController {
 	void addCourse(ActionEvent event) {
 		String name = nameField.getText();
 		String sizeStr = sizeField.getText();
-		String durationStr = durationField.getText();
 
-		if (name.isEmpty() || sizeStr.isEmpty() || durationStr.isEmpty()) {
+		if (name.isEmpty() || sizeStr.isEmpty()) {
 			showAlert("Validation Error", "Please fill in all fields.");
 			return;
 		}
 
 		try {
 			int size = Integer.parseInt(sizeStr);
-			int duration = Integer.parseInt(durationStr);
 			// Default color, no instructor, no room requirement for now
 			String color =
 				"#" + Integer.toHexString((int) (Math.random() * 0xFFFFFF));
-			Course course = new Course(name, size, duration, color);
+			Course course = new Course(name, size, color);
 			courseDAO.insert(course);
 			nameField.clear();
 			sizeField.clear();
-			durationField.setText("60");
 			loadCourses();
 		} catch (NumberFormatException e) {
-			showAlert("Validation Error", "Size and Duration must be numbers.");
+			showAlert("Validation Error", "Size must be a number.");
 		} catch (SQLException e) {
 			showAlert(
 				"Database Error",
@@ -141,24 +126,21 @@ public class CourseController {
 
 		String name = nameField.getText();
 		String sizeStr = sizeField.getText();
-		String durationStr = durationField.getText();
 
-		if (name.isEmpty() || sizeStr.isEmpty() || durationStr.isEmpty()) {
+		if (name.isEmpty() || sizeStr.isEmpty()) {
 			showAlert("Validation Error", "Please fill in all fields.");
 			return;
 		}
 
 		try {
 			int size = Integer.parseInt(sizeStr);
-			int duration = Integer.parseInt(durationStr);
 			selected.setName(name);
 			selected.setSize(size);
-			selected.setDurationMinutes(duration);
 			courseDAO.update(selected);
 			clearFields(null);
 			loadCourses();
 		} catch (NumberFormatException e) {
-			showAlert("Validation Error", "Size and Duration must be numbers.");
+			showAlert("Validation Error", "Size must be a number.");
 		} catch (SQLException e) {
 			showAlert(
 				"Database Error",
@@ -171,7 +153,6 @@ public class CourseController {
 	void clearFields(ActionEvent event) {
 		nameField.clear();
 		sizeField.clear();
-		durationField.setText("60");
 		courseTable.getSelectionModel().clearSelection();
 	}
 

@@ -27,7 +27,6 @@
                <children>
                   <TextField fx:id="nameField" promptText="Course Name" />
                   <TextField fx:id="sizeField" promptText="Size (Students)" />
-                  <TextField fx:id="durationField" promptText="Duration (min)" text="60" />
                   <Button mnemonicParsing="false" onAction="#addCourse" text="Add" />
                   <Button mnemonicParsing="false" onAction="#updateCourse" text="Update" />
                   <Button mnemonicParsing="false" onAction="#clearFields" text="Clear" />
@@ -41,7 +40,6 @@
           <TableColumn fx:id="idColumn" prefWidth="75.0" text="ID" />
           <TableColumn fx:id="nameColumn" prefWidth="200.0" text="Name" />
             <TableColumn fx:id="sizeColumn" prefWidth="100.0" text="Size" />
-            <TableColumn fx:id="durationColumn" prefWidth="100.0" text="Duration" />
         </columns>
       </TableView>
    </items>

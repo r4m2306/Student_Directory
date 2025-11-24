@@ -172,6 +172,11 @@ public class ScheduleService {
 		scheduleDAO.insert(schedule);
 	}
 
+	public void updateScheduleEndTime(int scheduleId, int newEndTime)
+		throws SQLException {
+		scheduleDAO.updateEndTime(scheduleId, newEndTime);
+	}
+
 	public List<Schedule> getAllSchedules() throws SQLException {
 		return scheduleDAO.findAll();
 	}

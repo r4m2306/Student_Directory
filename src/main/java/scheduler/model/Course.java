@@ -8,7 +8,6 @@ public class Course {
 	private int id;
 	private String name;
 	private int size;
-	private int durationMinutes;
 	private String color;
 	private int instructorId;
 	private String requiredRoomType;
@@ -22,7 +21,6 @@ public class Course {
 		int id,
 		String name,
 		int size,
-		int durationMinutes,
 		String color,
 		int instructorId,
 		String requiredRoomType
@@ -30,7 +28,6 @@ public class Course {
 		this.id = id;
 		this.name = name;
 		this.size = size;
-		this.durationMinutes = durationMinutes;
 		this.color = color;
 		this.instructorId = instructorId;
 		this.requiredRoomType = requiredRoomType;
@@ -41,27 +38,18 @@ public class Course {
 			id,
 			name,
 			size,
-			DEFAULTS.getDurationMinutes(),
 			DEFAULTS.getColor(),
 			0,
 			DEFAULTS.getRequiredRoomType()
 		);
 	}
 
-	public Course(String name, int size, int durationMinutes, String color) {
-		this(
-			0,
-			name,
-			size,
-			durationMinutes,
-			color,
-			0,
-			DEFAULTS.getRequiredRoomType()
-		);
+	public Course(String name, int size, String color) {
+		this(0, name, size, color, 0, DEFAULTS.getRequiredRoomType());
 	}
 
 	public Course(String name, int size) {
-		this(name, size, DEFAULTS.getDurationMinutes(), DEFAULTS.getColor());
+		this(name, size, DEFAULTS.getColor());
 	}
 
 	public int getId() {
@@ -86,14 +74,6 @@ public class Course {
 
 	public void setSize(int size) {
 		this.size = size;
-	}
-
-	public int getDurationMinutes() {
-		return durationMinutes;
-	}
-
-	public void setDurationMinutes(int durationMinutes) {
-		this.durationMinutes = durationMinutes;
 	}
 
 	public String getColor() {
@@ -122,6 +102,6 @@ public class Course {
 
 	@Override
 	public String toString() {
-		return name + " (" + size + " students, " + durationMinutes + " min)";
+		return name + " (" + size + " students)";
 	}
 }

@@ -10,7 +10,7 @@ public class CourseDAO {
 
 	public void insert(Course course) throws SQLException {
 		String sql =
-			"INSERT INTO courses(name, size, duration_minutes, color, instructor_id, required_room_type) VALUES(?, ?, ?, ?, ?, ?)";
+			"INSERT INTO courses(name, size, color, instructor_id, required_room_type) VALUES(?, ?, ?, ?, ?)";
 
 		try (
 			Connection conn = DatabaseManager.connect();
@@ -18,21 +18,20 @@ public class CourseDAO {
 		) {
 			pstmt.setString(1, course.getName());
 			pstmt.setInt(2, course.getSize());
-			pstmt.setInt(3, course.getDurationMinutes());
-			pstmt.setString(4, course.getColor());
+			pstmt.setString(3, course.getColor());
 			if (course.getInstructorId() > 0) {
-				pstmt.setInt(5, course.getInstructorId());
+				pstmt.setInt(4, course.getInstructorId());
 			} else {
-				pstmt.setNull(5, Types.INTEGER);
+				pstmt.setNull(4, Types.INTEGER);
 			}
-			pstmt.setString(6, course.getRequiredRoomType());
+			pstmt.setString(5, course.getRequiredRoomType());
 			pstmt.executeUpdate();
 		}
 	}
 
 	public List<Course> findAll() throws SQLException {
 		String sql =
-			"SELECT id, name, size, duration_minutes, color, instructor_id, required_room_type FROM courses";
+			"SELECT id, name, size, color, instructor_id, required_room_type FROM courses";
 		List<Course> list = new ArrayList<>();
 
 		try (
@@ -46,7 +45,6 @@ public class CourseDAO {
 						rs.getInt("id"),
 						rs.getString("name"),
 						rs.getInt("size"),
-						rs.getInt("duration_minutes"),
 						rs.getString("color"),
 						rs.getInt("instructor_id"),
 						rs.getString("required_room_type")
@@ -71,7 +69,7 @@ public class CourseDAO {
 
 	public Course findById(int id) throws SQLException {
 		String sql =
-			"SELECT id, name, size, duration_minutes, color, instructor_id, required_room_type FROM courses WHERE id = ?";
+			"SELECT id, name, size, color, instructor_id, required_room_type FROM courses WHERE id = ?";
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
@@ -83,7 +81,6 @@ public class CourseDAO {
 						rs.getInt("id"),
 						rs.getString("name"),
 						rs.getInt("size"),
-						rs.getInt("duration_minutes"),
 						rs.getString("color"),
 						rs.getInt("instructor_id"),
 						rs.getString("required_room_type")
@@ -96,7 +93,7 @@ public class CourseDAO {
 
 	public void update(Course course) throws SQLException {
 		String sql =
-			"UPDATE courses SET name = ?, size = ?, duration_minutes = ?, color = ?, instructor_id = ?, required_room_type = ? WHERE id = ?";
+			"UPDATE courses SET name = ?, size = ?, color = ?, instructor_id = ?, required_room_type = ? WHERE id = ?";
 
 		try (
 			Connection conn = DatabaseManager.connect();
@@ -104,15 +101,14 @@ public class CourseDAO {
 		) {
 			pstmt.setString(1, course.getName());
 			pstmt.setInt(2, course.getSize());
-			pstmt.setInt(3, course.getDurationMinutes());
-			pstmt.setString(4, course.getColor());
+			pstmt.setString(3, course.getColor());
 			if (course.getInstructorId() > 0) {
-				pstmt.setInt(5, course.getInstructorId());
+				pstmt.setInt(4, course.getInstructorId());
 			} else {
-				pstmt.setNull(5, Types.INTEGER);
+				pstmt.setNull(4, Types.INTEGER);
 			}
-			pstmt.setString(6, course.getRequiredRoomType());
-			pstmt.setInt(7, course.getId());
+			pstmt.setString(5, course.getRequiredRoomType());
+			pstmt.setInt(6, course.getId());
 			pstmt.executeUpdate();
 		}
 	}
