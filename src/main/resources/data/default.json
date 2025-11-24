@@ -1,0 +1,127 @@
+{
+	"defaults": {
+		"section": {
+			"durationMinutes": 60,
+			"color": "#3498db",
+			"requiredRoomType": null
+		}
+	},
+	"seed": {
+		"instructors": [
+			"Espinosa, Kathryn Faith B.",
+			"Solomon, Francis",
+			"Jade Macailing",
+			"Pacpakin, Jessa C.",
+			"Bantigue, Dominic Ramos",
+			"Dayrit, Reinamie"
+		],
+		"classrooms": [
+			{ "name": "403", "capacity": 40, "roomType": "LECTURE" },
+			{ "name": "COMLAB1", "capacity": 40, "roomType": "LAB" },
+			{ "name": "402", "capacity": 40, "roomType": "LECTURE" },
+			{ "name": "PHYLAB", "capacity": 40, "roomType": "LAB" },
+			{ "name": "COMLAB2", "capacity": 40, "roomType": "LAB" },
+			{ "name": "DINING", "capacity": 40, "roomType": "LECTURE" }
+		],
+		"sections": [
+			{
+				"name": "Platform Tech (Operating Systems TEST)",
+				"size": 40,
+				"color": "#e74c3c",
+				"instructor": "Espinosa, Kathryn Faith B.",
+				"schedules": [
+					{
+						"days": "M",
+						"time": "3:00PM - 5:00PM",
+						"room": "403"
+					},
+					{
+						"days": "F",
+						"time": "1:00PM - 4:00PM",
+						"room": "COMLAB1"
+					}
+				]
+			},
+			{
+				"name": "Object-Oriented Programming",
+				"size": 40,
+				"color": "#3498db",
+				"instructor": "Solomon, Francis",
+				"schedules": [
+					{
+						"days": "M",
+						"time": "5:00PM - 7:00PM",
+						"room": "COMLAB1"
+					},
+					{
+						"days": "W",
+						"time": "7:30AM - 10:30AM",
+						"room": "COMLAB1"
+					}
+				]
+			},
+			{
+				"name": "Readings in Phil. History",
+				"size": 40,
+				"color": "#f1c40f",
+				"instructor": "Pacpakin, Jessa C.",
+				"schedules": [
+					{
+						"days": "MTh",
+						"time": "10:30AM - 12:00PM",
+						"room": "402"
+					}
+				]
+			},
+			{
+				"name": "Data Structures and Algorithms",
+				"size": 40,
+				"color": "#2ecc71",
+				"instructor": "Solomon, Francis",
+				"schedules": [
+					{
+						"days": "T",
+						"time": "8:00AM - 10:00AM",
+						"room": "PHYLAB"
+					},
+					{
+						"days": "M",
+						"time": "7:30AM - 10:30AM",
+						"room": "COMLAB2"
+					}
+				]
+			},
+			{
+				"name": "Human-Computer Interaction",
+				"size": 40,
+				"color": "#9b59b6",
+				"instructor": "Bantigue, Dominic Ramos",
+				"schedules": [
+					{
+						"days": "T",
+						"time": "1:00PM - 3:00PM",
+						"room": "DINING"
+					},
+					{
+						"days": "W",
+						"time": "3:00PM - 6:00PM",
+						"room": "COMLAB1"
+					}
+				]
+			},
+			{
+				"name": "Principles of Communication",
+				"size": 40,
+				"color": "#e67e22",
+				"instructor": "Dayrit, Reinamie",
+				"schedules": [
+					{
+						"days": "Th",
+						"time": "7:30AM - 10:30AM",
+						"room": "402"
+					}
+				]
+			}
+		]
+	}
+}

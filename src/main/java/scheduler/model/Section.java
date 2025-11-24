@@ -1,5 +1,8 @@
 package scheduler.model;
 
+import scheduler.config.DefaultDataProvider;
+import scheduler.config.DefaultDataProvider.SectionDefaults;
+
 public class Section {
 
 	private int id;
@@ -9,6 +12,9 @@ public class Section {
 	private String color;
 	private int instructorId;
 	private String requiredRoomType;
+
+	private static final SectionDefaults DEFAULTS =
+		DefaultDataProvider.getSectionDefaults();
 
 	public Section() {}
 
@@ -31,18 +37,31 @@ public class Section {
 	}
 
 	public Section(int id, String name, int size) {
-		this(id, name, size, 60, "#3498db", 0, null);
+		this(
+			id,
+			name,
+			size,
+			DEFAULTS.getDurationMinutes(),
+			DEFAULTS.getColor(),
+			0,
+			DEFAULTS.getRequiredRoomType()
+		);
 	}
 
 	public Section(String name, int size, int durationMinutes, String color) {
-		this.name = name;
-		this.size = size;
-		this.durationMinutes = durationMinutes;
-		this.color = color;
+		this(
+			0,
+			name,
+			size,
+			durationMinutes,
+			color,
+			0,
+			DEFAULTS.getRequiredRoomType()
+		);
 	}
 
 	public Section(String name, int size) {
-		this(name, size, 60, "#3498db");
+		this(name, size, DEFAULTS.getDurationMinutes(), DEFAULTS.getColor());
 	}
 
 	public int getId() {

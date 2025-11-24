@@ -1,96 +1,50 @@
 package scheduler.db;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
+import scheduler.config.DefaultDataProvider;
+import scheduler.config.DefaultDataProvider.ClassroomSeed;
+import scheduler.config.DefaultDataProvider.ScheduleSeed;
+import scheduler.config.DefaultDataProvider.SectionDefaults;
+import scheduler.config.DefaultDataProvider.SectionSeed;
+import scheduler.config.DefaultDataProvider.SeedData;
 
 public class DatabaseManager {
 
 	private static final String DB_URL = "jdbc:sqlite:scheduler.db";
+	private static final Path DB_PATH = Paths.get("scheduler.db");
+	private static final SectionDefaults SECTION_DEFAULTS =
+		DefaultDataProvider.getSectionDefaults();
+	private static final SeedData SEED_DATA = DefaultDataProvider.getSeedData();
 
 	public static Connection connect() throws SQLException {
 		return DriverManager.getConnection(DB_URL);
 	}
 
 	public static void initialize() {
+		boolean dbExists = Files.exists(DB_PATH);
 		try (
 			Connection conn = connect();
 			Statement stmt = conn.createStatement()
 		) {
-			// Drop existing tables for a clean slate (Development Mode)
-			stmt.execute("DROP TABLE IF EXISTS schedules");
-			stmt.execute("DROP TABLE IF EXISTS sections");
-			stmt.execute("DROP TABLE IF EXISTS classrooms");
-			stmt.execute("DROP TABLE IF EXISTS instructors");
+			createTables(stmt);
 
-			// Create Instructors table
-			String sqlInstructors =
-				"CREATE TABLE IF NOT EXISTS instructors (" +
-				"id INTEGER PRIMARY KEY AUTOINCREMENT," +
-				"name TEXT NOT NULL UNIQUE" +
-				");";
-			stmt.execute(sqlInstructors);
-
-			// Create Users table
-			String sqlUsers =
-				"CREATE TABLE IF NOT EXISTS users (" +
-				"id INTEGER PRIMARY KEY AUTOINCREMENT," +
-				"name TEXT NOT NULL," +
-				"role TEXT," +
-				"department TEXT," +
-				"email TEXT" +
-				");";
-			stmt.execute(sqlUsers);
-
-			// Create Classrooms table
-			String sqlClassrooms =
-				"CREATE TABLE IF NOT EXISTS classrooms (" +
-				"id INTEGER PRIMARY KEY AUTOINCREMENT," +
-				"name TEXT NOT NULL UNIQUE," +
-				"capacity INTEGER NOT NULL," +
-				"room_type TEXT DEFAULT 'LECTURE'," +
-				"building TEXT," +
-				"status TEXT," +
-				"utilization TEXT" +
-				");";
-			stmt.execute(sqlClassrooms);
-
-			// Create Sections table
-			String sqlSections =
-				"CREATE TABLE IF NOT EXISTS sections (" +
-				"id INTEGER PRIMARY KEY AUTOINCREMENT," +
-				"name TEXT NOT NULL UNIQUE," +
-				"size INTEGER NOT NULL," +
-				"duration_minutes INTEGER DEFAULT 60," +
-				"color TEXT DEFAULT '#3498db'," + // Added color
-				"instructor_id INTEGER," + // Added instructor_id
-				"required_room_type TEXT," + // Added required_room_type
-				"FOREIGN KEY (instructor_id) REFERENCES instructors(id)" +
-				");";
-			stmt.execute(sqlSections);
-
-			// Create Schedules table
-			// Storing time as minutes from midnight (e.g., 0 = 00:00, 420 = 07:00)
-			String sqlSchedules =
-				"CREATE TABLE IF NOT EXISTS schedules (" +
-				"id INTEGER PRIMARY KEY AUTOINCREMENT," +
-				"section_id INTEGER NOT NULL," +
-				"classroom_id INTEGER NOT NULL," +
-				"day_of_week INTEGER NOT NULL," + // 1=Monday, 7=Sunday
-				"start_time INTEGER NOT NULL," +
-				"end_time INTEGER NOT NULL," +
-				"FOREIGN KEY (section_id) REFERENCES sections(id)," +
-				"FOREIGN KEY (classroom_id) REFERENCES classrooms(id)" +
-				");";
-			stmt.execute(sqlSchedules);
-
-			// Seed data
-			seedData(conn);
-
-			System.out.println("Database initialized.");
+			if (!dbExists) {
+				seedData(conn);
+				System.out.println("Database initialized (fresh).");
+			} else {
+				System.out.println(
+					"Database already exists; skipping seeding."
+				);
+			}
 		} catch (SQLException e) {
 			System.err.println(
 				"Error initializing database: " + e.getMessage()
@@ -98,141 +52,135 @@ public class DatabaseManager {
 		}
 	}
 
+	private static void createTables(Statement stmt) throws SQLException {
+		// Create Instructors table
+		String sqlInstructors =
+			"CREATE TABLE IF NOT EXISTS instructors (" +
+			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+			"name TEXT NOT NULL UNIQUE" +
+			");";
+		stmt.execute(sqlInstructors);
+
+		// Create Users table
+		String sqlUsers =
+			"CREATE TABLE IF NOT EXISTS users (" +
+			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+			"name TEXT NOT NULL," +
+			"role TEXT," +
+			"department TEXT," +
+			"email TEXT" +
+			");";
+		stmt.execute(sqlUsers);
+
+		// Create Classrooms table
+		String sqlClassrooms =
+			"CREATE TABLE IF NOT EXISTS classrooms (" +
+			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+			"name TEXT NOT NULL UNIQUE," +
+			"capacity INTEGER NOT NULL," +
+			"room_type TEXT DEFAULT 'LECTURE'," +
+			"building TEXT," +
+			"status TEXT," +
+			"utilization TEXT" +
+			");";
+		stmt.execute(sqlClassrooms);
+
+		// Create Sections table (defaults sourced from default.json)
+		String defaultColor = SECTION_DEFAULTS.getColor() != null
+			? SECTION_DEFAULTS.getColor().replace("'", "''")
+			: "#3498db";
+		int defaultDuration = SECTION_DEFAULTS.getDurationMinutes();
+		String sqlSections = String.format(
+			"CREATE TABLE IF NOT EXISTS sections (" +
+			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+			"name TEXT NOT NULL UNIQUE," +
+			"size INTEGER NOT NULL," +
+			"duration_minutes INTEGER DEFAULT %d," +
+			"color TEXT DEFAULT '%s'," +
+			"instructor_id INTEGER," +
+			"required_room_type TEXT," +
+			"FOREIGN KEY (instructor_id) REFERENCES instructors(id)" +
+			");",
+			defaultDuration,
+			defaultColor
+		);
+		stmt.execute(sqlSections);
+
+		// Create Schedules table
+		String sqlSchedules =
+			"CREATE TABLE IF NOT EXISTS schedules (" +
+			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+			"section_id INTEGER NOT NULL," +
+			"classroom_id INTEGER NOT NULL," +
+			"day_of_week INTEGER NOT NULL," +
+			"start_time INTEGER NOT NULL," +
+			"end_time INTEGER NOT NULL," +
+			"FOREIGN KEY (section_id) REFERENCES sections(id)," +
+			"FOREIGN KEY (classroom_id) REFERENCES classrooms(id)" +
+			");";
+		stmt.execute(sqlSchedules);
+	}
+
 	private static void seedData(Connection conn) throws SQLException {
-		try (Statement stmt = conn.createStatement()) {
-			// 0. Seed Instructors
-			String[] instructors = {
-				"Espinosa, Kathryn Faith B.",
-				"Solomon, Francis",
-				"Jade Macailing",
-				"Pacpakin, Jessa C.",
-				"Bantigue, Dominic Ramos",
-				"Dayrit, Reinamie",
-			};
-			for (String name : instructors) {
-				stmt.execute(
-					"INSERT INTO instructors (name) VALUES ('" + name + "')"
-				);
-			}
-			System.out.println("Seeded instructors.");
-
-			// 1. Seed Classrooms
-			String[][] rooms = {
-				{ "403", "40", "LECTURE" },
-				{ "COMLAB1", "40", "LAB" },
-				{ "402", "40", "LECTURE" },
-				{ "PHYLAB", "40", "LAB" },
-				{ "COMLAB2", "40", "LAB" },
-				{ "DINING", "40", "LECTURE" },
-			};
-
-			for (String[] room : rooms) {
-				String sql = String.format(
-					"INSERT INTO classrooms (name, capacity, room_type) VALUES ('%s', %s, '%s')",
-					room[0],
-					room[1],
-					room[2]
-				);
-				stmt.execute(sql);
-			}
-			System.out.println("Seeded classrooms.");
+		insertInstructors(conn, SEED_DATA.getInstructors());
+		insertClassrooms(conn, SEED_DATA.getClassrooms());
+		for (SectionSeed sectionSeed : SEED_DATA.getSections()) {
+			insertSectionSeed(conn, sectionSeed);
 		}
-
-		// 2. Seed Sections and Schedules
-
-		// 1. Platform Technology (Operating Systems)
-		insertSectionWithSchedule(
-			conn,
-			"Platform Tech (Operating Systems)",
-			40,
-			"#e74c3c",
-			"Espinosa, Kathryn Faith B.",
-			new String[] { "M", "3:00PM - 5:00PM", "403" },
-			new String[] { "F", "1:00PM - 4:00PM", "COMLAB1" }
-		);
-
-		// 2. Object-Oriented Programming
-		insertSectionWithSchedule(
-			conn,
-			"Object-Oriented Programming",
-			40,
-			"#3498db",
-			"Solomon, Francis",
-			new String[] { "M", "5:00PM - 7:00PM", "COMLAB1" },
-			new String[] { "W", "7:30AM - 10:30AM", "COMLAB1" }
-		);
-
-		// 3. Readings in Philippine History
-		insertSectionWithSchedule(
-			conn,
-			"Readings in Phil. History",
-			40,
-			"#f1c40f",
-			"Pacpakin, Jessa C.",
-			new String[] { "MTh", "10:30AM - 12:00PM", "402" }
-		);
-
-		// 4. Data Structures and Algorithms
-		insertSectionWithSchedule(
-			conn,
-			"Data Structures and Algorithms",
-			40,
-			"#2ecc71",
-			"Solomon, Francis",
-			new String[] { "T", "8:00AM - 10:00AM", "PHYLAB" },
-			new String[] { "M", "7:30AM - 10:30AM", "COMLAB2" }
-		);
-
-		// 5. Human-Computer Interaction
-		insertSectionWithSchedule(
-			conn,
-			"Human-Computer Interaction",
-			40,
-			"#9b59b6",
-			"Bantigue, Dominic Ramos",
-			new String[] { "T", "1:00PM - 3:00PM", "DINING" },
-			new String[] { "W", "3:00PM - 6:00PM", "COMLAB1" }
-		);
-
-		// 6. Principles of Communication
-		insertSectionWithSchedule(
-			conn,
-			"Principles of Communication",
-			40,
-			"#e67e22",
-			"Dayrit, Reinamie",
-			new String[] { "Th", "7:30AM - 10:30AM", "402" }
-		);
-
 		System.out.println("Seeded sections and schedules.");
 	}
 
-	private static void insertSectionWithSchedule(
+	private static void insertInstructors(
 		Connection conn,
-		String name,
-		int size,
-		String color,
-		String instructorName,
-		String[]... schedules
+		List<String> instructors
 	) throws SQLException {
-		// Lookup Instructor
-		int instructorId = -1;
-		if (instructorName != null) {
-			try (
-				PreparedStatement pstmt = conn.prepareStatement(
-					"SELECT id FROM instructors WHERE name = ?"
-				)
-			) {
-				pstmt.setString(1, instructorName);
-				try (ResultSet rs = pstmt.executeQuery()) {
-					if (rs.next()) instructorId = rs.getInt(1);
-				}
+		if (instructors == null || instructors.isEmpty()) {
+			return;
+		}
+		String sql = "INSERT INTO instructors (name) VALUES (?)";
+		try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			for (String name : instructors) {
+				pstmt.setString(1, name);
+				pstmt.executeUpdate();
 			}
 		}
+		System.out.println("Seeded instructors.");
+	}
 
-		// Insert Section
+	private static void insertClassrooms(
+		Connection conn,
+		List<ClassroomSeed> classrooms
+	) throws SQLException {
+		if (classrooms == null || classrooms.isEmpty()) {
+			return;
+		}
+		String sql =
+			"INSERT INTO classrooms (name, capacity, room_type) VALUES (?, ?, ?)";
+		try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			for (ClassroomSeed room : classrooms) {
+				pstmt.setString(1, room.getName());
+				pstmt.setInt(2, room.getCapacity());
+				pstmt.setString(3, room.getRoomType());
+				pstmt.executeUpdate();
+			}
+		}
+		System.out.println("Seeded classrooms.");
+	}
+
+	private static void insertSectionSeed(
+		Connection conn,
+		SectionSeed sectionSeed
+	) throws SQLException {
+		if (sectionSeed == null) {
+			return;
+		}
+		int instructorId = findInstructorId(conn, sectionSeed.getInstructor());
+		int sectionDuration = calculateSectionDuration(
+			sectionSeed.getSchedules()
+		);
+
 		String sqlSection =
-			"INSERT INTO sections (name, size, color, instructor_id) VALUES (?, ?, ?, ?)";
+			"INSERT INTO sections (name, size, duration_minutes, color, instructor_id) VALUES (?, ?, ?, ?, ?)";
 
 		int sectionId = -1;
 		try (
@@ -241,13 +189,14 @@ public class DatabaseManager {
 				Statement.RETURN_GENERATED_KEYS
 			)
 		) {
-			pstmt.setString(1, name);
-			pstmt.setInt(2, size);
-			pstmt.setString(3, color);
+			pstmt.setString(1, sectionSeed.getName());
+			pstmt.setInt(2, sectionSeed.getSize());
+			pstmt.setInt(3, sectionDuration);
+			pstmt.setString(4, sectionSeed.getColor());
 			if (instructorId != -1) {
-				pstmt.setInt(4, instructorId);
+				pstmt.setInt(5, instructorId);
 			} else {
-				pstmt.setNull(4, java.sql.Types.INTEGER);
+				pstmt.setNull(5, java.sql.Types.INTEGER);
 			}
 			pstmt.executeUpdate();
 
@@ -258,83 +207,110 @@ public class DatabaseManager {
 			}
 		}
 
-		if (sectionId == -1) return;
+		if (sectionId == -1) {
+			return;
+		}
 
-		// Insert Schedules
-		for (String[] sched : schedules) {
-			String days = sched[0]; // e.g., "MW", "MTh", "T"
-			String timeRange = sched[1]; // e.g., "9:00AM - 10:30AM"
-			String roomName = sched[2];
+		insertSchedules(conn, sectionId, sectionSeed.getSchedules());
+	}
 
-			// Parse Time
-			int[] times = parseTimeRange(timeRange);
+	private static void insertSchedules(
+		Connection conn,
+		int sectionId,
+		List<ScheduleSeed> schedules
+	) throws SQLException {
+		if (schedules == null || schedules.isEmpty()) {
+			return;
+		}
+		for (ScheduleSeed schedule : schedules) {
+			if (schedule == null) {
+				continue;
+			}
+			int[] times = parseTimeRange(schedule.getTime());
 			int start = times[0];
 			int end = times[1];
-
-			// Get Room ID
-			int roomId = -1;
-			try (
-				PreparedStatement pstmtRoom = conn.prepareStatement(
-					"SELECT id FROM classrooms WHERE name = ?"
-				)
-			) {
-				pstmtRoom.setString(1, roomName);
-				try (ResultSet rsRoom = pstmtRoom.executeQuery()) {
-					if (rsRoom.next()) {
-						roomId = rsRoom.getInt(1);
-					}
-				}
+			int roomId = findClassroomId(conn, schedule.getRoom());
+			if (roomId == -1) {
+				continue;
 			}
-
-			// Parse Days and Insert
-			// Simple parser for M, T, W, Th, F, S, Su
-			// Note: "Th" must be checked before "T"
-			// "MTh" -> M and Th
-
-			if (days.contains("M")) insertSchedule(
+			insertScheduleForDays(
 				conn,
 				sectionId,
 				roomId,
-				1,
-				start,
-				end
-			);
-			if (days.contains("Th")) insertSchedule(
-				conn,
-				sectionId,
-				roomId,
-				4,
-				start,
-				end
-			);
-
-			String tempDays = days.replace("Th", ""); // Remove Th
-			if (tempDays.contains("T")) insertSchedule(
-				conn,
-				sectionId,
-				roomId,
-				2,
-				start,
-				end
-			);
-
-			if (days.contains("W")) insertSchedule(
-				conn,
-				sectionId,
-				roomId,
-				3,
-				start,
-				end
-			);
-			if (days.contains("F")) insertSchedule(
-				conn,
-				sectionId,
-				roomId,
-				5,
+				schedule.getDays(),
 				start,
 				end
 			);
 		}
+	}
+
+	private static void insertScheduleForDays(
+		Connection conn,
+		int sectionId,
+		int roomId,
+		String days,
+		int start,
+		int end
+	) throws SQLException {
+		if (days == null || days.isEmpty()) {
+			return;
+		}
+		if (days.contains("M")) {
+			insertSchedule(conn, sectionId, roomId, 1, start, end);
+		}
+		if (days.contains("Th")) {
+			insertSchedule(conn, sectionId, roomId, 4, start, end);
+		}
+		String tempDays = days.replace("Th", "");
+		if (tempDays.contains("T")) {
+			insertSchedule(conn, sectionId, roomId, 2, start, end);
+		}
+		if (days.contains("W")) {
+			insertSchedule(conn, sectionId, roomId, 3, start, end);
+		}
+		if (days.contains("F")) {
+			insertSchedule(conn, sectionId, roomId, 5, start, end);
+		}
+	}
+
+	private static int findInstructorId(Connection conn, String instructorName)
+		throws SQLException {
+		if (instructorName == null || instructorName.isBlank()) {
+			return -1;
+		}
+		try (
+			PreparedStatement pstmt = conn.prepareStatement(
+				"SELECT id FROM instructors WHERE name = ?"
+			)
+		) {
+			pstmt.setString(1, instructorName);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				if (rs.next()) {
+					return rs.getInt(1);
+				}
+			}
+		}
+		return -1;
+	}
+
+	private static int findClassroomId(Connection conn, String roomName)
+		throws SQLException {
+		if (roomName == null || roomName.isBlank()) {
+			return -1;
+		}
+		try (
+			PreparedStatement pstmt = conn.prepareStatement(
+				"SELECT id FROM classrooms WHERE name = ?"
+			)
+		) {
+			pstmt.setString(1, roomName);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				if (rs.next()) {
+					return rs.getInt(1);
+				}
+			}
+		}
+		return -1;
 	}
 
 	private static void insertSchedule(
@@ -361,6 +337,27 @@ public class DatabaseManager {
 		// "9:00AM - 10:30AM"
 		String[] parts = timeRange.split(" - ");
 		return new int[] { parseTime(parts[0]), parseTime(parts[1]) };
+	}
+
+	private static int calculateSectionDuration(List<ScheduleSeed> schedules) {
+		int defaultDuration = SECTION_DEFAULTS.getDurationMinutes();
+		if (schedules == null || schedules.isEmpty()) {
+			return defaultDuration;
+		}
+
+		int maxDuration = 0;
+		for (ScheduleSeed schedule : schedules) {
+			if (schedule == null || schedule.getTime() == null) {
+				continue;
+			}
+			int[] times = parseTimeRange(schedule.getTime());
+			int duration = times[1] - times[0];
+			if (duration > maxDuration) {
+				maxDuration = duration;
+			}
+		}
+
+		return maxDuration > 0 ? maxDuration : defaultDuration;
 	}
 
 	private static int parseTime(String timeStr) {
