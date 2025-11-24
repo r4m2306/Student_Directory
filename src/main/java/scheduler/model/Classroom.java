@@ -6,20 +6,29 @@ public class Classroom {
 	private String name;
 	private int capacity;
 	private String roomType;
+	private String building;
+	private String status;
+	private String utilization;
 
 	public Classroom() {}
 
-	public Classroom(int id, String name, int capacity, String roomType) {
+	public Classroom(int id, String name, int capacity, String roomType, String building, String status, String utilization) {
 		this.id = id;
 		this.name = name;
 		this.capacity = capacity;
 		this.roomType = roomType;
+		this.building = building;
+		this.status = status;
+		this.utilization = utilization;
 	}
 
-	public Classroom(String name, int capacity, String roomType) {
+	public Classroom(String name, int capacity, String roomType, String building, String status, String utilization) {
 		this.name = name;
 		this.capacity = capacity;
 		this.roomType = roomType;
+		this.building = building;
+		this.status = status;
+		this.utilization = utilization;
 	}
 
 	public int getId() {
@@ -52,6 +61,30 @@ public class Classroom {
 
 	public void setRoomType(String roomType) {
 		this.roomType = roomType;
+	}
+
+	public String getBuilding() {
+		return building;
+	}
+
+	public void setBuilding(String building) {
+		this.building = building;
+	}
+
+	public String getStatus() {
+		return status;
+	}
+
+	public void setStatus(String status) {
+		this.status = status;
+	}
+
+	public String getUtilization() {
+		return utilization;
+	}
+
+	public void setUtilization(String utilization) {
+		this.utilization = utilization;
 	}
 
 	@Override

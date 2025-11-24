@@ -34,13 +34,27 @@ public class DatabaseManager {
 				");";
 			stmt.execute(sqlInstructors);
 
+			// Create Users table
+			String sqlUsers =
+				"CREATE TABLE IF NOT EXISTS users (" +
+				"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+				"name TEXT NOT NULL," +
+				"role TEXT," +
+				"department TEXT," +
+				"email TEXT" +
+				");";
+			stmt.execute(sqlUsers);
+
 			// Create Classrooms table
 			String sqlClassrooms =
 				"CREATE TABLE IF NOT EXISTS classrooms (" +
 				"id INTEGER PRIMARY KEY AUTOINCREMENT," +
 				"name TEXT NOT NULL UNIQUE," +
 				"capacity INTEGER NOT NULL," +
-				"room_type TEXT DEFAULT 'LECTURE'" + // Added room_type
+				"room_type TEXT DEFAULT 'LECTURE'," +
+				"building TEXT," +
+				"status TEXT," +
+				"utilization TEXT" +
 				");";
 			stmt.execute(sqlClassrooms);
 

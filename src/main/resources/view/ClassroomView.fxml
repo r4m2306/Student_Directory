@@ -28,6 +28,9 @@
                   <TextField fx:id="nameField" promptText="Room Name" />
                   <TextField fx:id="roomTypeField" promptText="Room Type" />
                   <TextField fx:id="capacityField" promptText="Capacity" />
+                  <TextField fx:id="buildingField" promptText="Building" />
+                  <TextField fx:id="statusField" promptText="Status" />
+                  <TextField fx:id="utilizationField" promptText="Utilization" />
                   <Button mnemonicParsing="false" onAction="#addClassroom" text="Add" styleClass="btn-primary" />
                   <Button mnemonicParsing="false" onAction="#updateClassroom" text="Update" />
                   <Button mnemonicParsing="false" onAction="#clearFields" text="Clear" />
@@ -38,10 +41,13 @@
       </VBox>
       <TableView fx:id="classroomTable" prefHeight="400.0" prefWidth="600.0">
         <columns>
-          <TableColumn fx:id="idColumn" prefWidth="75.0" text="ID" />
-          <TableColumn fx:id="nameColumn" prefWidth="200.0" text="Name" />
-          <TableColumn fx:id="roomTypeColumn" prefWidth="150.0" text="Room Type" />
-            <TableColumn fx:id="capacityColumn" prefWidth="100.0" text="Capacity" />
+          <TableColumn fx:id="idColumn" prefWidth="50.0" text="ID" />
+          <TableColumn fx:id="nameColumn" prefWidth="150.0" text="Name" />
+          <TableColumn fx:id="roomTypeColumn" prefWidth="100.0" text="Room Type" />
+          <TableColumn fx:id="capacityColumn" prefWidth="75.0" text="Capacity" />
+          <TableColumn fx:id="buildingColumn" prefWidth="100.0" text="Building" />
+          <TableColumn fx:id="statusColumn" prefWidth="100.0" text="Status" />
+          <TableColumn fx:id="utilizationColumn" prefWidth="100.0" text="Utilization" />
         </columns>
       </TableView>
    </items>

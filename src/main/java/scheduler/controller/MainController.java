@@ -28,6 +28,11 @@ public class MainController {
 	}
 
 	@FXML
+	void showUsers(ActionEvent event) {
+		loadView("UserView");
+	}
+
+	@FXML
 	void showScheduler(ActionEvent event) {
 		loadView("SchedulerView");
 	}

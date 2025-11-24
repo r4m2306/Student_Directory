@@ -31,7 +31,8 @@ public class ScheduleDAO {
 		String sql =
 			"SELECT s.id, s.section_id, s.classroom_id, s.day_of_week, s.start_time, s.end_time, " +
 			"sec.name as sec_name, sec.size as sec_size, sec.color as sec_color, " +
-			"c.name as c_name, c.capacity as c_capacity, c.room_type as c_room_type " +
+			"c.name as c_name, c.capacity as c_capacity, c.room_type as c_room_type, " +
+			"c.building as c_building, c.status as c_status, c.utilization as c_utilization " +
 			"FROM schedules s " +
 			"JOIN sections sec ON s.section_id = sec.id " +
 			"JOIN classrooms c ON s.classroom_id = c.id";
@@ -66,7 +67,10 @@ public class ScheduleDAO {
 					rs.getInt("classroom_id"),
 					rs.getString("c_name"),
 					rs.getInt("c_capacity"),
-					rs.getString("c_room_type")
+					rs.getString("c_room_type"),
+					rs.getString("c_building"),
+					rs.getString("c_status"),
+					rs.getString("c_utilization")
 				);
 
 				schedule.setSection(section);
