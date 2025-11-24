@@ -26,8 +26,9 @@
             <HBox spacing="10.0">
                <children>
                   <TextField fx:id="nameField" promptText="Room Name" />
+                  <TextField fx:id="roomTypeField" promptText="Room Type" />
                   <TextField fx:id="capacityField" promptText="Capacity" />
-                  <Button mnemonicParsing="false" onAction="#addClassroom" text="Add" />
+                  <Button mnemonicParsing="false" onAction="#addClassroom" text="Add" styleClass="btn-primary" />
                   <Button mnemonicParsing="false" onAction="#updateClassroom" text="Update" />
                   <Button mnemonicParsing="false" onAction="#clearFields" text="Clear" />
                   <Button mnemonicParsing="false" onAction="#deleteClassroom" text="Delete Selected" />
@@ -39,6 +40,7 @@
         <columns>
           <TableColumn fx:id="idColumn" prefWidth="75.0" text="ID" />
           <TableColumn fx:id="nameColumn" prefWidth="200.0" text="Name" />
+          <TableColumn fx:id="roomTypeColumn" prefWidth="150.0" text="Room Type" />
             <TableColumn fx:id="capacityColumn" prefWidth="100.0" text="Capacity" />
         </columns>
       </TableView>

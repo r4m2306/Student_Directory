@@ -44,4 +44,4 @@ if (Test-Path $libPath) {
 }
 
 Write-Host "Running Scheduler App..."
-java --module-path $modulePath --add-modules $modules -Djava.library.path="$($javafxLocations[0])\bin" --enable-native-access=javafx.graphics -cp $classPath scheduler.app.App
+& java --module-path $modulePath --add-modules $modules "-Djava.library.path=$($javafxLocations[0])\bin" --enable-native-access=javafx.graphics -cp $classPath scheduler.app.App

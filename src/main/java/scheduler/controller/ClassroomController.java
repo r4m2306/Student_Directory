@@ -20,6 +20,9 @@ public class ClassroomController {
 	private TextField nameField;
 
 	@FXML
+	private TextField roomTypeField;
+
+	@FXML
 	private TextField capacityField;
 
 	@FXML
@@ -32,6 +35,9 @@ public class ClassroomController {
 	private TableColumn<Classroom, String> nameColumn;
 
 	@FXML
+	private TableColumn<Classroom, String> roomTypeColumn;
+
+	@FXML
 	private TableColumn<Classroom, Integer> capacityColumn;
 
 	private final ClassroomDAO classroomDAO = new ClassroomDAO();
@@ -42,6 +48,9 @@ public class ClassroomController {
 	public void initialize() {
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
+		roomTypeColumn.setCellValueFactory(
+			new PropertyValueFactory<>("roomType")
+		);
 		capacityColumn.setCellValueFactory(
 			new PropertyValueFactory<>("capacity")
 		);
@@ -54,6 +63,7 @@ public class ClassroomController {
 			.addListener((obs, oldSelection, newSelection) -> {
 				if (newSelection != null) {
 					nameField.setText(newSelection.getName());
+					roomTypeField.setText(newSelection.getRoomType());
 					capacityField.setText(
 						String.valueOf(newSelection.getCapacity())
 					);
@@ -75,18 +85,20 @@ public class ClassroomController {
 	@FXML
 	void addClassroom(ActionEvent event) {
 		String name = nameField.getText();
+		String roomType = roomTypeField.getText();
 		String capacityStr = capacityField.getText();
 
-		if (name.isEmpty() || capacityStr.isEmpty()) {
+		if (name.isEmpty() || roomType.isEmpty() || capacityStr.isEmpty()) {
 			showAlert("Validation Error", "Please fill in all fields.");
 			return;
 		}
 
 		try {
 			int capacity = Integer.parseInt(capacityStr);
-			Classroom classroom = new Classroom(name, capacity, "LECTURE");
+			Classroom classroom = new Classroom(name, capacity, roomType);
 			classroomDAO.insert(classroom);
 			nameField.clear();
+			roomTypeField.clear();
 			capacityField.clear();
 			loadClassrooms();
 		} catch (NumberFormatException e) {
@@ -136,9 +148,10 @@ public class ClassroomController {
 		}
 
 		String name = nameField.getText();
+		String roomType = roomTypeField.getText();
 		String capacityStr = capacityField.getText();
 
-		if (name.isEmpty() || capacityStr.isEmpty()) {
+		if (name.isEmpty() || roomType.isEmpty() || capacityStr.isEmpty()) {
 			showAlert("Validation Error", "Please fill in all fields.");
 			return;
 		}
@@ -146,6 +159,7 @@ public class ClassroomController {
 		try {
 			int capacity = Integer.parseInt(capacityStr);
 			selected.setName(name);
+			selected.setRoomType(roomType);
 			selected.setCapacity(capacity);
 			classroomDAO.update(selected);
 			clearFields(null);
@@ -163,6 +177,7 @@ public class ClassroomController {
 	@FXML
 	void clearFields(ActionEvent event) {
 		nameField.clear();
+		roomTypeField.clear();
 		capacityField.clear();
 		classroomTable.getSelectionModel().clearSelection();
 	}
