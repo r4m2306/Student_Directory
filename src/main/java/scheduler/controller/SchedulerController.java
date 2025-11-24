@@ -33,6 +33,8 @@ public class SchedulerController {
 	@FXML
 	private GridPane gridMonday, gridTuesday, gridWednesday, gridThursday, gridFriday;
 
+	private Tooltip activeDragTooltip;
+
 	private final ScheduleService scheduleService = new ScheduleService();
 	private final ClassroomDAO classroomDAO = new ClassroomDAO();
 	private final SectionDAO sectionDAO = new SectionDAO();
@@ -200,6 +202,27 @@ public class SchedulerController {
 		}
 	}
 
+	private String getErrorMessage(ValidationResult result) {
+		switch (result) {
+			case ROOM_OCCUPIED:
+				return "Room is already occupied at this time.";
+			case SECTION_BUSY:
+				return "Section has another class at this time.";
+			case CAPACITY_EXCEEDED:
+				return "Room capacity is too small for this section.";
+			case INSTRUCTOR_BUSY:
+				return "Instructor is teaching another class at this time.";
+			case ROOM_TYPE_MISMATCH:
+				return "Room type does not match section requirements.";
+			case INVALID_TIME:
+				return "Invalid time slot.";
+			case DATABASE_ERROR:
+				return "Database error occurred.";
+			default:
+				return "Invalid placement.";
+		}
+	}
+
 	private void setupDropTarget(
 		Pane cell,
 		int classroomId,
@@ -243,8 +266,25 @@ public class SchedulerController {
 				cell.getStyleClass().removeAll("drag-valid", "drag-conflict");
 				if (result == ValidationResult.SUCCESS) {
 					cell.getStyleClass().add("drag-valid");
+					if (activeDragTooltip != null) {
+						activeDragTooltip.hide();
+					}
 				} else {
 					cell.getStyleClass().add("drag-conflict");
+					if (activeDragTooltip == null) {
+						activeDragTooltip = new Tooltip();
+					}
+					activeDragTooltip.setText(getErrorMessage(result));
+					if (!activeDragTooltip.isShowing()) {
+						activeDragTooltip.show(
+							cell,
+							event.getScreenX() + 15,
+							event.getScreenY() + 15
+						);
+					} else {
+						activeDragTooltip.setX(event.getScreenX() + 15);
+						activeDragTooltip.setY(event.getScreenY() + 15);
+					}
 				}
 			}
 			event.consume();
@@ -252,10 +292,16 @@ public class SchedulerController {
 
 		cell.setOnDragExited(event -> {
 			cell.getStyleClass().removeAll("drag-valid", "drag-conflict");
+			if (activeDragTooltip != null) {
+				activeDragTooltip.hide();
+			}
 			event.consume();
 		});
 
 		cell.setOnDragDropped(event -> {
+			if (activeDragTooltip != null) {
+				activeDragTooltip.hide();
+			}
 			Dragboard db = event.getDragboard();
 			boolean success = false;
 			if (db.hasString()) {
