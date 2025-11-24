@@ -80,7 +80,10 @@ public class SectionController {
 		try {
 			int size = Integer.parseInt(sizeStr);
 			int duration = Integer.parseInt(durationStr);
-			Section section = new Section(name, size, duration);
+			// Default color, no instructor, no room requirement for now
+			String color =
+				"#" + Integer.toHexString((int) (Math.random() * 0xFFFFFF));
+			Section section = new Section(name, size, duration, color);
 			sectionDAO.insert(section);
 			nameField.clear();
 			sizeField.clear();

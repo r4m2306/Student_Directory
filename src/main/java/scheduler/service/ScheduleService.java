@@ -28,6 +28,24 @@ public class ScheduleService {
 		int startTime,
 		int endTime
 	) {
+		return validatePlacement(
+			sectionId,
+			classroomId,
+			dayOfWeek,
+			startTime,
+			endTime,
+			-1
+		);
+	}
+
+	public ValidationResult validatePlacement(
+		int sectionId,
+		int classroomId,
+		int dayOfWeek,
+		int startTime,
+		int endTime,
+		int excludeScheduleId
+	) {
 		try {
 			// Check 1: Capacity
 			Section section = sectionDAO.findById(sectionId);
@@ -41,11 +59,26 @@ public class ScheduleService {
 				return ValidationResult.CAPACITY_EXCEEDED;
 			}
 
-			// Check 2: Room Occupied
+			// Check 2: Room Type Mismatch
+			if (
+				section.getRequiredRoomType() != null &&
+				!section.getRequiredRoomType().isEmpty()
+			) {
+				if (
+					!section
+						.getRequiredRoomType()
+						.equalsIgnoreCase(classroom.getRoomType())
+				) {
+					return ValidationResult.ROOM_TYPE_MISMATCH;
+				}
+			}
+
+			// Check 3: Room Occupied
 			List<Schedule> roomSchedules = scheduleDAO.findByClassroom(
 				classroomId
 			);
 			for (Schedule s : roomSchedules) {
+				if (s.getId() == excludeScheduleId) continue; // Skip self
 				if (
 					s.getDayOfWeek() == dayOfWeek &&
 					isOverlapping(
@@ -64,6 +97,7 @@ public class ScheduleService {
 				sectionId
 			);
 			for (Schedule s : sectionSchedules) {
+				if (s.getId() == excludeScheduleId) continue; // Skip self
 				if (
 					s.getDayOfWeek() == dayOfWeek &&
 					isOverlapping(
@@ -74,6 +108,26 @@ public class ScheduleService {
 					)
 				) {
 					return ValidationResult.SECTION_BUSY;
+				}
+			}
+
+			// Check 4: Instructor Busy
+			if (section.getInstructorId() > 0) {
+				List<Schedule> instructorSchedules =
+					scheduleDAO.findByInstructor(section.getInstructorId());
+				for (Schedule s : instructorSchedules) {
+					if (s.getId() == excludeScheduleId) continue; // Skip self
+					if (
+						s.getDayOfWeek() == dayOfWeek &&
+						isOverlapping(
+							s.getStartTime(),
+							s.getEndTime(),
+							startTime,
+							endTime
+						)
+					) {
+						return ValidationResult.INSTRUCTOR_BUSY;
+					}
 				}
 			}
 

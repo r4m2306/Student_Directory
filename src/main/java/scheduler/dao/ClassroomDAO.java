@@ -9,7 +9,8 @@ import scheduler.model.Classroom;
 public class ClassroomDAO {
 
 	public void insert(Classroom classroom) throws SQLException {
-		String sql = "INSERT INTO classrooms(name, capacity) VALUES(?, ?)";
+		String sql =
+			"INSERT INTO classrooms(name, capacity, room_type) VALUES(?, ?, ?)";
 
 		try (
 			Connection conn = DatabaseManager.connect();
@@ -17,12 +18,13 @@ public class ClassroomDAO {
 		) {
 			pstmt.setString(1, classroom.getName());
 			pstmt.setInt(2, classroom.getCapacity());
+			pstmt.setString(3, classroom.getRoomType());
 			pstmt.executeUpdate();
 		}
 	}
 
 	public List<Classroom> findAll() throws SQLException {
-		String sql = "SELECT id, name, capacity FROM classrooms";
+		String sql = "SELECT id, name, capacity, room_type FROM classrooms";
 		List<Classroom> list = new ArrayList<>();
 
 		try (
@@ -35,7 +37,8 @@ public class ClassroomDAO {
 					new Classroom(
 						rs.getInt("id"),
 						rs.getString("name"),
-						rs.getInt("capacity")
+						rs.getInt("capacity"),
+						rs.getString("room_type")
 					)
 				);
 			}
@@ -56,7 +59,8 @@ public class ClassroomDAO {
 	}
 
 	public Classroom findById(int id) throws SQLException {
-		String sql = "SELECT id, name, capacity FROM classrooms WHERE id = ?";
+		String sql =
+			"SELECT id, name, capacity, room_type FROM classrooms WHERE id = ?";
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
@@ -67,7 +71,8 @@ public class ClassroomDAO {
 					return new Classroom(
 						rs.getInt("id"),
 						rs.getString("name"),
-						rs.getInt("capacity")
+						rs.getInt("capacity"),
+						rs.getString("room_type")
 					);
 				}
 			}

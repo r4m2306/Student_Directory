@@ -25,6 +25,9 @@ public class SchedulerController {
 	private ListView<Section> sectionListView;
 
 	@FXML
+	private TextField searchField;
+
+	@FXML
 	private TabPane dayTabPane;
 
 	@FXML
@@ -44,6 +47,12 @@ public class SchedulerController {
 	public void initialize() {
 		loadSections();
 		loadClassroomsAndBuildGrids();
+
+		searchField
+			.textProperty()
+			.addListener((observable, oldValue, newValue) -> {
+				filterSections(newValue);
+			});
 	}
 
 	private void loadSections() {
@@ -64,8 +73,18 @@ public class SchedulerController {
 						super.updateItem(item, empty);
 						if (empty || item == null) {
 							setText(null);
+							setStyle("");
 						} else {
 							setText(item.toString());
+							// Show color indicator
+							if (item.getColor() != null) {
+								setStyle(
+									"-fx-border-color: " +
+									item.getColor() +
+									"; -fx-border-width: 0 0 0 5;"
+								);
+							}
+
 							setOnDragDetected(event -> {
 								Dragboard db = startDragAndDrop(
 									TransferMode.COPY
@@ -83,6 +102,23 @@ public class SchedulerController {
 		} catch (SQLException e) {
 			e.printStackTrace();
 		}
+	}
+
+	private void filterSections(String query) {
+		if (query == null || query.isEmpty()) {
+			sectionListView.setItems(
+				FXCollections.observableArrayList(sectionMap.values())
+			);
+			return;
+		}
+
+		List<Section> filtered = sectionMap
+			.values()
+			.stream()
+			.filter(s -> s.getName().toLowerCase().contains(query.toLowerCase())
+			)
+			.toList();
+		sectionListView.setItems(FXCollections.observableArrayList(filtered));
 	}
 
 	private void loadClassroomsAndBuildGrids() {
@@ -175,11 +211,20 @@ public class SchedulerController {
 				event.getGestureSource() != cell &&
 				event.getDragboard().hasString()
 			) {
-				event.acceptTransferModes(TransferMode.COPY);
+				event.acceptTransferModes(TransferMode.COPY, TransferMode.MOVE);
 
-				int sectionId = Integer.parseInt(
-					event.getDragboard().getString()
-				);
+				String dragString = event.getDragboard().getString();
+				int sectionId;
+				int excludeScheduleId = -1;
+
+				if (dragString.startsWith("MOVE:")) {
+					String[] parts = dragString.split(":");
+					excludeScheduleId = Integer.parseInt(parts[1]);
+					sectionId = Integer.parseInt(parts[2]);
+				} else {
+					sectionId = Integer.parseInt(dragString);
+				}
+
 				Section section = sectionMap.get(sectionId);
 				int duration = section != null
 					? section.getDurationMinutes()
@@ -191,7 +236,8 @@ public class SchedulerController {
 					classroomId,
 					dayOfWeek,
 					startTime,
-					endTime
+					endTime,
+					excludeScheduleId
 				);
 
 				cell.getStyleClass().removeAll("drag-valid", "drag-conflict");
@@ -213,7 +259,20 @@ public class SchedulerController {
 			Dragboard db = event.getDragboard();
 			boolean success = false;
 			if (db.hasString()) {
-				int sectionId = Integer.parseInt(db.getString());
+				String dragString = db.getString();
+				int sectionId;
+				int excludeScheduleId = -1;
+				boolean isMove = false;
+
+				if (dragString.startsWith("MOVE:")) {
+					String[] parts = dragString.split(":");
+					excludeScheduleId = Integer.parseInt(parts[1]);
+					sectionId = Integer.parseInt(parts[2]);
+					isMove = true;
+				} else {
+					sectionId = Integer.parseInt(dragString);
+				}
+
 				Section section = sectionMap.get(sectionId);
 				int duration = section != null
 					? section.getDurationMinutes()
@@ -225,11 +284,15 @@ public class SchedulerController {
 					classroomId,
 					dayOfWeek,
 					startTime,
-					endTime
+					endTime,
+					excludeScheduleId
 				);
 
 				if (result == ValidationResult.SUCCESS) {
 					try {
+						if (isMove) {
+							scheduleService.deleteSchedule(excludeScheduleId);
+						}
 						scheduleService.createSchedule(
 							sectionId,
 							classroomId,
@@ -320,7 +383,23 @@ public class SchedulerController {
 
 		VBox block = new VBox();
 		block.getStyleClass().add("schedule-block");
-		block.getChildren().add(new Label(schedule.getSection().getName()));
+
+		// Apply color
+		String color = schedule.getSection().getColor();
+		if (color != null && !color.isEmpty()) {
+			block.setStyle(
+				"-fx-background-color: " +
+				color +
+				"; -fx-border-color: derive(" +
+				color +
+				", -20%);"
+			);
+		}
+
+		Label nameLabel = new Label(schedule.getSection().getName());
+		nameLabel.setWrapText(true);
+		block.getChildren().add(nameLabel);
+
 		block
 			.getChildren()
 			.add(
@@ -330,6 +409,40 @@ public class SchedulerController {
 					formatTime(schedule.getEndTime())
 				)
 			);
+
+		// Tooltip
+		Tooltip tooltip = new Tooltip(
+			schedule.getSection().getName() +
+			"\n" +
+			"Size: " +
+			schedule.getSection().getSize() +
+			"\n" +
+			"Room: " +
+			classrooms.get(colIndex - 1).getName() +
+			"\n" +
+			"Time: " +
+			formatTime(schedule.getStartTime()) +
+			" - " +
+			formatTime(schedule.getEndTime())
+		);
+		Tooltip.install(block, tooltip);
+
+		// Drag to Move
+		block.setOnDragDetected(event -> {
+			Dragboard db = block.startDragAndDrop(TransferMode.MOVE);
+			ClipboardContent content = new ClipboardContent();
+			// Format: MOVE:scheduleId:sectionId
+			content.putString(
+				"MOVE:" + schedule.getId() + ":" + schedule.getSection().getId()
+			);
+			db.setContent(content);
+			event.consume();
+		});
+
+		block.setOnDragDone(event -> {
+			if (event.getTransferMode() == TransferMode.MOVE) {}
+			event.consume();
+		});
 
 		// Add delete button
 		ContextMenu contextMenu = new ContextMenu();

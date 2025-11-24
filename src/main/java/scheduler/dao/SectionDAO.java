@@ -10,7 +10,7 @@ public class SectionDAO {
 
 	public void insert(Section section) throws SQLException {
 		String sql =
-			"INSERT INTO sections(name, size, duration_minutes) VALUES(?, ?, ?)";
+			"INSERT INTO sections(name, size, duration_minutes, color, instructor_id, required_room_type) VALUES(?, ?, ?, ?, ?, ?)";
 
 		try (
 			Connection conn = DatabaseManager.connect();
@@ -19,12 +19,20 @@ public class SectionDAO {
 			pstmt.setString(1, section.getName());
 			pstmt.setInt(2, section.getSize());
 			pstmt.setInt(3, section.getDurationMinutes());
+			pstmt.setString(4, section.getColor());
+			if (section.getInstructorId() > 0) {
+				pstmt.setInt(5, section.getInstructorId());
+			} else {
+				pstmt.setNull(5, Types.INTEGER);
+			}
+			pstmt.setString(6, section.getRequiredRoomType());
 			pstmt.executeUpdate();
 		}
 	}
 
 	public List<Section> findAll() throws SQLException {
-		String sql = "SELECT id, name, size, duration_minutes FROM sections";
+		String sql =
+			"SELECT id, name, size, duration_minutes, color, instructor_id, required_room_type FROM sections";
 		List<Section> list = new ArrayList<>();
 
 		try (
@@ -38,7 +46,10 @@ public class SectionDAO {
 						rs.getInt("id"),
 						rs.getString("name"),
 						rs.getInt("size"),
-						rs.getInt("duration_minutes")
+						rs.getInt("duration_minutes"),
+						rs.getString("color"),
+						rs.getInt("instructor_id"),
+						rs.getString("required_room_type")
 					)
 				);
 			}
@@ -60,7 +71,7 @@ public class SectionDAO {
 
 	public Section findById(int id) throws SQLException {
 		String sql =
-			"SELECT id, name, size, duration_minutes FROM sections WHERE id = ?";
+			"SELECT id, name, size, duration_minutes, color, instructor_id, required_room_type FROM sections WHERE id = ?";
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
@@ -72,7 +83,10 @@ public class SectionDAO {
 						rs.getInt("id"),
 						rs.getString("name"),
 						rs.getInt("size"),
-						rs.getInt("duration_minutes")
+						rs.getInt("duration_minutes"),
+						rs.getString("color"),
+						rs.getInt("instructor_id"),
+						rs.getString("required_room_type")
 					);
 				}
 			}

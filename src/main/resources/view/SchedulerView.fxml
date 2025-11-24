@@ -7,6 +7,7 @@
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.VBox?>
@@ -22,6 +23,7 @@
                </font>
             </Label>
             <Label text="Drag sections to the grid" textFill="#757575" />
+            <TextField fx:id="searchField" promptText="Search sections..." />
             <ListView fx:id="sectionListView" VBox.vgrow="ALWAYS" />
          </children>
          <padding>

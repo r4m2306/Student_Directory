@@ -6,28 +6,43 @@ public class Section {
 	private String name;
 	private int size;
 	private int durationMinutes;
+	private String color;
+	private int instructorId;
+	private String requiredRoomType;
 
 	public Section() {}
 
-	public Section(int id, String name, int size, int durationMinutes) {
+	public Section(
+		int id,
+		String name,
+		int size,
+		int durationMinutes,
+		String color,
+		int instructorId,
+		String requiredRoomType
+	) {
 		this.id = id;
 		this.name = name;
 		this.size = size;
 		this.durationMinutes = durationMinutes;
+		this.color = color;
+		this.instructorId = instructorId;
+		this.requiredRoomType = requiredRoomType;
 	}
 
 	public Section(int id, String name, int size) {
-		this(id, name, size, 60);
+		this(id, name, size, 60, "#3498db", 0, null);
 	}
 
-	public Section(String name, int size, int durationMinutes) {
+	public Section(String name, int size, int durationMinutes, String color) {
 		this.name = name;
 		this.size = size;
 		this.durationMinutes = durationMinutes;
+		this.color = color;
 	}
 
 	public Section(String name, int size) {
-		this(name, size, 60);
+		this(name, size, 60, "#3498db");
 	}
 
 	public int getId() {
@@ -60,6 +75,30 @@ public class Section {
 
 	public void setDurationMinutes(int durationMinutes) {
 		this.durationMinutes = durationMinutes;
+	}
+
+	public String getColor() {
+		return color;
+	}
+
+	public void setColor(String color) {
+		this.color = color;
+	}
+
+	public int getInstructorId() {
+		return instructorId;
+	}
+
+	public void setInstructorId(int instructorId) {
+		this.instructorId = instructorId;
+	}
+
+	public String getRequiredRoomType() {
+		return requiredRoomType;
+	}
+
+	public void setRequiredRoomType(String requiredRoomType) {
+		this.requiredRoomType = requiredRoomType;
 	}
 
 	@Override

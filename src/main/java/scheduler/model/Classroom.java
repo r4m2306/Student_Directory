@@ -5,18 +5,21 @@ public class Classroom {
 	private int id;
 	private String name;
 	private int capacity;
+	private String roomType;
 
 	public Classroom() {}
 
-	public Classroom(int id, String name, int capacity) {
+	public Classroom(int id, String name, int capacity, String roomType) {
 		this.id = id;
 		this.name = name;
 		this.capacity = capacity;
+		this.roomType = roomType;
 	}
 
-	public Classroom(String name, int capacity) {
+	public Classroom(String name, int capacity, String roomType) {
 		this.name = name;
 		this.capacity = capacity;
+		this.roomType = roomType;
 	}
 
 	public int getId() {
@@ -43,8 +46,16 @@ public class Classroom {
 		this.capacity = capacity;
 	}
 
+	public String getRoomType() {
+		return roomType;
+	}
+
+	public void setRoomType(String roomType) {
+		this.roomType = roomType;
+	}
+
 	@Override
 	public String toString() {
-		return name + " (" + capacity + ")";
+		return name + " (" + capacity + ") - " + roomType;
 	}
 }

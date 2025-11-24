@@ -71,7 +71,7 @@ public class ClassroomController {
 
 		try {
 			int capacity = Integer.parseInt(capacityStr);
-			Classroom classroom = new Classroom(name, capacity);
+			Classroom classroom = new Classroom(name, capacity, "LECTURE");
 			classroomDAO.insert(classroom);
 			nameField.clear();
 			capacityField.clear();

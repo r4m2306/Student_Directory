@@ -30,8 +30,8 @@ public class ScheduleDAO {
 	public List<Schedule> findAll() throws SQLException {
 		String sql =
 			"SELECT s.id, s.section_id, s.classroom_id, s.day_of_week, s.start_time, s.end_time, " +
-			"sec.name as sec_name, sec.size as sec_size, " +
-			"c.name as c_name, c.capacity as c_capacity " +
+			"sec.name as sec_name, sec.size as sec_size, sec.color as sec_color, " +
+			"c.name as c_name, c.capacity as c_capacity, c.room_type as c_room_type " +
 			"FROM schedules s " +
 			"JOIN sections sec ON s.section_id = sec.id " +
 			"JOIN classrooms c ON s.classroom_id = c.id";
@@ -56,12 +56,17 @@ public class ScheduleDAO {
 				Section section = new Section(
 					rs.getInt("section_id"),
 					rs.getString("sec_name"),
-					rs.getInt("sec_size")
+					rs.getInt("sec_size"),
+					60, // Duration not in query, defaulting
+					rs.getString("sec_color"),
+					0, // Instructor ID not in query
+					null // Required room type not in query
 				);
 				Classroom classroom = new Classroom(
 					rs.getInt("classroom_id"),
 					rs.getString("c_name"),
-					rs.getInt("c_capacity")
+					rs.getInt("c_capacity"),
+					rs.getString("c_room_type")
 				);
 
 				schedule.setSection(section);
@@ -109,6 +114,37 @@ public class ScheduleDAO {
 			PreparedStatement pstmt = conn.prepareStatement(sql)
 		) {
 			pstmt.setInt(1, sectionId);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					list.add(
+						new Schedule(
+							rs.getInt("id"),
+							rs.getInt("section_id"),
+							rs.getInt("classroom_id"),
+							rs.getInt("day_of_week"),
+							rs.getInt("start_time"),
+							rs.getInt("end_time")
+						)
+					);
+				}
+			}
+		}
+		return list;
+	}
+
+	public List<Schedule> findByInstructor(int instructorId)
+		throws SQLException {
+		String sql =
+			"SELECT s.* FROM schedules s " +
+			"JOIN sections sec ON s.section_id = sec.id " +
+			"WHERE sec.instructor_id = ?";
+		List<Schedule> list = new ArrayList<>();
+
+		try (
+			Connection conn = DatabaseManager.connect();
+			PreparedStatement pstmt = conn.prepareStatement(sql)
+		) {
+			pstmt.setInt(1, instructorId);
 			try (ResultSet rs = pstmt.executeQuery()) {
 				while (rs.next()) {
 					list.add(
