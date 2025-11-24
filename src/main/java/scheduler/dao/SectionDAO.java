@@ -93,4 +93,27 @@ public class SectionDAO {
 		}
 		return null;
 	}
+
+	public void update(Section section) throws SQLException {
+		String sql =
+			"UPDATE sections SET name = ?, size = ?, duration_minutes = ?, color = ?, instructor_id = ?, required_room_type = ? WHERE id = ?";
+
+		try (
+			Connection conn = DatabaseManager.connect();
+			PreparedStatement pstmt = conn.prepareStatement(sql)
+		) {
+			pstmt.setString(1, section.getName());
+			pstmt.setInt(2, section.getSize());
+			pstmt.setInt(3, section.getDurationMinutes());
+			pstmt.setString(4, section.getColor());
+			if (section.getInstructorId() > 0) {
+				pstmt.setInt(5, section.getInstructorId());
+			} else {
+				pstmt.setNull(5, Types.INTEGER);
+			}
+			pstmt.setString(6, section.getRequiredRoomType());
+			pstmt.setInt(7, section.getId());
+			pstmt.executeUpdate();
+		}
+	}
 }

@@ -79,4 +79,20 @@ public class ClassroomDAO {
 		}
 		return null;
 	}
+
+	public void update(Classroom classroom) throws SQLException {
+		String sql =
+			"UPDATE classrooms SET name = ?, capacity = ?, room_type = ? WHERE id = ?";
+
+		try (
+			Connection conn = DatabaseManager.connect();
+			PreparedStatement pstmt = conn.prepareStatement(sql)
+		) {
+			pstmt.setString(1, classroom.getName());
+			pstmt.setInt(2, classroom.getCapacity());
+			pstmt.setString(3, classroom.getRoomType());
+			pstmt.setInt(4, classroom.getId());
+			pstmt.executeUpdate();
+		}
+	}
 }

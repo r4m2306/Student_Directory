@@ -47,6 +47,19 @@ public class ClassroomController {
 		);
 
 		classroomTable.setItems(classroomList);
+
+		classroomTable
+			.getSelectionModel()
+			.selectedItemProperty()
+			.addListener((obs, oldSelection, newSelection) -> {
+				if (newSelection != null) {
+					nameField.setText(newSelection.getName());
+					capacityField.setText(
+						String.valueOf(newSelection.getCapacity())
+					);
+				}
+			});
+
 		loadClassrooms();
 	}
 
@@ -107,6 +120,51 @@ public class ClassroomController {
 				"Please select a classroom to delete."
 			);
 		}
+	}
+
+	@FXML
+	void updateClassroom(ActionEvent event) {
+		Classroom selected = classroomTable
+			.getSelectionModel()
+			.getSelectedItem();
+		if (selected == null) {
+			showAlert(
+				"Selection Error",
+				"Please select a classroom to update."
+			);
+			return;
+		}
+
+		String name = nameField.getText();
+		String capacityStr = capacityField.getText();
+
+		if (name.isEmpty() || capacityStr.isEmpty()) {
+			showAlert("Validation Error", "Please fill in all fields.");
+			return;
+		}
+
+		try {
+			int capacity = Integer.parseInt(capacityStr);
+			selected.setName(name);
+			selected.setCapacity(capacity);
+			classroomDAO.update(selected);
+			clearFields(null);
+			loadClassrooms();
+		} catch (NumberFormatException e) {
+			showAlert("Validation Error", "Capacity must be a number.");
+		} catch (SQLException e) {
+			showAlert(
+				"Database Error",
+				"Could not update classroom: " + e.getMessage()
+			);
+		}
+	}
+
+	@FXML
+	void clearFields(ActionEvent event) {
+		nameField.clear();
+		capacityField.clear();
+		classroomTable.getSelectionModel().clearSelection();
 	}
 
 	private void showAlert(String title, String content) {
