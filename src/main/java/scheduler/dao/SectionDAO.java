@@ -9,30 +9,20 @@ import scheduler.model.Section;
 public class SectionDAO {
 
 	public void insert(Section section) throws SQLException {
-		String sql =
-			"INSERT INTO sections(name, size, duration_minutes, color, instructor_id, required_room_type) VALUES(?, ?, ?, ?, ?, ?)";
+		String sql = "INSERT INTO sections(name, year_level) VALUES(?, ?)";
 
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
 		) {
 			pstmt.setString(1, section.getName());
-			pstmt.setInt(2, section.getSize());
-			pstmt.setInt(3, section.getDurationMinutes());
-			pstmt.setString(4, section.getColor());
-			if (section.getInstructorId() > 0) {
-				pstmt.setInt(5, section.getInstructorId());
-			} else {
-				pstmt.setNull(5, Types.INTEGER);
-			}
-			pstmt.setString(6, section.getRequiredRoomType());
+			pstmt.setString(2, section.getYearLevel());
 			pstmt.executeUpdate();
 		}
 	}
 
 	public List<Section> findAll() throws SQLException {
-		String sql =
-			"SELECT id, name, size, duration_minutes, color, instructor_id, required_room_type FROM sections";
+		String sql = "SELECT id, name, year_level FROM sections";
 		List<Section> list = new ArrayList<>();
 
 		try (
@@ -45,11 +35,7 @@ public class SectionDAO {
 					new Section(
 						rs.getInt("id"),
 						rs.getString("name"),
-						rs.getInt("size"),
-						rs.getInt("duration_minutes"),
-						rs.getString("color"),
-						rs.getInt("instructor_id"),
-						rs.getString("required_room_type")
+						rs.getString("year_level")
 					)
 				);
 			}
@@ -70,8 +56,7 @@ public class SectionDAO {
 	}
 
 	public Section findById(int id) throws SQLException {
-		String sql =
-			"SELECT id, name, size, duration_minutes, color, instructor_id, required_room_type FROM sections WHERE id = ?";
+		String sql = "SELECT id, name, year_level FROM sections WHERE id = ?";
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
@@ -82,11 +67,7 @@ public class SectionDAO {
 					return new Section(
 						rs.getInt("id"),
 						rs.getString("name"),
-						rs.getInt("size"),
-						rs.getInt("duration_minutes"),
-						rs.getString("color"),
-						rs.getInt("instructor_id"),
-						rs.getString("required_room_type")
+						rs.getString("year_level")
 					);
 				}
 			}
@@ -96,23 +77,15 @@ public class SectionDAO {
 
 	public void update(Section section) throws SQLException {
 		String sql =
-			"UPDATE sections SET name = ?, size = ?, duration_minutes = ?, color = ?, instructor_id = ?, required_room_type = ? WHERE id = ?";
+			"UPDATE sections SET name = ?, year_level = ? WHERE id = ?";
 
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
 		) {
 			pstmt.setString(1, section.getName());
-			pstmt.setInt(2, section.getSize());
-			pstmt.setInt(3, section.getDurationMinutes());
-			pstmt.setString(4, section.getColor());
-			if (section.getInstructorId() > 0) {
-				pstmt.setInt(5, section.getInstructorId());
-			} else {
-				pstmt.setNull(5, Types.INTEGER);
-			}
-			pstmt.setString(6, section.getRequiredRoomType());
-			pstmt.setInt(7, section.getId());
+			pstmt.setString(2, section.getYearLevel());
+			pstmt.setInt(3, section.getId());
 			pstmt.executeUpdate();
 		}
 	}

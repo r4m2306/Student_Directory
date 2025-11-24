@@ -23,13 +23,18 @@ public class MainController {
 	}
 
 	@FXML
+	void showCourses(ActionEvent event) {
+		loadView("CourseView");
+	}
+
+	@FXML
 	void showSections(ActionEvent event) {
 		loadView("SectionView");
 	}
 
 	@FXML
-	void showUsers(ActionEvent event) {
-		loadView("UserView");
+	void showStudents(ActionEvent event) {
+		loadView("StudentView");
 	}
 
 	@FXML

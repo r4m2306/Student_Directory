@@ -17,8 +17,9 @@
           <Menu mnemonicParsing="false" text="Manage">
             <items>
               <MenuItem mnemonicParsing="false" onAction="#showClassrooms" text="Classrooms" />
+                  <MenuItem mnemonicParsing="false" onAction="#showCourses" text="Courses" />
                   <MenuItem mnemonicParsing="false" onAction="#showSections" text="Sections" />
-                  <MenuItem mnemonicParsing="false" onAction="#showUsers" text="Users" />
+                  <MenuItem mnemonicParsing="false" onAction="#showStudents" text="Students" />
             </items>
           </Menu>
             <Menu mnemonicParsing="false" text="View">

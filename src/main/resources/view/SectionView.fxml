@@ -25,9 +25,8 @@
             </Label>
             <HBox spacing="10.0">
                <children>
-                  <TextField fx:id="nameField" promptText="Section Name" />
-                  <TextField fx:id="sizeField" promptText="Size (Students)" />
-                  <TextField fx:id="durationField" promptText="Duration (min)" text="60" />
+                  <TextField fx:id="nameField" promptText="Section Name (e.g. Block A)" />
+                  <TextField fx:id="yearLevelField" promptText="Year Level" />
                   <Button mnemonicParsing="false" onAction="#addSection" text="Add" />
                   <Button mnemonicParsing="false" onAction="#updateSection" text="Update" />
                   <Button mnemonicParsing="false" onAction="#clearFields" text="Clear" />
@@ -40,8 +39,7 @@
         <columns>
           <TableColumn fx:id="idColumn" prefWidth="75.0" text="ID" />
           <TableColumn fx:id="nameColumn" prefWidth="200.0" text="Name" />
-            <TableColumn fx:id="sizeColumn" prefWidth="100.0" text="Size" />
-            <TableColumn fx:id="durationColumn" prefWidth="100.0" text="Duration" />
+          <TableColumn fx:id="yearLevelColumn" prefWidth="150.0" text="Year Level" />
         </columns>
       </TableView>
    </items>

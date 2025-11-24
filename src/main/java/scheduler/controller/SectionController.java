@@ -20,10 +20,7 @@ public class SectionController {
 	private TextField nameField;
 
 	@FXML
-	private TextField sizeField;
-
-	@FXML
-	private TextField durationField;
+	private TextField yearLevelField;
 
 	@FXML
 	private TableView<Section> sectionTable;
@@ -35,10 +32,7 @@ public class SectionController {
 	private TableColumn<Section, String> nameColumn;
 
 	@FXML
-	private TableColumn<Section, Integer> sizeColumn;
-
-	@FXML
-	private TableColumn<Section, Integer> durationColumn;
+	private TableColumn<Section, String> yearLevelColumn;
 
 	private final SectionDAO sectionDAO = new SectionDAO();
 	private final ObservableList<Section> sectionList =
@@ -48,9 +42,8 @@ public class SectionController {
 	public void initialize() {
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
-		sizeColumn.setCellValueFactory(new PropertyValueFactory<>("size"));
-		durationColumn.setCellValueFactory(
-			new PropertyValueFactory<>("durationMinutes")
+		yearLevelColumn.setCellValueFactory(
+			new PropertyValueFactory<>("yearLevel")
 		);
 
 		sectionTable.setItems(sectionList);
@@ -61,10 +54,7 @@ public class SectionController {
 			.addListener((obs, oldSelection, newSelection) -> {
 				if (newSelection != null) {
 					nameField.setText(newSelection.getName());
-					sizeField.setText(String.valueOf(newSelection.getSize()));
-					durationField.setText(
-						String.valueOf(newSelection.getDurationMinutes())
-					);
+					yearLevelField.setText(newSelection.getYearLevel());
 				}
 			});
 
@@ -83,28 +73,18 @@ public class SectionController {
 	@FXML
 	void addSection(ActionEvent event) {
 		String name = nameField.getText();
-		String sizeStr = sizeField.getText();
-		String durationStr = durationField.getText();
+		String yearLevel = yearLevelField.getText();
 
-		if (name.isEmpty() || sizeStr.isEmpty() || durationStr.isEmpty()) {
-			showAlert("Validation Error", "Please fill in all fields.");
+		if (name.isEmpty() || yearLevel.isEmpty()) {
+			showAlert("Validation Error", "Name and Year Level are required.");
 			return;
 		}
 
 		try {
-			int size = Integer.parseInt(sizeStr);
-			int duration = Integer.parseInt(durationStr);
-			// Default color, no instructor, no room requirement for now
-			String color =
-				"#" + Integer.toHexString((int) (Math.random() * 0xFFFFFF));
-			Section section = new Section(name, size, duration, color);
+			Section section = new Section(name, yearLevel);
 			sectionDAO.insert(section);
-			nameField.clear();
-			sizeField.clear();
-			durationField.setText("60");
+			clearFields(null);
 			loadSections();
-		} catch (NumberFormatException e) {
-			showAlert("Validation Error", "Size and Duration must be numbers.");
 		} catch (SQLException e) {
 			showAlert(
 				"Database Error",
@@ -140,25 +120,19 @@ public class SectionController {
 		}
 
 		String name = nameField.getText();
-		String sizeStr = sizeField.getText();
-		String durationStr = durationField.getText();
+		String yearLevel = yearLevelField.getText();
 
-		if (name.isEmpty() || sizeStr.isEmpty() || durationStr.isEmpty()) {
-			showAlert("Validation Error", "Please fill in all fields.");
+		if (name.isEmpty() || yearLevel.isEmpty()) {
+			showAlert("Validation Error", "Name and Year Level are required.");
 			return;
 		}
 
 		try {
-			int size = Integer.parseInt(sizeStr);
-			int duration = Integer.parseInt(durationStr);
 			selected.setName(name);
-			selected.setSize(size);
-			selected.setDurationMinutes(duration);
+			selected.setYearLevel(yearLevel);
 			sectionDAO.update(selected);
 			clearFields(null);
 			loadSections();
-		} catch (NumberFormatException e) {
-			showAlert("Validation Error", "Size and Duration must be numbers.");
 		} catch (SQLException e) {
 			showAlert(
 				"Database Error",
@@ -170,8 +144,7 @@ public class SectionController {
 	@FXML
 	void clearFields(ActionEvent event) {
 		nameField.clear();
-		sizeField.clear();
-		durationField.setText("60");
+		yearLevelField.clear();
 		sectionTable.getSelectionModel().clearSelection();
 	}
 

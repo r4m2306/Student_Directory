@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import scheduler.db.DatabaseManager;
 import scheduler.model.Classroom;
+import scheduler.model.Course;
 import scheduler.model.Schedule;
 import scheduler.model.Section;
 
@@ -12,30 +13,37 @@ public class ScheduleDAO {
 
 	public void insert(Schedule schedule) throws SQLException {
 		String sql =
-			"INSERT INTO schedules(section_id, classroom_id, day_of_week, start_time, end_time) VALUES(?, ?, ?, ?, ?)";
+			"INSERT INTO schedules(course_id, section_id, classroom_id, day_of_week, start_time, end_time) VALUES(?, ?, ?, ?, ?, ?)";
 
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
 		) {
-			pstmt.setInt(1, schedule.getSectionId());
-			pstmt.setInt(2, schedule.getClassroomId());
-			pstmt.setInt(3, schedule.getDayOfWeek());
-			pstmt.setInt(4, schedule.getStartTime());
-			pstmt.setInt(5, schedule.getEndTime());
+			pstmt.setInt(1, schedule.getCourseId());
+			if (schedule.getSectionId() > 0) {
+				pstmt.setInt(2, schedule.getSectionId());
+			} else {
+				pstmt.setNull(2, Types.INTEGER);
+			}
+			pstmt.setInt(3, schedule.getClassroomId());
+			pstmt.setInt(4, schedule.getDayOfWeek());
+			pstmt.setInt(5, schedule.getStartTime());
+			pstmt.setInt(6, schedule.getEndTime());
 			pstmt.executeUpdate();
 		}
 	}
 
 	public List<Schedule> findAll() throws SQLException {
 		String sql =
-			"SELECT s.id, s.section_id, s.classroom_id, s.day_of_week, s.start_time, s.end_time, " +
-			"sec.name as sec_name, sec.size as sec_size, sec.color as sec_color, " +
-			"c.name as c_name, c.capacity as c_capacity, c.room_type as c_room_type, " +
-			"c.building as c_building, c.status as c_status, c.utilization as c_utilization " +
+			"SELECT s.id, s.course_id, s.section_id, s.classroom_id, s.day_of_week, s.start_time, s.end_time, " +
+			"c.name as c_name, c.size as c_size, c.color as c_color, " +
+			"sec.name as sec_name, sec.year_level as sec_year_level, " +
+			"cl.name as cl_name, cl.capacity as cl_capacity, cl.room_type as cl_room_type, " +
+			"cl.building as cl_building, cl.status as cl_status, cl.utilization as cl_utilization " +
 			"FROM schedules s " +
-			"JOIN sections sec ON s.section_id = sec.id " +
-			"JOIN classrooms c ON s.classroom_id = c.id";
+			"JOIN courses c ON s.course_id = c.id " +
+			"LEFT JOIN sections sec ON s.section_id = sec.id " +
+			"JOIN classrooms cl ON s.classroom_id = cl.id";
 
 		List<Schedule> list = new ArrayList<>();
 
@@ -47,6 +55,7 @@ public class ScheduleDAO {
 			while (rs.next()) {
 				Schedule schedule = new Schedule(
 					rs.getInt("id"),
+					rs.getInt("course_id"),
 					rs.getInt("section_id"),
 					rs.getInt("classroom_id"),
 					rs.getInt("day_of_week"),
@@ -54,25 +63,36 @@ public class ScheduleDAO {
 					rs.getInt("end_time")
 				);
 
-				Section section = new Section(
-					rs.getInt("section_id"),
-					rs.getString("sec_name"),
-					rs.getInt("sec_size"),
+				Course course = new Course(
+					rs.getInt("course_id"),
+					rs.getString("c_name"),
+					rs.getInt("c_size"),
 					60, // Duration not in query, defaulting
-					rs.getString("sec_color"),
+					rs.getString("c_color"),
 					0, // Instructor ID not in query
 					null // Required room type not in query
 				);
+
+				Section section = null;
+				if (rs.getInt("section_id") > 0) {
+					section = new Section(
+						rs.getInt("section_id"),
+						rs.getString("sec_name"),
+						rs.getString("sec_year_level")
+					);
+				}
+
 				Classroom classroom = new Classroom(
 					rs.getInt("classroom_id"),
-					rs.getString("c_name"),
-					rs.getInt("c_capacity"),
-					rs.getString("c_room_type"),
-					rs.getString("c_building"),
-					rs.getString("c_status"),
-					rs.getString("c_utilization")
+					rs.getString("cl_name"),
+					rs.getInt("cl_capacity"),
+					rs.getString("cl_room_type"),
+					rs.getString("cl_building"),
+					rs.getString("cl_status"),
+					rs.getString("cl_utilization")
 				);
 
+				schedule.setCourse(course);
 				schedule.setSection(section);
 				schedule.setClassroom(classroom);
 
@@ -96,6 +116,7 @@ public class ScheduleDAO {
 					list.add(
 						new Schedule(
 							rs.getInt("id"),
+							rs.getInt("course_id"),
 							rs.getInt("section_id"),
 							rs.getInt("classroom_id"),
 							rs.getInt("day_of_week"),
@@ -123,6 +144,35 @@ public class ScheduleDAO {
 					list.add(
 						new Schedule(
 							rs.getInt("id"),
+							rs.getInt("course_id"),
+							rs.getInt("section_id"),
+							rs.getInt("classroom_id"),
+							rs.getInt("day_of_week"),
+							rs.getInt("start_time"),
+							rs.getInt("end_time")
+						)
+					);
+				}
+			}
+		}
+		return list;
+	}
+
+	public List<Schedule> findByCourse(int courseId) throws SQLException {
+		String sql = "SELECT * FROM schedules WHERE course_id = ?";
+		List<Schedule> list = new ArrayList<>();
+
+		try (
+			Connection conn = DatabaseManager.connect();
+			PreparedStatement pstmt = conn.prepareStatement(sql)
+		) {
+			pstmt.setInt(1, courseId);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					list.add(
+						new Schedule(
+							rs.getInt("id"),
+							rs.getInt("course_id"),
 							rs.getInt("section_id"),
 							rs.getInt("classroom_id"),
 							rs.getInt("day_of_week"),
@@ -140,8 +190,8 @@ public class ScheduleDAO {
 		throws SQLException {
 		String sql =
 			"SELECT s.* FROM schedules s " +
-			"JOIN sections sec ON s.section_id = sec.id " +
-			"WHERE sec.instructor_id = ?";
+			"JOIN courses c ON s.course_id = c.id " +
+			"WHERE c.instructor_id = ?";
 		List<Schedule> list = new ArrayList<>();
 
 		try (
@@ -154,6 +204,7 @@ public class ScheduleDAO {
 					list.add(
 						new Schedule(
 							rs.getInt("id"),
+							rs.getInt("course_id"),
 							rs.getInt("section_id"),
 							rs.getInt("classroom_id"),
 							rs.getInt("day_of_week"),

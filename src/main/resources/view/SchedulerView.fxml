@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.ScrollPane?>
@@ -17,14 +18,23 @@
    <items>
       <VBox spacing="10.0">
          <children>
-            <Label text="Sections">
+            <Label text="Scheduling">
                <font>
                   <Font name="System Bold" size="18.0" />
                </font>
             </Label>
-            <Label text="Drag sections to the grid" textFill="#757575" />
-            <TextField fx:id="searchField" promptText="Search sections..." />
-            <ListView fx:id="sectionListView" VBox.vgrow="ALWAYS" />
+            
+            <Label text="Target Section (Group)" />
+            <ComboBox fx:id="sectionComboBox" maxWidth="Infinity" promptText="Select Section" />
+            
+            <Label text="Courses">
+               <font>
+                  <Font name="System Bold" size="14.0" />
+               </font>
+            </Label>
+            <Label text="Drag courses to the grid" textFill="#757575" />
+            <TextField fx:id="searchField" promptText="Search courses..." />
+            <ListView fx:id="courseListView" VBox.vgrow="ALWAYS" />
          </children>
          <padding>
             <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />

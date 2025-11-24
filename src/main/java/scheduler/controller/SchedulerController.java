@@ -11,9 +11,12 @@ import javafx.geometry.VPos;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
+import javafx.util.Callback;
 import scheduler.dao.ClassroomDAO;
+import scheduler.dao.CourseDAO;
 import scheduler.dao.SectionDAO;
 import scheduler.model.Classroom;
+import scheduler.model.Course;
 import scheduler.model.Schedule;
 import scheduler.model.Section;
 import scheduler.service.ScheduleService;
@@ -22,7 +25,10 @@ import scheduler.service.ValidationResult;
 public class SchedulerController {
 
 	@FXML
-	private ListView<Section> sectionListView;
+	private ListView<Course> courseListView;
+
+	@FXML
+	private ComboBox<Section> sectionComboBox;
 
 	@FXML
 	private TextField searchField;
@@ -37,8 +43,9 @@ public class SchedulerController {
 
 	private final ScheduleService scheduleService = new ScheduleService();
 	private final ClassroomDAO classroomDAO = new ClassroomDAO();
+	private final CourseDAO courseDAO = new CourseDAO();
 	private final SectionDAO sectionDAO = new SectionDAO();
-	private final Map<Integer, Section> sectionMap = new HashMap<>();
+	private final Map<Integer, Course> courseMap = new HashMap<>();
 
 	private List<Classroom> classrooms;
 	private final int START_HOUR = 7;
@@ -47,31 +54,32 @@ public class SchedulerController {
 
 	@FXML
 	public void initialize() {
+		loadCourses();
 		loadSections();
 		loadClassroomsAndBuildGrids();
 
 		searchField
 			.textProperty()
 			.addListener((observable, oldValue, newValue) -> {
-				filterSections(newValue);
+				filterCourses(newValue);
 			});
+
+		sectionComboBox.setOnAction(e -> {});
 	}
 
-	private void loadSections() {
+	private void loadCourses() {
 		try {
-			List<Section> sections = sectionDAO.findAll();
-			sectionMap.clear();
-			for (Section s : sections) {
-				sectionMap.put(s.getId(), s);
+			List<Course> courses = courseDAO.findAll();
+			courseMap.clear();
+			for (Course c : courses) {
+				courseMap.put(c.getId(), c);
 			}
-			sectionListView.setItems(
-				FXCollections.observableArrayList(sections)
-			);
+			courseListView.setItems(FXCollections.observableArrayList(courses));
 
-			sectionListView.setCellFactory(param ->
-				new ListCell<Section>() {
+			courseListView.setCellFactory(param ->
+				new ListCell<Course>() {
 					@Override
-					protected void updateItem(Section item, boolean empty) {
+					protected void updateItem(Course item, boolean empty) {
 						super.updateItem(item, empty);
 						if (empty || item == null) {
 							setText(null);
@@ -106,21 +114,35 @@ public class SchedulerController {
 		}
 	}
 
-	private void filterSections(String query) {
+	private void loadSections() {
+		try {
+			List<Section> sections = sectionDAO.findAll();
+			sectionComboBox.setItems(
+				FXCollections.observableArrayList(sections)
+			);
+			if (!sections.isEmpty()) {
+				sectionComboBox.getSelectionModel().selectFirst();
+			}
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+	}
+
+	private void filterCourses(String query) {
 		if (query == null || query.isEmpty()) {
-			sectionListView.setItems(
-				FXCollections.observableArrayList(sectionMap.values())
+			courseListView.setItems(
+				FXCollections.observableArrayList(courseMap.values())
 			);
 			return;
 		}
 
-		List<Section> filtered = sectionMap
+		List<Course> filtered = courseMap
 			.values()
 			.stream()
-			.filter(s -> s.getName().toLowerCase().contains(query.toLowerCase())
+			.filter(c -> c.getName().toLowerCase().contains(query.toLowerCase())
 			)
 			.toList();
-		sectionListView.setItems(FXCollections.observableArrayList(filtered));
+		courseListView.setItems(FXCollections.observableArrayList(filtered));
 	}
 
 	private void loadClassroomsAndBuildGrids() {
@@ -207,13 +229,13 @@ public class SchedulerController {
 			case ROOM_OCCUPIED:
 				return "Room is already occupied at this time.";
 			case SECTION_BUSY:
-				return "Section has another class at this time.";
+				return "Section (Group) has another class at this time.";
 			case CAPACITY_EXCEEDED:
-				return "Room capacity is too small for this section.";
+				return "Room capacity is too small for this course.";
 			case INSTRUCTOR_BUSY:
 				return "Instructor is teaching another class at this time.";
 			case ROOM_TYPE_MISMATCH:
-				return "Room type does not match section requirements.";
+				return "Room type does not match course requirements.";
 			case INVALID_TIME:
 				return "Invalid time slot.";
 			case DATABASE_ERROR:
@@ -237,24 +259,44 @@ public class SchedulerController {
 				event.acceptTransferModes(TransferMode.COPY, TransferMode.MOVE);
 
 				String dragString = event.getDragboard().getString();
-				int sectionId;
+				int courseId;
 				int excludeScheduleId = -1;
+				int sectionId = -1;
+
+				// Check if a section is selected in the ComboBox
+				Section selectedSection = sectionComboBox.getValue();
+				if (selectedSection != null) {
+					sectionId = selectedSection.getId();
+				} else {
+					// Cannot schedule without a section
+					// Maybe show tooltip?
+					return;
+				}
 
 				if (dragString.startsWith("MOVE:")) {
 					String[] parts = dragString.split(":");
 					excludeScheduleId = Integer.parseInt(parts[1]);
-					sectionId = Integer.parseInt(parts[2]);
+					courseId = Integer.parseInt(parts[2]);
+					// If moving, we should probably keep the original sectionId?
+					// Or do we re-assign to the currently selected section?
+					// Let's assume we keep the original sectionId if it's a move.
+					// But we don't have it in the drag string.
+					// Let's add it to the drag string.
+					if (parts.length > 3) {
+						sectionId = Integer.parseInt(parts[3]);
+					}
 				} else {
-					sectionId = Integer.parseInt(dragString);
+					courseId = Integer.parseInt(dragString);
 				}
 
-				Section section = sectionMap.get(sectionId);
-				int duration = section != null
-					? section.getDurationMinutes()
+				Course course = courseMap.get(courseId);
+				int duration = course != null
+					? course.getDurationMinutes()
 					: 60;
 				int endTime = startTime + duration;
 
 				ValidationResult result = scheduleService.validatePlacement(
+					courseId,
 					sectionId,
 					classroomId,
 					dayOfWeek,
@@ -306,26 +348,41 @@ public class SchedulerController {
 			boolean success = false;
 			if (db.hasString()) {
 				String dragString = db.getString();
-				int sectionId;
+				int courseId;
 				int excludeScheduleId = -1;
+				int sectionId = -1;
 				boolean isMove = false;
+
+				Section selectedSection = sectionComboBox.getValue();
+				if (selectedSection != null) {
+					sectionId = selectedSection.getId();
+				}
 
 				if (dragString.startsWith("MOVE:")) {
 					String[] parts = dragString.split(":");
 					excludeScheduleId = Integer.parseInt(parts[1]);
-					sectionId = Integer.parseInt(parts[2]);
+					courseId = Integer.parseInt(parts[2]);
+					if (parts.length > 3) {
+						sectionId = Integer.parseInt(parts[3]);
+					}
 					isMove = true;
 				} else {
-					sectionId = Integer.parseInt(dragString);
+					courseId = Integer.parseInt(dragString);
 				}
 
-				Section section = sectionMap.get(sectionId);
-				int duration = section != null
-					? section.getDurationMinutes()
+				if (sectionId == -1) {
+					// Should not happen if dragOver prevented it, but just in case
+					return;
+				}
+
+				Course course = courseMap.get(courseId);
+				int duration = course != null
+					? course.getDurationMinutes()
 					: 60;
 				int endTime = startTime + duration;
 
 				ValidationResult result = scheduleService.validatePlacement(
+					courseId,
 					sectionId,
 					classroomId,
 					dayOfWeek,
@@ -340,6 +397,7 @@ public class SchedulerController {
 							scheduleService.deleteSchedule(excludeScheduleId);
 						}
 						scheduleService.createSchedule(
+							courseId,
 							sectionId,
 							classroomId,
 							dayOfWeek,
@@ -361,12 +419,6 @@ public class SchedulerController {
 	private void refreshSchedules() {
 		try {
 			List<Schedule> schedules = scheduleService.getAllSchedules();
-
-			// Clear existing schedule blocks (but keep grid structure)
-			// This is tricky with GridPane. Easier to rebuild or manage a layer on top.
-			// For simplicity, let's rebuild the grids.
-			// But rebuilding is expensive.
-			// Let's just clear the "schedule-block" nodes.
 
 			clearScheduleBlocks(gridMonday);
 			clearScheduleBlocks(gridTuesday);
@@ -431,7 +483,7 @@ public class SchedulerController {
 		block.getStyleClass().add("schedule-block");
 
 		// Apply color
-		String color = schedule.getSection().getColor();
+		String color = schedule.getCourse().getColor();
 		if (color != null && !color.isEmpty()) {
 			block.setStyle(
 				"-fx-background-color: " +
@@ -442,9 +494,16 @@ public class SchedulerController {
 			);
 		}
 
-		Label nameLabel = new Label(schedule.getSection().getName());
+		Label nameLabel = new Label(schedule.getCourse().getName());
 		nameLabel.setWrapText(true);
 		block.getChildren().add(nameLabel);
+
+		// Add Section Name
+		if (schedule.getSection() != null) {
+			Label sectionLabel = new Label(schedule.getSection().getName());
+			sectionLabel.setStyle("-fx-font-size: 9px;");
+			block.getChildren().add(sectionLabel);
+		}
 
 		block
 			.getChildren()
@@ -458,10 +517,16 @@ public class SchedulerController {
 
 		// Tooltip
 		Tooltip tooltip = new Tooltip(
-			schedule.getSection().getName() +
+			"Course: " +
+			schedule.getCourse().getName() +
+			"\n" +
+			"Section: " +
+			(schedule.getSection() != null
+					? schedule.getSection().getName()
+					: "N/A") +
 			"\n" +
 			"Size: " +
-			schedule.getSection().getSize() +
+			schedule.getCourse().getSize() +
 			"\n" +
 			"Room: " +
 			classrooms.get(colIndex - 1).getName() +
@@ -477,9 +542,14 @@ public class SchedulerController {
 		block.setOnDragDetected(event -> {
 			Dragboard db = block.startDragAndDrop(TransferMode.MOVE);
 			ClipboardContent content = new ClipboardContent();
-			// Format: MOVE:scheduleId:sectionId
+			// Format: MOVE:scheduleId:courseId:sectionId
 			content.putString(
-				"MOVE:" + schedule.getId() + ":" + schedule.getSection().getId()
+				"MOVE:" +
+				schedule.getId() +
+				":" +
+				schedule.getCourse().getId() +
+				":" +
+				schedule.getSectionId()
 			);
 			db.setContent(content);
 			event.consume();

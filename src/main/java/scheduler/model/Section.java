@@ -1,67 +1,22 @@
 package scheduler.model;
 
-import scheduler.config.DefaultDataProvider;
-import scheduler.config.DefaultDataProvider.SectionDefaults;
-
 public class Section {
 
 	private int id;
 	private String name;
-	private int size;
-	private int durationMinutes;
-	private String color;
-	private int instructorId;
-	private String requiredRoomType;
-
-	private static final SectionDefaults DEFAULTS =
-		DefaultDataProvider.getSectionDefaults();
+	private String yearLevel;
 
 	public Section() {}
 
-	public Section(
-		int id,
-		String name,
-		int size,
-		int durationMinutes,
-		String color,
-		int instructorId,
-		String requiredRoomType
-	) {
+	public Section(int id, String name, String yearLevel) {
 		this.id = id;
 		this.name = name;
-		this.size = size;
-		this.durationMinutes = durationMinutes;
-		this.color = color;
-		this.instructorId = instructorId;
-		this.requiredRoomType = requiredRoomType;
+		this.yearLevel = yearLevel;
 	}
 
-	public Section(int id, String name, int size) {
-		this(
-			id,
-			name,
-			size,
-			DEFAULTS.getDurationMinutes(),
-			DEFAULTS.getColor(),
-			0,
-			DEFAULTS.getRequiredRoomType()
-		);
-	}
-
-	public Section(String name, int size, int durationMinutes, String color) {
-		this(
-			0,
-			name,
-			size,
-			durationMinutes,
-			color,
-			0,
-			DEFAULTS.getRequiredRoomType()
-		);
-	}
-
-	public Section(String name, int size) {
-		this(name, size, DEFAULTS.getDurationMinutes(), DEFAULTS.getColor());
+	public Section(String name, String yearLevel) {
+		this.name = name;
+		this.yearLevel = yearLevel;
 	}
 
 	public int getId() {
@@ -80,48 +35,16 @@ public class Section {
 		this.name = name;
 	}
 
-	public int getSize() {
-		return size;
+	public String getYearLevel() {
+		return yearLevel;
 	}
 
-	public void setSize(int size) {
-		this.size = size;
-	}
-
-	public int getDurationMinutes() {
-		return durationMinutes;
-	}
-
-	public void setDurationMinutes(int durationMinutes) {
-		this.durationMinutes = durationMinutes;
-	}
-
-	public String getColor() {
-		return color;
-	}
-
-	public void setColor(String color) {
-		this.color = color;
-	}
-
-	public int getInstructorId() {
-		return instructorId;
-	}
-
-	public void setInstructorId(int instructorId) {
-		this.instructorId = instructorId;
-	}
-
-	public String getRequiredRoomType() {
-		return requiredRoomType;
-	}
-
-	public void setRequiredRoomType(String requiredRoomType) {
-		this.requiredRoomType = requiredRoomType;
+	public void setYearLevel(String yearLevel) {
+		this.yearLevel = yearLevel;
 	}
 
 	@Override
 	public String toString() {
-		return name + " (" + size + " students, " + durationMinutes + " min)";
+		return name + " (" + yearLevel + ")";
 	}
 }

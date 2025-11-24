@@ -3,9 +3,11 @@ package scheduler.service;
 import java.sql.SQLException;
 import java.util.List;
 import scheduler.dao.ClassroomDAO;
+import scheduler.dao.CourseDAO;
 import scheduler.dao.ScheduleDAO;
 import scheduler.dao.SectionDAO;
 import scheduler.model.Classroom;
+import scheduler.model.Course;
 import scheduler.model.Schedule;
 import scheduler.model.Section;
 
@@ -13,15 +15,18 @@ public class ScheduleService {
 
 	private final ScheduleDAO scheduleDAO;
 	private final ClassroomDAO classroomDAO;
+	private final CourseDAO courseDAO;
 	private final SectionDAO sectionDAO;
 
 	public ScheduleService() {
 		this.scheduleDAO = new ScheduleDAO();
 		this.classroomDAO = new ClassroomDAO();
+		this.courseDAO = new CourseDAO();
 		this.sectionDAO = new SectionDAO();
 	}
 
 	public ValidationResult validatePlacement(
+		int courseId,
 		int sectionId,
 		int classroomId,
 		int dayOfWeek,
@@ -29,6 +34,7 @@ public class ScheduleService {
 		int endTime
 	) {
 		return validatePlacement(
+			courseId,
 			sectionId,
 			classroomId,
 			dayOfWeek,
@@ -39,6 +45,7 @@ public class ScheduleService {
 	}
 
 	public ValidationResult validatePlacement(
+		int courseId,
 		int sectionId,
 		int classroomId,
 		int dayOfWeek,
@@ -48,24 +55,26 @@ public class ScheduleService {
 	) {
 		try {
 			// Check 1: Capacity
+			Course course = courseDAO.findById(courseId);
 			Section section = sectionDAO.findById(sectionId);
 			Classroom classroom = classroomDAO.findById(classroomId);
 
-			if (section == null || classroom == null) {
+			if (course == null || classroom == null) {
 				return ValidationResult.DATABASE_ERROR;
 			}
-
-			if (section.getSize() > classroom.getCapacity()) {
+			// Note: We are using Course size as the planned size.
+			// If Section (Group) has a specific size, we might want to use that instead.
+			if (course.getSize() > classroom.getCapacity()) {
 				return ValidationResult.CAPACITY_EXCEEDED;
 			}
 
 			// Check 2: Room Type Mismatch
 			if (
-				section.getRequiredRoomType() != null &&
-				!section.getRequiredRoomType().isEmpty()
+				course.getRequiredRoomType() != null &&
+				!course.getRequiredRoomType().isEmpty()
 			) {
 				if (
-					!section
+					!course
 						.getRequiredRoomType()
 						.equalsIgnoreCase(classroom.getRoomType())
 				) {
@@ -92,29 +101,31 @@ public class ScheduleService {
 				}
 			}
 
-			// Check 3: Section Busy
-			List<Schedule> sectionSchedules = scheduleDAO.findBySection(
-				sectionId
-			);
-			for (Schedule s : sectionSchedules) {
-				if (s.getId() == excludeScheduleId) continue; // Skip self
-				if (
-					s.getDayOfWeek() == dayOfWeek &&
-					isOverlapping(
-						s.getStartTime(),
-						s.getEndTime(),
-						startTime,
-						endTime
-					)
-				) {
-					return ValidationResult.SECTION_BUSY;
+			// Check 4: Section (Group) Busy
+			if (sectionId > 0) {
+				List<Schedule> sectionSchedules = scheduleDAO.findBySection(
+					sectionId
+				);
+				for (Schedule s : sectionSchedules) {
+					if (s.getId() == excludeScheduleId) continue; // Skip self
+					if (
+						s.getDayOfWeek() == dayOfWeek &&
+						isOverlapping(
+							s.getStartTime(),
+							s.getEndTime(),
+							startTime,
+							endTime
+						)
+					) {
+						return ValidationResult.SECTION_BUSY;
+					}
 				}
 			}
 
-			// Check 4: Instructor Busy
-			if (section.getInstructorId() > 0) {
+			// Check 5: Instructor Busy
+			if (course.getInstructorId() > 0) {
 				List<Schedule> instructorSchedules =
-					scheduleDAO.findByInstructor(section.getInstructorId());
+					scheduleDAO.findByInstructor(course.getInstructorId());
 				for (Schedule s : instructorSchedules) {
 					if (s.getId() == excludeScheduleId) continue; // Skip self
 					if (
@@ -143,6 +154,7 @@ public class ScheduleService {
 	}
 
 	public void createSchedule(
+		int courseId,
 		int sectionId,
 		int classroomId,
 		int dayOfWeek,
@@ -150,6 +162,7 @@ public class ScheduleService {
 		int endTime
 	) throws SQLException {
 		Schedule schedule = new Schedule(
+			courseId,
 			sectionId,
 			classroomId,
 			dayOfWeek,
@@ -161,6 +174,11 @@ public class ScheduleService {
 
 	public List<Schedule> getAllSchedules() throws SQLException {
 		return scheduleDAO.findAll();
+	}
+
+	public List<Schedule> getSchedulesBySection(int sectionId)
+		throws SQLException {
+		return scheduleDAO.findBySection(sectionId);
 	}
 
 	public void deleteSchedule(int id) throws SQLException {

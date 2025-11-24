@@ -11,39 +11,39 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<SplitPane dividerPositions="0.2" orientation="VERTICAL" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="scheduler.controller.UserController">
+<SplitPane dividerPositions="0.2" orientation="VERTICAL" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="scheduler.controller.StudentController">
    <items>
       <VBox spacing="10.0">
          <padding>
             <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
          </padding>
          <children>
-            <Label text="Manage Users">
+            <Label text="Manage Students">
                <font>
                   <Font size="24.0" />
                </font>
             </Label>
             <HBox spacing="10.0">
                <children>
+                  <TextField fx:id="studentIdField" promptText="Student ID" />
                   <TextField fx:id="nameField" promptText="Name" />
-                  <TextField fx:id="roleField" promptText="Role" />
-                  <TextField fx:id="departmentField" promptText="Department" />
-                  <TextField fx:id="emailField" promptText="Email" />
-                  <Button mnemonicParsing="false" onAction="#addUser" text="Add" styleClass="btn-primary" />
-                  <Button mnemonicParsing="false" onAction="#updateUser" text="Update" />
+                  <TextField fx:id="yearLevelField" promptText="Year Level" />
+                  <TextField fx:id="sectionIdField" promptText="Section ID" />
+                  <Button mnemonicParsing="false" onAction="#addStudent" text="Add" styleClass="btn-primary" />
+                  <Button mnemonicParsing="false" onAction="#updateStudent" text="Update" />
                   <Button mnemonicParsing="false" onAction="#clearFields" text="Clear" />
-                  <Button mnemonicParsing="false" onAction="#deleteUser" text="Delete Selected" />
+                  <Button mnemonicParsing="false" onAction="#deleteStudent" text="Delete Selected" />
                </children>
             </HBox>
          </children>
       </VBox>
-      <TableView fx:id="userTable" prefHeight="400.0" prefWidth="600.0">
+      <TableView fx:id="studentTable" prefHeight="400.0" prefWidth="600.0">
         <columns>
           <TableColumn fx:id="idColumn" prefWidth="50.0" text="ID" />
+          <TableColumn fx:id="studentIdColumn" prefWidth="100.0" text="Student ID" />
           <TableColumn fx:id="nameColumn" prefWidth="200.0" text="Name" />
-          <TableColumn fx:id="roleColumn" prefWidth="150.0" text="Role" />
-          <TableColumn fx:id="departmentColumn" prefWidth="150.0" text="Department" />
-          <TableColumn fx:id="emailColumn" prefWidth="200.0" text="Email" />
+          <TableColumn fx:id="yearLevelColumn" prefWidth="100.0" text="Year Level" />
+          <TableColumn fx:id="sectionIdColumn" prefWidth="100.0" text="Section ID" />
         </columns>
       </TableView>
    </items>

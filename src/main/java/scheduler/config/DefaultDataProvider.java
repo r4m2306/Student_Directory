@@ -12,19 +12,19 @@ import java.util.Map;
 public final class DefaultDataProvider {
 
 	private static final String RESOURCE_PATH = "/data/default.json";
-	private static final SectionDefaults SECTION_DEFAULTS;
+	private static final CourseDefaults COURSE_DEFAULTS;
 	private static final SeedData SEED_DATA;
 
 	static {
 		Map<String, Object> root = loadRoot();
-		SECTION_DEFAULTS = SectionDefaults.from(root);
-		SEED_DATA = SeedData.from(root, SECTION_DEFAULTS);
+		COURSE_DEFAULTS = CourseDefaults.from(root);
+		SEED_DATA = SeedData.from(root, COURSE_DEFAULTS);
 	}
 
 	private DefaultDataProvider() {}
 
-	public static SectionDefaults getSectionDefaults() {
-		return SECTION_DEFAULTS;
+	public static CourseDefaults getCourseDefaults() {
+		return COURSE_DEFAULTS;
 	}
 
 	public static SeedData getSeedData() {
@@ -115,13 +115,13 @@ public final class DefaultDataProvider {
 		throw new IllegalStateException("Expected integer at " + path);
 	}
 
-	public static final class SectionDefaults {
+	public static final class CourseDefaults {
 
 		private final int durationMinutes;
 		private final String color;
 		private final String requiredRoomType;
 
-		private SectionDefaults(
+		private CourseDefaults(
 			int durationMinutes,
 			String color,
 			String requiredRoomType
@@ -143,26 +143,26 @@ public final class DefaultDataProvider {
 			return requiredRoomType;
 		}
 
-		private static SectionDefaults from(Map<String, Object> root) {
+		private static CourseDefaults from(Map<String, Object> root) {
 			Map<String, Object> defaultsNode = asObject(
 				root.get("defaults"),
 				"defaults"
 			);
-			Map<String, Object> sectionNode = asObject(
-				defaultsNode.get("section"),
-				"defaults.section"
+			Map<String, Object> courseNode = asObject(
+				defaultsNode.get("course"),
+				"defaults.course"
 			);
 			Integer duration = asInteger(
-				sectionNode.get("durationMinutes"),
-				"defaults.section.durationMinutes"
+				courseNode.get("durationMinutes"),
+				"defaults.course.durationMinutes"
 			);
-			String color = asOptionalString(sectionNode.get("color"));
+			String color = asOptionalString(courseNode.get("color"));
 			String roomType = asOptionalString(
-				sectionNode.get("requiredRoomType")
+				courseNode.get("requiredRoomType")
 			);
 			int resolvedDuration = duration != null ? duration : 60;
 			String resolvedColor = color != null ? color : "#3498db";
-			return new SectionDefaults(
+			return new CourseDefaults(
 				resolvedDuration,
 				resolvedColor,
 				roomType
@@ -175,18 +175,21 @@ public final class DefaultDataProvider {
 		private final List<String> instructors;
 		private final List<ClassroomSeed> classrooms;
 		private final List<SectionSeed> sections;
-		private final SectionDefaults sectionDefaults;
+		private final List<CourseSeed> courses;
+		private final CourseDefaults courseDefaults;
 
 		private SeedData(
 			List<String> instructors,
 			List<ClassroomSeed> classrooms,
 			List<SectionSeed> sections,
-			SectionDefaults sectionDefaults
+			List<CourseSeed> courses,
+			CourseDefaults courseDefaults
 		) {
 			this.instructors = instructors;
 			this.classrooms = classrooms;
 			this.sections = sections;
-			this.sectionDefaults = sectionDefaults;
+			this.courses = courses;
+			this.courseDefaults = courseDefaults;
 		}
 
 		public List<String> getInstructors() {
@@ -201,13 +204,17 @@ public final class DefaultDataProvider {
 			return sections;
 		}
 
-		public SectionDefaults getSectionDefaults() {
-			return sectionDefaults;
+		public List<CourseSeed> getCourses() {
+			return courses;
+		}
+
+		public CourseDefaults getCourseDefaults() {
+			return courseDefaults;
 		}
 
 		private static SeedData from(
 			Map<String, Object> root,
-			SectionDefaults defaults
+			CourseDefaults defaults
 		) {
 			Map<String, Object> seedNode = asObject(root.get("seed"), "seed");
 
@@ -257,13 +264,27 @@ public final class DefaultDataProvider {
 					sectionNodes.get(i),
 					"seed.sections[" + i + "]"
 				);
-				sections.add(SectionSeed.from(node, defaults, i));
+				sections.add(SectionSeed.from(node, i));
+			}
+
+			List<CourseSeed> courses = new ArrayList<>();
+			List<Object> courseNodes = asArray(
+				seedNode.get("courses"),
+				"seed.courses"
+			);
+			for (int i = 0; i < courseNodes.size(); i++) {
+				Map<String, Object> node = asObject(
+					courseNodes.get(i),
+					"seed.courses[" + i + "]"
+				);
+				courses.add(CourseSeed.from(node, defaults, i));
 			}
 
 			return new SeedData(
 				Collections.unmodifiableList(instructors),
 				Collections.unmodifiableList(classrooms),
 				Collections.unmodifiableList(sections),
+				Collections.unmodifiableList(courses),
 				defaults
 			);
 		}
@@ -297,12 +318,40 @@ public final class DefaultDataProvider {
 	public static final class SectionSeed {
 
 		private final String name;
+		private final String yearLevel;
+
+		private SectionSeed(String name, String yearLevel) {
+			this.name = name;
+			this.yearLevel = yearLevel;
+		}
+
+		public String getName() {
+			return name;
+		}
+
+		public String getYearLevel() {
+			return yearLevel;
+		}
+
+		private static SectionSeed from(Map<String, Object> node, int index) {
+			String name = asString(
+				node.get("name"),
+				"seed.sections[" + index + "].name"
+			);
+			String yearLevel = asOptionalString(node.get("yearLevel"));
+			return new SectionSeed(name, yearLevel);
+		}
+	}
+
+	public static final class CourseSeed {
+
+		private final String name;
 		private final int size;
 		private final String color;
 		private final String instructor;
 		private final List<ScheduleSeed> schedules;
 
-		private SectionSeed(
+		private CourseSeed(
 			String name,
 			int size,
 			String color,
@@ -336,49 +385,49 @@ public final class DefaultDataProvider {
 			return schedules;
 		}
 
-		private static SectionSeed from(
+		private static CourseSeed from(
 			Map<String, Object> node,
-			SectionDefaults defaults,
+			CourseDefaults defaults,
 			int index
 		) {
 			String name = asString(
 				node.get("name"),
-				"seed.sections[" + index + "].name"
+				"seed.courses[" + index + "].name"
 			);
 			Integer size = asInteger(
 				node.get("size"),
-				"seed.sections[" + index + "].size"
+				"seed.courses[" + index + "].size"
 			);
 			String color = asOptionalString(node.get("color"));
 			String instructor = asOptionalString(node.get("instructor"));
 			List<ScheduleSeed> schedules = new ArrayList<>();
 			List<Object> scheduleNodes = asArray(
 				node.get("schedules"),
-				"seed.sections[" + index + "].schedules"
+				"seed.courses[" + index + "].schedules"
 			);
 			for (int i = 0; i < scheduleNodes.size(); i++) {
 				Map<String, Object> scheduleNode = asObject(
 					scheduleNodes.get(i),
-					"seed.sections[" + index + "].schedules[" + i + "]"
+					"seed.courses[" + index + "].schedules[" + i + "]"
 				);
 				String days = asString(
 					scheduleNode.get("days"),
-					"seed.sections[" + index + "].schedules[" + i + "].days"
+					"seed.courses[" + index + "].schedules[" + i + "].days"
 				);
 				String time = asString(
 					scheduleNode.get("time"),
-					"seed.sections[" + index + "].schedules[" + i + "].time"
+					"seed.courses[" + index + "].schedules[" + i + "].time"
 				);
 				String room = asString(
 					scheduleNode.get("room"),
-					"seed.sections[" + index + "].schedules[" + i + "].room"
+					"seed.courses[" + index + "].schedules[" + i + "].room"
 				);
 				schedules.add(new ScheduleSeed(days, time, room));
 			}
 			String resolvedColor = color != null
 				? color
 				: defaults != null ? defaults.getColor() : "#3498db";
-			return new SectionSeed(
+			return new CourseSeed(
 				name,
 				size != null ? size : 0,
 				resolvedColor,

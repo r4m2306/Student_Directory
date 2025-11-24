@@ -1,6 +1,6 @@
 {
 	"defaults": {
-		"section": {
+		"course": {
 			"durationMinutes": 60,
 			"color": "#3498db",
 			"requiredRoomType": null
@@ -23,7 +23,8 @@
 			{ "name": "COMLAB2", "capacity": 40, "roomType": "LAB" },
 			{ "name": "DINING", "capacity": 40, "roomType": "LECTURE" }
 		],
-		"sections": [
+		"sections": [{ "name": "BSIT-301", "yearLevel": "3rd Year" }],
+		"courses": [
 			{
 				"name": "Platform Tech (Operating Systems TEST)",
 				"size": 40,
