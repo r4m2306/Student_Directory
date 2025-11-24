@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="scheduler.controller.DashboardController" spacing="16.0" styleClass="dashboard-root">
+   <padding>
+      <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
+   </padding>
+   <children>
+      <Label text="Dashboard" styleClass="dashboard-title" />
+      <Label text="Quick snapshot of current scheduling activity" styleClass="dashboard-subtitle" />
+      <GridPane hgap="16.0" vgap="16.0" styleClass="dashboard-grid">
+         <columnConstraints>
+            <ColumnConstraints percentWidth="33" />
+            <ColumnConstraints percentWidth="33" />
+            <ColumnConstraints percentWidth="34" />
+         </columnConstraints>
+         <rowConstraints>
+            <RowConstraints vgrow="NEVER" />
+            <RowConstraints vgrow="ALWAYS" />
+         </rowConstraints>
+         <children>
+            <VBox spacing="8.0" styleClass="stat-card" GridPane.columnIndex="0" GridPane.rowIndex="0">
+               <Label text="Active Sections" styleClass="stat-label" />
+               <Label fx:id="activeSectionsLabel" text="--" styleClass="stat-value" />
+               <Label text="Across all programs" styleClass="stat-helper" />
+            </VBox>
+            <VBox spacing="8.0" styleClass="stat-card" GridPane.columnIndex="1" GridPane.rowIndex="0">
+               <Label text="Courses Scheduled" styleClass="stat-label" />
+               <Label fx:id="coursesScheduledLabel" text="--" styleClass="stat-value" />
+               <Label text="Upcoming week" styleClass="stat-helper" />
+            </VBox>
+            <VBox spacing="8.0" styleClass="stat-card" GridPane.columnIndex="2" GridPane.rowIndex="0">
+               <Label text="Room Utilization" styleClass="stat-label" />
+               <Label fx:id="roomUtilLabel" text="--" styleClass="stat-value" />
+               <Label text="Peak hours" styleClass="stat-helper" />
+            </VBox>
+            <VBox spacing="12.0" styleClass="overview-card" GridPane.columnIndex="0" GridPane.columnSpan="3" GridPane.rowIndex="1">
+               <Label text="What's happening" styleClass="overview-title" />
+               <Label wrapText="true" text="Use the navigation on the left to jump into scheduling, manage classrooms, or update course and student data. This overview will evolve as more analytics become available." />
+            </VBox>
+         </children>
+      </GridPane>
+   </children>
+</VBox>
