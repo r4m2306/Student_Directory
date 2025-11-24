@@ -2,59 +2,69 @@
 
 ## Project Overview
 
--   **Type**: Java Desktop Application
--   **Framework**: JavaFX (FXML-based)
+-   **Type**: Java Desktop Application (JavaFX)
 -   **Language**: Java 21
 -   **Database**: SQLite (`scheduler.db` in root)
 -   **Build System**: Custom PowerShell scripts (No Maven/Gradle)
+-   **Architecture**: MVC (Model-View-Controller) + DAO (Data Access Object)
 
-## Architecture
+## Core Architecture
 
--   **Pattern**: MVC (Model-View-Controller) + DAO (Data Access Object)
--   **Entry Point**: `src/main/java/scheduler/app/App.java`
--   **Data Access**: `src/main/java/scheduler/dao/` (Direct JDBC usage)
--   **Database Init**: `src/main/java/scheduler/db/DatabaseManager.java` handles schema creation and seeding.
+-   **Entry Point**: `src/main/java/scheduler/app/App.java` - Initializes DB and loads main view.
+-   **Data Access**: `src/main/java/scheduler/dao/` - Direct JDBC implementation.
+-   **Business Logic**: `src/main/java/scheduler/service/` - Contains validation and complex logic (e.g., `ScheduleService`).
+-   **Database**: `src/main/java/scheduler/db/DatabaseManager.java` - Handles schema creation and data seeding.
 -   **Views**: FXML files in `src/main/resources/view/`.
--   **Controllers**: `src/main/java/scheduler/controller/`.
+-   **Controllers**: `src/main/java/scheduler/controller/` - Handle UI logic and bridge View-Service-DAO.
 
 ## Build & Run Workflow
 
 **DO NOT** use `mvn` or `gradle`. Use the provided PowerShell scripts in `scripts/`.
 
 -   **Compile**: `scripts/compile-scheduler.ps1`
-    -   Compiles all `.java` files to `out/`.
-    -   Copies resources to `out/`.
-    -   Requires `JAVAFX_HOME` env var or local SDK in `lib/javafx`.
+    -   Compiles `.java` files to `out/`.
+    -   Copies resources.
+    -   Requires `JAVAFX_HOME` environment variable or local SDK in `lib/javafx`.
 -   **Run**: `scripts/run-scheduler.ps1`
     -   Runs `scheduler.app.App`.
     -   Sets up module path for JavaFX.
-    -   Includes JARs from `src/main/java/lib` (e.g., SQLite JDBC).
 
 ## Key Conventions
 
--   **Time Representation**: Time is stored as **minutes from midnight** (integer) in the database (e.g., 07:00 = 420).
--   **Day Representation**: Days are integers **1 (Monday) to 7 (Sunday)**.
--   **FXML Loading**: Use `App.setRoot("ViewName")` to switch scenes. Do not manually create `FXMLLoader` for scene switching unless necessary.
--   **Resource Loading**: `App.class.getResource(...)` is used. Paths are relative to `src/main/resources` (e.g., `/view/MainView.fxml`).
+### Data Representation
 
-## Database
+-   **Time**: Stored as **minutes from midnight** (integer). E.g., 09:00 = 540.
+-   **Days**: Integers **1 (Monday) to 7 (Sunday)**.
+-   **Colors**: Hex strings (e.g., "#3498db").
 
--   **Connection**: `jdbc:sqlite:scheduler.db`
--   **Schema**: Tables `classrooms`, `sections`, `schedules`.
--   **Initialization**: `DatabaseManager.initialize()` runs on app start.
+### JavaFX Patterns
 
-## Dependencies
+-   **Navigation**: Use `App.setRoot("ViewName")` to switch scenes.
+-   **Resource Loading**: `App.class.getResource(...)` relative to `src/main/resources`.
+-   **Controller Initialization**: Use `@FXML public void initialize()` for setup.
+-   **Event Handling**: Prefer method references or lambdas in `initialize()` over FXML `onAction` attributes for complex logic.
 
--   **JavaFX**: Managed manually via module path.
--   **SQLite JDBC**: Expected in `src/main/java/lib/`.
+### Database & DAO
+
+-   **Connection**: `jdbc:sqlite:scheduler.db`.
+-   **Pattern**: DAOs handle all SQL. Services use DAOs. Controllers use Services (for logic) or DAOs (for simple reads).
+-   **Seeding**: `DatabaseManager.initialize()` checks for DB existence and seeds if missing.
 
 ## Common Tasks
 
 -   **Adding a View**:
-    1. Create `ViewName.fxml` in `src/main/resources/view/`.
-    2. Create `ViewNameController.java` in `src/main/java/scheduler/controller/`.
-    3. Link controller in FXML: `fx:controller="scheduler.controller.ViewNameController"`.
+    1.  Create `ViewName.fxml` in `src/main/resources/view/`.
+    2.  Create `ViewNameController.java` in `src/main/java/scheduler/controller/`.
+    3.  Link in FXML: `fx:controller="scheduler.controller.ViewNameController"`.
 -   **Adding a Model**:
-    1. Create POJO in `src/main/java/scheduler/model/`.
-    2. Create DAO in `src/main/java/scheduler/dao/`.
-    3. Update `DatabaseManager.java` to create table.
+    1.  Create POJO in `src/main/java/scheduler/model/`.
+    2.  Create DAO in `src/main/java/scheduler/dao/`.
+    3.  Update `DatabaseManager.createTables()` and `seedData()`.
+-   **Scheduling Logic**:
+    -   See `SchedulerController.java` for drag-and-drop implementation.
+    -   See `ScheduleService.java` for conflict detection (`validatePlacement`).
+
+## Troubleshooting
+
+-   **"Module not found"**: Check `scripts/run-scheduler.ps1` and ensure `JAVAFX_HOME` is set or `lib/javafx` exists.
+-   **Database Errors**: Delete `scheduler.db` to trigger a fresh re-initialization and seeding.
