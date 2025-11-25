@@ -481,3 +481,116 @@
 	-fx-background-color: rgba(255, 255, 255, 0.1);
 	-fx-text-fill: white;
 }
+
+/* Collapsible Sidebar Styles */
+.sidebar-container {
+	-fx-background-color: transparent;
+}
+
+.sidebar-drag-handle {
+	-fx-min-width: 6;
+	-fx-pref-width: 6;
+	-fx-max-width: 6;
+	-fx-background-color: transparent;
+	-fx-cursor: h-resize;
+}
+
+.sidebar-drag-handle:hover {
+	-fx-background-color: rgba(59, 130, 246, 0.5);
+}
+
+/* Compact sidebar mode */
+.sidebar-compact {
+	-fx-pref-width: 72;
+	-fx-min-width: 72;
+	-fx-max-width: 72;
+	-fx-padding: 16 8 16 8;
+}
+
+.sidebar-compact .sidebar-divider {
+	-fx-pref-width: 40;
+}
+
+/* Compact header logomark */
+.sidebar-header-compact {
+	-fx-alignment: center;
+	-fx-pref-width: 40;
+	-fx-pref-height: 40;
+	-fx-min-width: 40;
+	-fx-min-height: 40;
+	-fx-max-width: 40;
+	-fx-max-height: 40;
+	-fx-background-color: #3b82f6;
+	-fx-background-radius: 8;
+}
+
+.sidebar-logomark {
+	-fx-text-fill: white;
+	-fx-font-size: 20px;
+	-fx-font-weight: bold;
+	-fx-alignment: center;
+}
+
+/* Nav buttons in compact mode */
+.nav-button-compact {
+	-fx-pref-width: 40;
+	-fx-min-width: 40;
+	-fx-max-width: 40;
+	-fx-padding: 10;
+	-fx-alignment: center;
+	-fx-content-display: graphic-only;
+}
+
+/* User info compact mode */
+.user-info-compact {
+	-fx-alignment: center;
+	-fx-pref-width: 40;
+	-fx-pref-height: 40;
+	-fx-min-width: 40;
+	-fx-min-height: 40;
+	-fx-max-width: 40;
+	-fx-max-height: 40;
+	-fx-background-color: rgba(255, 255, 255, 0.1);
+	-fx-background-radius: 8;
+}
+
+/* User icon placeholder - expects SVG at: /images/icons/sidebar/user.svg */
+.user-icon-placeholder {
+	-fx-pref-width: 20;
+	-fx-pref-height: 20;
+	-fx-min-width: 20;
+	-fx-min-height: 20;
+	-fx-max-width: 20;
+	-fx-max-height: 20;
+	-fx-background-color: rgba(255, 255, 255, 0.7);
+	-fx-background-radius: 10;
+}
+
+/* Logout button compact mode */
+.logout-button-compact {
+	-fx-background-color: transparent;
+	-fx-pref-width: 40;
+	-fx-min-width: 40;
+	-fx-max-width: 40;
+	-fx-pref-height: 32;
+	-fx-padding: 6;
+	-fx-background-radius: 4;
+	-fx-cursor: hand;
+	-fx-alignment: center;
+}
+
+.logout-button-compact:hover {
+	-fx-background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Logout icon placeholder - expects SVG at: /images/icons/sidebar/logout.svg */
+.logout-icon-placeholder {
+	-fx-pref-width: 16;
+	-fx-pref-height: 16;
+	-fx-min-width: 16;
+	-fx-min-height: 16;
+	-fx-max-width: 16;
+	-fx-max-height: 16;
+	-fx-background-color: rgba(255, 255, 255, 0.7);
+	-fx-background-radius: 2;
+}
