@@ -8,25 +8,88 @@
 	},
 	"seed": {
 		"instructors": [
-			"Espinosa, Kathryn Faith B.",
-			"Solomon, Francis",
-			"Jade Macailing",
-			"Pacpakin, Jessa C.",
-			"Bantigue, Dominic Ramos",
-			"Dayrit, Reinamie"
+			{ "name": "Espinosa, Kathryn Faith B.", "username": "espinosa" },
+			{
+				"name": "Solomon, Francis Jade Macailing",
+				"username": "solomon"
+			},
+			{ "name": "Pacpakin, Jessa C.", "username": "pacpakin" },
+			{ "name": "Bantigue, Dominic Ramos", "username": "bantigue" },
+			{ "name": "Dayrit, Reinamie", "username": "dayrit" },
+			{ "name": "Gumera, A", "username": "gumera" },
+			{ "name": "Seban, Jill Marianne", "username": "seban" }
 		],
 		"classrooms": [
-			{ "name": "403", "capacity": 40, "roomType": "LECTURE" },
-			{ "name": "COMLAB1", "capacity": 40, "roomType": "LAB" },
+			{ "name": "401", "capacity": 40, "roomType": "LECTURE" },
 			{ "name": "402", "capacity": 40, "roomType": "LECTURE" },
-			{ "name": "PHYLAB", "capacity": 40, "roomType": "LAB" },
+			{ "name": "403", "capacity": 40, "roomType": "LECTURE" },
+			{ "name": "404", "capacity": 40, "roomType": "LECTURE" },
+			{ "name": "405", "capacity": 40, "roomType": "LECTURE" },
+			{ "name": "COMLAB1", "capacity": 40, "roomType": "LAB" },
 			{ "name": "COMLAB2", "capacity": 40, "roomType": "LAB" },
-			{ "name": "DINING", "capacity": 40, "roomType": "LECTURE" }
+			{ "name": "PHYLAB", "capacity": 40, "roomType": "LAB" },
+			{ "name": "AVR", "capacity": 40, "roomType": "LAB" }
 		],
-		"sections": [{ "name": "BSIT-301", "yearLevel": "3rd Year" }],
+		"sections": [
+			{
+				"name": "BSIT-101",
+				"yearLevel": 1,
+				"semester": 1,
+				"students": []
+			},
+			{
+				"name": "BSIT-201",
+				"yearLevel": 1,
+				"semester": 2,
+				"students": []
+			},
+			{
+				"name": "BSIT-301",
+				"yearLevel": 2,
+				"semester": 1,
+				"students": [
+					{ "name": "CADAVEZ, RAISEN V.", "studentId": "2023-001" },
+					{ "name": "DASILLO, JERALD A.", "studentId": "2023-002" },
+					{
+						"name": "TINDOY, RHAMMZTHIENNE R.",
+						"studentId": "2023-003"
+					}
+				]
+			},
+			{
+				"name": "BSIT-401",
+				"yearLevel": 2,
+				"semester": 2,
+				"students": []
+			},
+			{
+				"name": "BSIT-501",
+				"yearLevel": 3,
+				"semester": 1,
+				"students": []
+			},
+			{
+				"name": "BSIT-601",
+				"yearLevel": 3,
+				"semester": 2,
+				"students": []
+			},
+			{
+				"name": "BSIT-701",
+				"yearLevel": 4,
+				"semester": 1,
+				"students": []
+			},
+			{
+				"name": "BSIT-801",
+				"yearLevel": 4,
+				"semester": 2,
+				"students": []
+			}
+		],
 		"courses": [
 			{
-				"name": "Platform Tech (Operating Systems TEST)",
+				"name": "Platform Technology",
 				"size": 40,
 				"color": "#e74c3c",
 				"instructor": "Espinosa, Kathryn Faith B.",
@@ -47,7 +110,7 @@
 				"name": "Object-Oriented Programming",
 				"size": 40,
 				"color": "#3498db",
-				"instructor": "Solomon, Francis",
+				"instructor": "Solomon, Francis Jade Macailing",
 				"schedules": [
 					{
 						"days": "M",
@@ -62,7 +125,7 @@
 				]
 			},
 			{
-				"name": "Readings in Phil. History",
+				"name": "Readings in Philippine History",
 				"size": 40,
 				"color": "#f1c40f",
 				"instructor": "Pacpakin, Jessa C.",
@@ -101,7 +164,7 @@
 					{
 						"days": "T",
 						"time": "1:00PM - 3:00PM",
-						"room": "DINING"
+						"room": "405"
 					},
 					{
 						"days": "W",
@@ -120,6 +183,19 @@
 						"days": "Th",
 						"time": "7:30AM - 10:30AM",
 						"room": "402"
+					}
+				]
+			},
+			{
+				"name": "P.E/PATHFIT 3: Individual-Dual Sports",
+				"size": 40,
+				"color": "#e62e44",
+				"instructor": "Gumera",
+				"schedules": [
+					{
+						"days": "W",
+						"time": "11:00AM - 1:00PM",
+						"room": "AVR"
 					}
 				]
 			}

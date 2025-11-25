@@ -172,14 +172,14 @@ public final class DefaultDataProvider {
 
 	public static final class SeedData {
 
-		private final List<String> instructors;
+		private final List<InstructorSeed> instructors;
 		private final List<ClassroomSeed> classrooms;
 		private final List<SectionSeed> sections;
 		private final List<CourseSeed> courses;
 		private final CourseDefaults courseDefaults;
 
 		private SeedData(
-			List<String> instructors,
+			List<InstructorSeed> instructors,
 			List<ClassroomSeed> classrooms,
 			List<SectionSeed> sections,
 			List<CourseSeed> courses,
@@ -192,7 +192,7 @@ public final class DefaultDataProvider {
 			this.courseDefaults = courseDefaults;
 		}
 
-		public List<String> getInstructors() {
+		public List<InstructorSeed> getInstructors() {
 			return instructors;
 		}
 
@@ -218,12 +218,13 @@ public final class DefaultDataProvider {
 		) {
 			Map<String, Object> seedNode = asObject(root.get("seed"), "seed");
 
-			List<String> instructors = new ArrayList<>();
-			for (Object name : asArray(
+			List<InstructorSeed> instructors = new ArrayList<>();
+			for (Object obj : asArray(
 				seedNode.get("instructors"),
 				"seed.instructors"
 			)) {
-				instructors.add(asString(name, "seed.instructors[]"));
+				Map<String, Object> node = asObject(obj, "seed.instructors[]");
+				instructors.add(InstructorSeed.from(node));
 			}
 
 			List<ClassroomSeed> classrooms = new ArrayList<>();
@@ -290,6 +291,34 @@ public final class DefaultDataProvider {
 		}
 	}
 
+	public static final class InstructorSeed {
+
+		private final String name;
+		private final String username;
+
+		private InstructorSeed(String name, String username) {
+			this.name = name;
+			this.username = username;
+		}
+
+		public String getName() {
+			return name;
+		}
+
+		public String getUsername() {
+			return username;
+		}
+
+		private static InstructorSeed from(Map<String, Object> node) {
+			String name = asString(node.get("name"), "instructor.name");
+			String username = asString(
+				node.get("username"),
+				"instructor.username"
+			);
+			return new InstructorSeed(name, username);
+		}
+	}
+
 	public static final class ClassroomSeed {
 
 		private final String name;
@@ -318,19 +347,36 @@ public final class DefaultDataProvider {
 	public static final class SectionSeed {
 
 		private final String name;
-		private final String yearLevel;
+		private final int yearLevel;
+		private final int semester;
+		private final List<StudentSeed> students;
 
-		private SectionSeed(String name, String yearLevel) {
+		private SectionSeed(
+			String name,
+			int yearLevel,
+			int semester,
+			List<StudentSeed> students
+		) {
 			this.name = name;
 			this.yearLevel = yearLevel;
+			this.semester = semester;
+			this.students = students;
 		}
 
 		public String getName() {
 			return name;
 		}
 
-		public String getYearLevel() {
+		public int getYearLevel() {
 			return yearLevel;
+		}
+
+		public int getSemester() {
+			return semester;
+		}
+
+		public List<StudentSeed> getStudents() {
+			return students;
 		}
 
 		private static SectionSeed from(Map<String, Object> node, int index) {
@@ -338,8 +384,59 @@ public final class DefaultDataProvider {
 				node.get("name"),
 				"seed.sections[" + index + "].name"
 			);
-			String yearLevel = asOptionalString(node.get("yearLevel"));
-			return new SectionSeed(name, yearLevel);
+			Integer yearLevel = asInteger(
+				node.get("yearLevel"),
+				"seed.sections[" + index + "].yearLevel"
+			);
+			Integer semester = asInteger(
+				node.get("semester"),
+				"seed.sections[" + index + "].semester"
+			);
+
+			List<StudentSeed> students = new ArrayList<>();
+			List<Object> studentNodes = asArray(
+				node.get("students"),
+				"seed.sections[" + index + "].students"
+			);
+			for (Object obj : studentNodes) {
+				Map<String, Object> sNode = asObject(obj, "student");
+				students.add(StudentSeed.from(sNode));
+			}
+
+			return new SectionSeed(
+				name,
+				yearLevel != null ? yearLevel : 1,
+				semester != null ? semester : 1,
+				students
+			);
+		}
+	}
+
+	public static final class StudentSeed {
+
+		private final String name;
+		private final String studentId;
+
+		private StudentSeed(String name, String studentId) {
+			this.name = name;
+			this.studentId = studentId;
+		}
+
+		public String getName() {
+			return name;
+		}
+
+		public String getStudentId() {
+			return studentId;
+		}
+
+		private static StudentSeed from(Map<String, Object> node) {
+			String name = asString(node.get("name"), "student.name");
+			String studentId = asString(
+				node.get("studentId"),
+				"student.studentId"
+			);
+			return new StudentSeed(name, studentId);
 		}
 	}
 

@@ -4,7 +4,6 @@ import java.sql.SQLException;
 import java.util.List;
 import scheduler.dao.ClassroomDAO;
 import scheduler.dao.CourseDAO;
-import scheduler.dao.InstructorDAO;
 import scheduler.dao.ScheduleDAO;
 import scheduler.model.Classroom;
 import scheduler.model.Course;
@@ -15,13 +14,11 @@ public class ScheduleService {
 	private final ScheduleDAO scheduleDAO;
 	private final ClassroomDAO classroomDAO;
 	private final CourseDAO courseDAO;
-	private final InstructorDAO instructorDAO;
 
 	public ScheduleService() {
 		this.scheduleDAO = new ScheduleDAO();
 		this.classroomDAO = new ClassroomDAO();
 		this.courseDAO = new CourseDAO();
-		this.instructorDAO = new InstructorDAO();
 	}
 
 	public ValidationResult validatePlacement(
@@ -121,9 +118,11 @@ public class ScheduleService {
 			}
 
 			// Check 5: Instructor Busy
-			if (course.getInstructorId() > 0) {
+			if (course.getInstructor() != null) {
 				List<Schedule> instructorSchedules =
-					scheduleDAO.findByInstructor(course.getInstructorId());
+					scheduleDAO.findByInstructor(
+						course.getInstructor().getId()
+					);
 				for (Schedule s : instructorSchedules) {
 					if (s.getId() == excludeScheduleId) continue; // Skip self
 					if (
@@ -177,14 +176,7 @@ public class ScheduleService {
 
 	public List<Schedule> getAllSchedules() throws SQLException {
 		List<Schedule> schedules = scheduleDAO.findAll();
-		for (Schedule s : schedules) {
-			Course course = courseDAO.findById(s.getCourseId());
-			if (course != null && course.getInstructorId() > 0) {
-				s.setInstructor(
-					instructorDAO.findById(course.getInstructorId())
-				);
-			}
-		}
+		// Instructor is already populated by ScheduleDAO.findAll() via Course
 		return schedules;
 	}
 

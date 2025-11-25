@@ -689,6 +689,17 @@ public class SchedulerController {
 		int durationMinutes = schedule.getEndTime() - schedule.getStartTime();
 		int rowSpan = durationMinutes / INTERVAL_MINUTES;
 
+		if (rowSpan < 1) {
+			System.err.println(
+				"Warning: Invalid schedule duration for schedule ID " +
+				schedule.getId() +
+				". Duration: " +
+				durationMinutes +
+				" minutes."
+			);
+			return;
+		}
+
 		VBox block = new VBox();
 		block.getStyleClass().add("schedule-block");
 
@@ -728,7 +739,7 @@ public class SchedulerController {
 		HBox metaRow = new HBox(6);
 		metaRow.getStyleClass().add("schedule-block-meta-row");
 		String instructorName = schedule.getInstructor() != null
-			? schedule.getInstructor().getName()
+			? schedule.getInstructor().getDisplayName()
 			: "Unknown";
 		Label instructorChip = new Label("👤 " + instructorName);
 		instructorChip.getStyleClass().add("schedule-block-chip");

@@ -40,7 +40,13 @@ public class SectionController {
 	private TableColumn<Section, String> nameColumn;
 
 	@FXML
-	private TableColumn<Section, String> yearLevelColumn;
+	private TableColumn<Section, Integer> yearLevelColumn;
+
+	@FXML
+	private TableColumn<Section, Integer> semesterColumn;
+
+	@FXML
+	private TableColumn<Section, Integer> studentCountColumn;
 
 	@FXML
 	private Button addButton;
@@ -70,6 +76,12 @@ public class SectionController {
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
 		yearLevelColumn.setCellValueFactory(
 			new PropertyValueFactory<>("yearLevel")
+		);
+		semesterColumn.setCellValueFactory(
+			new PropertyValueFactory<>("semester")
+		);
+		studentCountColumn.setCellValueFactory(
+			new PropertyValueFactory<>("studentCount")
 		);
 
 		sectionTable.setItems(sectionList);
@@ -122,7 +134,11 @@ public class SectionController {
 	void addSection(ActionEvent event) {
 		openSectionDialog(FormMode.ADD, null).ifPresent(data -> {
 			try {
-				Section section = new Section(data.name, data.yearLevel);
+				Section section = new Section(
+					data.name,
+					data.yearLevel,
+					data.semester
+				);
 				sectionDAO.insert(section);
 				loadSections();
 			} catch (SQLException e) {
@@ -168,6 +184,7 @@ public class SectionController {
 			try {
 				selected.setName(data.name);
 				selected.setYearLevel(data.yearLevel);
+				selected.setSemester(data.semester);
 				sectionDAO.update(selected);
 				loadSections();
 			} catch (SQLException e) {
@@ -219,11 +236,14 @@ public class SectionController {
 		TextField nameField = new TextField();
 		nameField.setPromptText("Section Name");
 		TextField yearLevelField = new TextField();
-		yearLevelField.setPromptText("Year Level");
+		yearLevelField.setPromptText("Year Level (1-4)");
+		TextField semesterField = new TextField();
+		semesterField.setPromptText("Semester (1-2)");
 
 		if (existing != null) {
 			nameField.setText(existing.getName());
-			yearLevelField.setText(existing.getYearLevel());
+			yearLevelField.setText(String.valueOf(existing.getYearLevel()));
+			semesterField.setText(String.valueOf(existing.getSemester()));
 		}
 
 		GridPane grid = new GridPane();
@@ -235,6 +255,11 @@ public class SectionController {
 			1,
 			new javafx.scene.control.Label("Year Level"),
 			yearLevelField
+		);
+		grid.addRow(
+			2,
+			new javafx.scene.control.Label("Semester"),
+			semesterField
 		);
 		dialog.getDialogPane().setContent(grid);
 
@@ -248,14 +273,24 @@ public class SectionController {
 					.textProperty()
 					.isEmpty()
 					.or(yearLevelField.textProperty().isEmpty())
+					.or(semesterField.textProperty().isEmpty())
 			);
 
 		dialog.setResultConverter(dialogButton -> {
 			if (dialogButton == submitButtonType) {
-				return new SectionFormData(
-					nameField.getText().trim(),
-					yearLevelField.getText().trim()
-				);
+				try {
+					int year = Integer.parseInt(
+						yearLevelField.getText().trim()
+					);
+					int sem = Integer.parseInt(semesterField.getText().trim());
+					return new SectionFormData(
+						nameField.getText().trim(),
+						year,
+						sem
+					);
+				} catch (NumberFormatException e) {
+					return null;
+				}
 			}
 			return null;
 		});
@@ -268,5 +303,5 @@ public class SectionController {
 		EDIT,
 	}
 
-	private record SectionFormData(String name, String yearLevel) {}
+	private record SectionFormData(String name, int yearLevel, int semester) {}
 }

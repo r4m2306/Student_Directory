@@ -9,7 +9,7 @@ public class Course {
 	private String name;
 	private int size;
 	private String color;
-	private int instructorId;
+	private User instructor;
 	private String requiredRoomType;
 
 	private static final CourseDefaults DEFAULTS =
@@ -22,14 +22,14 @@ public class Course {
 		String name,
 		int size,
 		String color,
-		int instructorId,
+		User instructor,
 		String requiredRoomType
 	) {
 		this.id = id;
 		this.name = name;
 		this.size = size;
 		this.color = color;
-		this.instructorId = instructorId;
+		this.instructor = instructor;
 		this.requiredRoomType = requiredRoomType;
 	}
 
@@ -39,13 +39,13 @@ public class Course {
 			name,
 			size,
 			DEFAULTS.getColor(),
-			0,
+			null,
 			DEFAULTS.getRequiredRoomType()
 		);
 	}
 
 	public Course(String name, int size, String color) {
-		this(0, name, size, color, 0, DEFAULTS.getRequiredRoomType());
+		this(0, name, size, color, null, DEFAULTS.getRequiredRoomType());
 	}
 
 	public Course(String name, int size) {
@@ -84,12 +84,12 @@ public class Course {
 		this.color = color;
 	}
 
-	public int getInstructorId() {
-		return instructorId;
+	public User getInstructor() {
+		return instructor;
 	}
 
-	public void setInstructorId(int instructorId) {
-		this.instructorId = instructorId;
+	public void setInstructor(User instructor) {
+		this.instructor = instructor;
 	}
 
 	public String getRequiredRoomType() {
@@ -102,6 +102,9 @@ public class Course {
 
 	@Override
 	public String toString() {
-		return name + " (" + size + " students)";
+		return (
+			name +
+			(instructor != null ? " (" + instructor.getDisplayName() + ")" : "")
+		);
 	}
 }

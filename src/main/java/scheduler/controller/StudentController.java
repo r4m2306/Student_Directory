@@ -15,6 +15,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TableColumn;
@@ -22,7 +23,10 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
+import javafx.util.StringConverter;
+import scheduler.dao.SectionDAO;
 import scheduler.dao.StudentDAO;
+import scheduler.model.Section;
 import scheduler.model.Student;
 import scheduler.service.Permissions;
 import scheduler.service.SessionManager;
@@ -46,7 +50,7 @@ public class StudentController {
 	private TableColumn<Student, String> yearLevelColumn;
 
 	@FXML
-	private TableColumn<Student, Integer> sectionIdColumn;
+	private TableColumn<Student, String> sectionIdColumn;
 
 	@FXML
 	private Button addButton;
@@ -58,6 +62,7 @@ public class StudentController {
 	private Button deleteButton;
 
 	private final StudentDAO studentDAO = new StudentDAO();
+	private final SectionDAO sectionDAO = new SectionDAO();
 	private final ObservableList<Student> studentList =
 		FXCollections.observableArrayList();
 
@@ -81,8 +86,9 @@ public class StudentController {
 			new PropertyValueFactory<>("yearLevel")
 		);
 		sectionIdColumn.setCellValueFactory(
-			new PropertyValueFactory<>("sectionId")
+			new PropertyValueFactory<>("sectionName")
 		);
+		sectionIdColumn.setText("Section");
 
 		studentTable.setItems(studentList);
 		studentTable
@@ -241,14 +247,48 @@ public class StudentController {
 		nameField.setPromptText("Name");
 		TextField yearLevelField = new TextField();
 		yearLevelField.setPromptText("Year Level");
-		TextField sectionIdField = new TextField();
-		sectionIdField.setPromptText("Section ID (Optional)");
+
+		ComboBox<Section> sectionComboBox = new ComboBox<>();
+		sectionComboBox.setPromptText("Select Section (Optional)");
+		sectionComboBox.setMaxWidth(Double.MAX_VALUE);
+
+		// Load sections
+		try {
+			List<Section> sections = sectionDAO.findAll();
+			sectionComboBox.setItems(
+				FXCollections.observableArrayList(sections)
+			);
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+
+		// Configure ComboBox display
+		sectionComboBox.setConverter(
+			new StringConverter<Section>() {
+				@Override
+				public String toString(Section section) {
+					return section == null ? "" : section.getName();
+				}
+
+				@Override
+				public Section fromString(String string) {
+					return null; // Not needed for read-only combo
+				}
+			}
+		);
 
 		if (existing != null) {
 			studentIdField.setText(existing.getStudentId());
 			nameField.setText(existing.getName());
 			yearLevelField.setText(existing.getYearLevel());
-			sectionIdField.setText(String.valueOf(existing.getSectionId()));
+			if (existing.getSectionId() > 0) {
+				for (Section s : sectionComboBox.getItems()) {
+					if (s.getId() == existing.getSectionId()) {
+						sectionComboBox.getSelectionModel().select(s);
+						break;
+					}
+				}
+			}
 		}
 
 		GridPane grid = new GridPane();
@@ -268,8 +308,8 @@ public class StudentController {
 		);
 		grid.addRow(
 			3,
-			new javafx.scene.control.Label("Section ID"),
-			sectionIdField
+			new javafx.scene.control.Label("Section"),
+			sectionComboBox
 		);
 		dialog.getDialogPane().setContent(grid);
 
@@ -285,22 +325,12 @@ public class StudentController {
 					.or(nameField.textProperty().isEmpty())
 			);
 
-		submitButton.addEventFilter(ActionEvent.ACTION, evt -> {
-			if (
-				!sectionIdField.getText().trim().isEmpty() &&
-				!isInteger(sectionIdField.getText())
-			) {
-				showAlert("Validation Error", "Section ID must be a number.");
-				evt.consume();
-			}
-		});
-
 		dialog.setResultConverter(dialogButton -> {
 			if (dialogButton == submitButtonType) {
 				int sectionId = 0;
-				String sectionText = sectionIdField.getText().trim();
-				if (!sectionText.isEmpty()) {
-					sectionId = Integer.parseInt(sectionText);
+				Section selected = sectionComboBox.getValue();
+				if (selected != null) {
+					sectionId = selected.getId();
 				}
 				return new StudentFormData(
 					studentIdField.getText().trim(),
@@ -313,15 +343,6 @@ public class StudentController {
 		});
 
 		return dialog.showAndWait();
-	}
-
-	private boolean isInteger(String value) {
-		try {
-			Integer.parseInt(value.trim());
-			return true;
-		} catch (NumberFormatException ex) {
-			return false;
-		}
 	}
 
 	private enum FormMode {

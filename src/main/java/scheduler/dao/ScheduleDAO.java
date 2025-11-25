@@ -36,12 +36,14 @@ public class ScheduleDAO {
 	public List<Schedule> findAll() throws SQLException {
 		String sql =
 			"SELECT s.id, s.course_id, s.section_id, s.classroom_id, s.day_of_week, s.start_time, s.end_time, " +
-			"c.name as c_name, c.size as c_size, c.color as c_color, " +
-			"sec.name as sec_name, sec.year_level as sec_year_level, " +
+			"c.name as c_name, c.size as c_size, c.color as c_color, c.instructor_id as c_instructor_id, " +
+			"u.id as u_id, u.username as u_username, u.display_name as u_display_name, " +
+			"sec.name as sec_name, sec.year_level as sec_year_level, sec.semester as sec_semester, " +
 			"cl.name as cl_name, cl.capacity as cl_capacity, cl.room_type as cl_room_type, " +
 			"cl.building as cl_building, cl.status as cl_status, cl.utilization as cl_utilization " +
 			"FROM schedules s " +
 			"JOIN courses c ON s.course_id = c.id " +
+			"LEFT JOIN users u ON c.instructor_id = u.id " +
 			"LEFT JOIN sections sec ON s.section_id = sec.id " +
 			"JOIN classrooms cl ON s.classroom_id = cl.id";
 
@@ -63,12 +65,21 @@ public class ScheduleDAO {
 					rs.getInt("end_time")
 				);
 
+				scheduler.model.User instructor = null;
+				int instructorId = rs.getInt("c_instructor_id");
+				if (!rs.wasNull()) {
+					instructor = new scheduler.model.User();
+					instructor.setId(rs.getInt("u_id"));
+					instructor.setUsername(rs.getString("u_username"));
+					instructor.setDisplayName(rs.getString("u_display_name"));
+				}
+
 				Course course = new Course(
 					rs.getInt("course_id"),
 					rs.getString("c_name"),
 					rs.getInt("c_size"),
 					rs.getString("c_color"),
-					0, // Instructor ID not in query
+					instructor,
 					null // Required room type not in query
 				);
 
@@ -77,7 +88,8 @@ public class ScheduleDAO {
 					section = new Section(
 						rs.getInt("section_id"),
 						rs.getString("sec_name"),
-						rs.getString("sec_year_level")
+						rs.getInt("sec_year_level"),
+						rs.getInt("sec_semester")
 					);
 				}
 

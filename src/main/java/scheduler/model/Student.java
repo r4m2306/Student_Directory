@@ -7,6 +7,7 @@ public class Student {
 	private String name;
 	private String yearLevel;
 	private int sectionId; // FK to Section (Student Group)
+	private String sectionName; // Helper for UI
 
 	public Student() {}
 
@@ -22,6 +23,18 @@ public class Student {
 		this.name = name;
 		this.yearLevel = yearLevel;
 		this.sectionId = sectionId;
+	}
+
+	public Student(
+		int id,
+		String studentId,
+		String name,
+		String yearLevel,
+		int sectionId,
+		String sectionName
+	) {
+		this(id, studentId, name, yearLevel, sectionId);
+		this.sectionName = sectionName;
 	}
 
 	public Student(
@@ -74,6 +87,14 @@ public class Student {
 
 	public void setSectionId(int sectionId) {
 		this.sectionId = sectionId;
+	}
+
+	public String getSectionName() {
+		return sectionName;
+	}
+
+	public void setSectionName(String sectionName) {
+		this.sectionName = sectionName;
 	}
 
 	@Override

@@ -30,7 +30,9 @@ public class StudentDAO {
 
 	public List<Student> findAll() throws SQLException {
 		String sql =
-			"SELECT id, student_id, name, year_level, section_id FROM students";
+			"SELECT s.id, s.student_id, s.name, s.year_level, s.section_id, sec.name as section_name " +
+			"FROM students s " +
+			"LEFT JOIN sections sec ON s.section_id = sec.id";
 		List<Student> list = new ArrayList<>();
 
 		try (
@@ -45,7 +47,8 @@ public class StudentDAO {
 						rs.getString("student_id"),
 						rs.getString("name"),
 						rs.getString("year_level"),
-						rs.getInt("section_id")
+						rs.getInt("section_id"),
+						rs.getString("section_name")
 					)
 				);
 			}

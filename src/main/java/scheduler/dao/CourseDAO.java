@@ -19,8 +19,8 @@ public class CourseDAO {
 			pstmt.setString(1, course.getName());
 			pstmt.setInt(2, course.getSize());
 			pstmt.setString(3, course.getColor());
-			if (course.getInstructorId() > 0) {
-				pstmt.setInt(4, course.getInstructorId());
+			if (course.getInstructor() != null) {
+				pstmt.setInt(4, course.getInstructor().getId());
 			} else {
 				pstmt.setNull(4, Types.INTEGER);
 			}
@@ -31,7 +31,10 @@ public class CourseDAO {
 
 	public List<Course> findAll() throws SQLException {
 		String sql =
-			"SELECT id, name, size, color, instructor_id, required_room_type FROM courses";
+			"SELECT c.id, c.name, c.size, c.color, c.instructor_id, c.required_room_type, " +
+			"u.id as u_id, u.username, u.display_name " +
+			"FROM courses c " +
+			"LEFT JOIN users u ON c.instructor_id = u.id";
 		List<Course> list = new ArrayList<>();
 
 		try (
@@ -40,13 +43,22 @@ public class CourseDAO {
 			ResultSet rs = stmt.executeQuery(sql)
 		) {
 			while (rs.next()) {
+				scheduler.model.User instructor = null;
+				int instructorId = rs.getInt("instructor_id");
+				if (!rs.wasNull()) {
+					instructor = new scheduler.model.User();
+					instructor.setId(rs.getInt("u_id"));
+					instructor.setUsername(rs.getString("username"));
+					instructor.setDisplayName(rs.getString("display_name"));
+				}
+
 				list.add(
 					new Course(
 						rs.getInt("id"),
 						rs.getString("name"),
 						rs.getInt("size"),
 						rs.getString("color"),
-						rs.getInt("instructor_id"),
+						instructor,
 						rs.getString("required_room_type")
 					)
 				);
@@ -69,7 +81,11 @@ public class CourseDAO {
 
 	public Course findById(int id) throws SQLException {
 		String sql =
-			"SELECT id, name, size, color, instructor_id, required_room_type FROM courses WHERE id = ?";
+			"SELECT c.id, c.name, c.size, c.color, c.instructor_id, c.required_room_type, " +
+			"u.id as u_id, u.username, u.display_name " +
+			"FROM courses c " +
+			"LEFT JOIN users u ON c.instructor_id = u.id " +
+			"WHERE c.id = ?";
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
@@ -77,12 +93,21 @@ public class CourseDAO {
 			pstmt.setInt(1, id);
 			try (ResultSet rs = pstmt.executeQuery()) {
 				if (rs.next()) {
+					scheduler.model.User instructor = null;
+					int instructorId = rs.getInt("instructor_id");
+					if (!rs.wasNull()) {
+						instructor = new scheduler.model.User();
+						instructor.setId(rs.getInt("u_id"));
+						instructor.setUsername(rs.getString("username"));
+						instructor.setDisplayName(rs.getString("display_name"));
+					}
+
 					return new Course(
 						rs.getInt("id"),
 						rs.getString("name"),
 						rs.getInt("size"),
 						rs.getString("color"),
-						rs.getInt("instructor_id"),
+						instructor,
 						rs.getString("required_room_type")
 					);
 				}
@@ -102,8 +127,8 @@ public class CourseDAO {
 			pstmt.setString(1, course.getName());
 			pstmt.setInt(2, course.getSize());
 			pstmt.setString(3, course.getColor());
-			if (course.getInstructorId() > 0) {
-				pstmt.setInt(4, course.getInstructorId());
+			if (course.getInstructor() != null) {
+				pstmt.setInt(4, course.getInstructor().getId());
 			} else {
 				pstmt.setNull(4, Types.INTEGER);
 			}
