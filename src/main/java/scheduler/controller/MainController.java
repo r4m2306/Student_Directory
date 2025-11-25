@@ -98,7 +98,6 @@ public class MainController {
 
 	private List<Button> navButtons;
 	private boolean sidebarExpanded = true;
-	private double dragStartX;
 
 	@FXML
 	public void initialize() {
@@ -144,17 +143,16 @@ public class MainController {
 		sidebarDragHandle.setCursor(Cursor.H_RESIZE);
 
 		sidebarDragHandle.setOnMousePressed(event -> {
-			dragStartX = event.getSceneX();
 			event.consume();
 		});
 
 		sidebarDragHandle.setOnMouseDragged(event -> {
-			double deltaX = event.getSceneX() - dragStartX;
-			double currentWidth = sidebarExpanded ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COMPACT_WIDTH;
-			double newWidth = currentWidth + deltaX;
+			// Calculate the target width based on cursor position
+			// The cursor X position relative to the scene represents where the sidebar edge should be
+			double targetWidth = event.getSceneX();
 
-			// Clamp the width and snap to nearest state
-			if (newWidth < SNAP_THRESHOLD) {
+			// Snap to nearest state based on threshold
+			if (targetWidth < SNAP_THRESHOLD) {
 				if (sidebarExpanded) {
 					setSidebarCompact();
 				}
@@ -163,14 +161,13 @@ public class MainController {
 					setSidebarExpanded();
 				}
 			}
-			dragStartX = event.getSceneX();
 			event.consume();
 		});
 
 		sidebarDragHandle.setOnMouseReleased(event -> {
-			// Snap to nearest width on release
-			double currentWidth = sidebar.getWidth();
-			if (currentWidth < SNAP_THRESHOLD) {
+			// Final snap based on cursor position
+			double targetWidth = event.getSceneX();
+			if (targetWidth < SNAP_THRESHOLD) {
 				setSidebarCompact();
 			} else {
 				setSidebarExpanded();
