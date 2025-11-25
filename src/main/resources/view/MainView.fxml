@@ -14,17 +14,21 @@
     <HBox fx:id="sidebarContainer" styleClass="sidebar-container">
       <VBox fx:id="sidebar" BorderPane.alignment="CENTER" spacing="12.0" styleClass="sidebar">
         <children>
-          <!-- Expanded header -->
-          <VBox fx:id="sidebarHeaderExpanded" spacing="4.0" styleClass="sidebar-header">
+          <!-- Header Container -->
+          <StackPane minHeight="75.0" prefHeight="75.0" maxHeight="75.0" alignment="CENTER_LEFT">
             <children>
-              <Label text="jikan" styleClass="sidebar-title" />
-              <Label text="School Scheduler" styleClass="sidebar-subtitle" />
-              <Label text="Control Center" styleClass="sidebar-subtitle" />
+              <!-- Expanded header -->
+              <VBox fx:id="sidebarHeaderExpanded" styleClass="sidebar-header">
+                <children>
+                  <Label text="jikan" styleClass="sidebar-title" />
+                  <Label text="School Scheduler" styleClass="sidebar-subtitle" />
+                </children>
+              </VBox>
+              <!-- Compact header (logomark) -->
+              <StackPane fx:id="sidebarHeaderCompact" styleClass="sidebar-header-compact" managed="false" visible="false" StackPane.alignment="CENTER">
+                <Label text="j" styleClass="sidebar-logomark" />
+              </StackPane>
             </children>
-          </VBox>
-          <!-- Compact header (logomark) -->
-          <StackPane fx:id="sidebarHeaderCompact" styleClass="sidebar-header-compact" managed="false" visible="false">
-            <Label text="j" styleClass="sidebar-logomark" />
           </StackPane>
           <HBox styleClass="sidebar-divider" />
           <Button fx:id="dashboardButton" mnemonicParsing="false" onAction="#showDashboard" text="Dashboard" styleClass="nav-button" />
@@ -44,17 +48,11 @@
             <Label fx:id="userRoleLabel" text="Role" styleClass="user-role-name" />
           </VBox>
           <!-- Compact user info (icon only) -->
-          <StackPane fx:id="userInfoCompact" styleClass="user-info-compact" managed="false" visible="false">
-            <Region fx:id="userIconPlaceholder" styleClass="user-icon-placeholder" />
-          </StackPane>
+          <StackPane fx:id="userInfoCompact" styleClass="user-info-compact" managed="false" visible="false" />
           <!-- Expanded logout button -->
           <Button fx:id="logoutButton" mnemonicParsing="false" onAction="#handleLogout" text="Sign Out" styleClass="logout-button" />
           <!-- Compact logout button (icon only) -->
-          <Button fx:id="logoutButtonCompact" mnemonicParsing="false" onAction="#handleLogout" styleClass="logout-button-compact" managed="false" visible="false">
-            <graphic>
-              <Region fx:id="logoutIconPlaceholder" styleClass="logout-icon-placeholder" />
-            </graphic>
-          </Button>
+          <Button fx:id="logoutButtonCompact" mnemonicParsing="false" onAction="#handleLogout" styleClass="logout-button-compact" managed="false" visible="false" />
           <Label fx:id="versionLabel" text="v1.0" styleClass="sidebar-footer" />
         </children>
         <padding>

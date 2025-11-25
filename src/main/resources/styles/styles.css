@@ -504,7 +504,7 @@
 	-fx-pref-width: 72;
 	-fx-min-width: 72;
 	-fx-max-width: 72;
-	-fx-padding: 16 8 16 8;
+	-fx-padding: 24 8 16 8;
 }
 
 .sidebar-compact .sidebar-divider {
@@ -564,6 +564,12 @@
 	-fx-max-height: 20;
 	-fx-background-color: rgba(255, 255, 255, 0.7);
 	-fx-background-radius: 10;
+}
+
+.user-initial-label {
+	-fx-text-fill: white;
+	-fx-font-size: 18px;
+	-fx-font-weight: bold;
 }
 
 /* Logout button compact mode */

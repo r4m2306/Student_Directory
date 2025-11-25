@@ -6,6 +6,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
@@ -122,10 +123,33 @@ public class MainController {
 		IconUtils.setSidebarIcon(usersButton, "users");
 		IconUtils.setSidebarIcon(rolesButton, "roles");
 
+		// Set logout icon for compact mode
+		Node logoutIcon = IconUtils.getSidebarIconNode("logout");
+		if (logoutIcon != null) {
+			logoutButtonCompact.setGraphic(logoutIcon);
+		}
+
+		// Set logout icon for expanded mode
+		Node logoutIconExpanded = IconUtils.getSidebarIconNode("logout");
+		if (logoutIconExpanded != null) {
+			logoutButton.setGraphic(logoutIconExpanded);
+			logoutButton.setGraphicTextGap(10);
+		}
+
 		// Set user info
 		SessionManager session = SessionManager.getInstance();
-		userDisplayLabel.setText(session.getCurrentUserDisplayName());
+		String displayName = session.getCurrentUserDisplayName();
+		userDisplayLabel.setText(displayName);
 		userRoleLabel.setText(session.getCurrentUserRoleName());
+
+		// Set user initial for compact mode
+		if (displayName != null && !displayName.isEmpty()) {
+			String initial = displayName.substring(0, 1).toUpperCase();
+			Label initialLabel = new Label(initial);
+			initialLabel.getStyleClass().add("user-initial-label");
+			userInfoCompact.getChildren().clear();
+			userInfoCompact.getChildren().add(initialLabel);
+		}
 
 		// Configure navigation visibility based on permissions
 		configureNavPermissions();
