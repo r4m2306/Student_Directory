@@ -128,4 +128,29 @@ public class SectionDAO {
 			pstmt.executeUpdate();
 		}
 	}
+
+	public Section findByName(String name) throws SQLException {
+		String sql = "SELECT id, name, year_level, semester FROM sections WHERE name = ?";
+		try (
+			Connection conn = DatabaseManager.connect();
+			PreparedStatement pstmt = conn.prepareStatement(sql)
+		) {
+			pstmt.setString(1, name);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				if (rs.next()) {
+					Section section = new Section(
+						rs.getInt("id"),
+						rs.getString("name"),
+						rs.getInt("year_level"),
+						rs.getInt("semester")
+					);
+					section.setStudents(
+						findStudentsBySectionId(conn, section.getId())
+					);
+					return section;
+				}
+			}
+		}
+		return null;
+	}
 }

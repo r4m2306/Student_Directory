@@ -65,8 +65,15 @@ public class UserController {
 	@FXML
 	private Button deleteButton;
 
+	@FXML
+	private Button importButton;
+
+	@FXML
+	private Button exportButton;
+
 	private final UserDAO userDAO = new UserDAO();
 	private final RoleDAO roleDAO = new RoleDAO();
+	private final scheduler.service.DataExchangeService dataExchangeService = new scheduler.service.DataExchangeService();
 	private final ObservableList<User> userList =
 		FXCollections.observableArrayList();
 
@@ -79,6 +86,8 @@ public class UserController {
 			"delete",
 			"Delete"
 		);
+		scheduler.util.IconUtils.setToolbarIcon(importButton, "import", "Import");
+		scheduler.util.IconUtils.setToolbarIcon(exportButton, "export", "Export");
 
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		usernameColumn.setCellValueFactory(
@@ -123,6 +132,10 @@ public class UserController {
 		updateButton.setManaged(session.hasPermission(Permissions.USER_EDIT));
 		deleteButton.setVisible(session.hasPermission(Permissions.USER_DELETE));
 		deleteButton.setManaged(session.hasPermission(Permissions.USER_DELETE));
+		importButton.setVisible(session.hasPermission(Permissions.USER_ADD));
+		importButton.setManaged(session.hasPermission(Permissions.USER_ADD));
+		exportButton.setVisible(session.hasPermission(Permissions.USER_VIEW));
+		exportButton.setManaged(session.hasPermission(Permissions.USER_VIEW));
 	}
 
 	private void loadUsers() {
@@ -330,6 +343,40 @@ public class UserController {
 		});
 
 		return dialog.showAndWait();
+	}
+
+	@FXML
+	void handleImport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Import Users");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		java.io.File file = fileChooser.showOpenDialog(userTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				dataExchangeService.importUsers(file);
+				loadUsers();
+				DialogUtils.showInfo("Import Successful", "Users imported successfully.");
+			} catch (Exception e) {
+				DialogUtils.showError("Import Failed", "Could not import users: " + e.getMessage());
+			}
+		}
+	}
+
+	@FXML
+	void handleExport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Export Users");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		fileChooser.setInitialFileName("users.json");
+		java.io.File file = fileChooser.showSaveDialog(userTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				dataExchangeService.exportUsers(file, userList);
+				DialogUtils.showInfo("Export Successful", "Users exported successfully.");
+			} catch (Exception e) {
+				DialogUtils.showError("Export Failed", "Could not export users: " + e.getMessage());
+			}
+		}
 	}
 
 	private enum FormMode {

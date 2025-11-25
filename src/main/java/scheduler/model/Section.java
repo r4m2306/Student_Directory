@@ -71,4 +71,19 @@ public class Section {
 	public String toString() {
 		return name + " (Year " + yearLevel + ", Sem " + semester + ")";
 	}
+
+	public java.util.Map<String, Object> toMap() {
+		java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+		map.put("name", name);
+		map.put("yearLevel", yearLevel);
+		map.put("semester", semester);
+		return map;
+	}
+
+	public static Section fromMap(java.util.Map<String, Object> map) {
+		String name = (String) map.get("name");
+		int yearLevel = ((Number) map.get("yearLevel")).intValue();
+		int semester = ((Number) map.get("semester")).intValue();
+		return new Section(name, yearLevel, semester);
+	}
 }

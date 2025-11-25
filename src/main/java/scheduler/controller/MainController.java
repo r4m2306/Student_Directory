@@ -23,7 +23,6 @@ import scheduler.service.SessionManager;
 import scheduler.util.IconUtils;
 
 public class MainController {
-
 	private static MainController instance;
 	private static final double SIDEBAR_EXPANDED_WIDTH = 220.0;
 	private static final double SIDEBAR_COMPACT_WIDTH = 72.0;
@@ -100,6 +99,13 @@ public class MainController {
 
 	private List<Button> navButtons;
 	private boolean sidebarExpanded = true;
+
+	/**
+	 * Gets the singleton instance of MainController.
+	 */
+	public static MainController getInstance() {
+		return instance;
+	}
 
 	@FXML
 	public void initialize() {

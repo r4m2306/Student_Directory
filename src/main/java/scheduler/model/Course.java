@@ -107,4 +107,30 @@ public class Course {
 			(instructor != null ? " (" + instructor.getDisplayName() + ")" : "")
 		);
 	}
+
+	public java.util.Map<String, Object> toMap() {
+		java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+		map.put("name", name);
+		map.put("size", size);
+		map.put("color", color);
+		if (instructor != null) {
+			map.put("instructor", instructor.getUsername());
+		}
+		map.put("requiredRoomType", requiredRoomType);
+		return map;
+	}
+
+	public static Course fromMap(java.util.Map<String, Object> map) {
+		String name = (String) map.get("name");
+		int size = ((Number) map.get("size")).intValue();
+		String color = (String) map.get("color");
+		String requiredRoomType = (String) map.get("requiredRoomType");
+		
+		Course course = new Course(name, size, color);
+		if (requiredRoomType != null) {
+			course.setRequiredRoomType(requiredRoomType);
+		}
+		// Note: Instructor needs to be resolved separately by username
+		return course;
+	}
 }

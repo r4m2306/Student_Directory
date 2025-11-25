@@ -57,7 +57,14 @@ public class SectionController {
 	@FXML
 	private Button deleteButton;
 
+	@FXML
+	private Button importButton;
+
+	@FXML
+	private Button exportButton;
+
 	private final SectionDAO sectionDAO = new SectionDAO();
+	private final scheduler.service.DataExchangeService dataExchangeService = new scheduler.service.DataExchangeService();
 	private final ObservableList<Section> sectionList =
 		FXCollections.observableArrayList();
 
@@ -71,6 +78,8 @@ public class SectionController {
 			"delete",
 			"Delete"
 		);
+		scheduler.util.IconUtils.setToolbarIcon(importButton, "import", "Import");
+		scheduler.util.IconUtils.setToolbarIcon(exportButton, "export", "Export");
 
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
@@ -194,6 +203,45 @@ public class SectionController {
 				);
 			}
 		});
+	}
+
+	@FXML
+	void handleImport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Import Sections");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		java.io.File file = fileChooser.showOpenDialog(sectionTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				dataExchangeService.importSections(file);
+				loadSections();
+				DialogUtils.showInfo("Import Successful", "Sections imported successfully.");
+			} catch (Exception e) {
+				showAlert("Import Error", "Failed to import sections: " + e.getMessage());
+			}
+		}
+	}
+
+	@FXML
+	void handleExport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Export Sections");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		fileChooser.setInitialFileName("sections.json");
+		java.io.File file = fileChooser.showSaveDialog(sectionTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				List<Section> selected = sectionTable.getSelectionModel().getSelectedItems();
+				if (selected.isEmpty()) {
+					dataExchangeService.exportSections(file, sectionList);
+				} else {
+					dataExchangeService.exportSections(file, selected);
+				}
+				DialogUtils.showInfo("Export Successful", "Sections exported successfully.");
+			} catch (Exception e) {
+				showAlert("Export Error", "Failed to export sections: " + e.getMessage());
+			}
+		}
 	}
 
 	private void showAlert(String title, String content) {

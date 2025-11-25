@@ -63,7 +63,14 @@ public class ClassroomController {
 	@FXML
 	private Button deleteButton;
 
+	@FXML
+	private Button importButton;
+
+	@FXML
+	private Button exportButton;
+
 	private final ClassroomDAO classroomDAO = new ClassroomDAO();
+	private final scheduler.service.DataExchangeService dataExchangeService = new scheduler.service.DataExchangeService();
 	private final ObservableList<Classroom> classroomList =
 		FXCollections.observableArrayList();
 
@@ -77,6 +84,8 @@ public class ClassroomController {
 			"delete",
 			"Delete"
 		);
+		scheduler.util.IconUtils.setToolbarIcon(importButton, "import", "Import");
+		scheduler.util.IconUtils.setToolbarIcon(exportButton, "export", "Export");
 
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
@@ -226,6 +235,45 @@ public class ClassroomController {
 				);
 			}
 		});
+	}
+
+	@FXML
+	void handleImport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Import Classrooms");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		java.io.File file = fileChooser.showOpenDialog(classroomTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				dataExchangeService.importClassrooms(file);
+				loadClassrooms();
+				DialogUtils.showInfo("Import Successful", "Classrooms imported successfully.");
+			} catch (Exception e) {
+				showAlert("Import Error", "Failed to import classrooms: " + e.getMessage());
+			}
+		}
+	}
+
+	@FXML
+	void handleExport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Export Classrooms");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		fileChooser.setInitialFileName("classrooms.json");
+		java.io.File file = fileChooser.showSaveDialog(classroomTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				List<Classroom> selected = classroomTable.getSelectionModel().getSelectedItems();
+				if (selected.isEmpty()) {
+					dataExchangeService.exportClassrooms(file, classroomList);
+				} else {
+					dataExchangeService.exportClassrooms(file, selected);
+				}
+				DialogUtils.showInfo("Export Successful", "Classrooms exported successfully.");
+			} catch (Exception e) {
+				showAlert("Export Error", "Failed to export classrooms: " + e.getMessage());
+			}
+		}
 	}
 
 	private void showAlert(String title, String content) {

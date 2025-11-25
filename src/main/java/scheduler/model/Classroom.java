@@ -91,4 +91,26 @@ public class Classroom {
 	public String toString() {
 		return name + " (" + capacity + ") - " + roomType;
 	}
+
+	public java.util.Map<String, Object> toMap() {
+		java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+		map.put("name", name);
+		map.put("capacity", capacity);
+		map.put("roomType", roomType);
+		map.put("building", building);
+		map.put("status", status);
+		map.put("utilization", utilization);
+		return map;
+	}
+
+	public static Classroom fromMap(java.util.Map<String, Object> map) {
+		String name = (String) map.get("name");
+		int capacity = ((Number) map.get("capacity")).intValue();
+		String roomType = (String) map.get("roomType");
+		String building = (String) map.get("building");
+		String status = (String) map.get("status");
+		String utilization = (String) map.get("utilization");
+		
+		return new Classroom(name, capacity, roomType, building, status, utilization);
+	}
 }

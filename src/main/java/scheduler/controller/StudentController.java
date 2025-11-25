@@ -61,8 +61,15 @@ public class StudentController {
 	@FXML
 	private Button deleteButton;
 
+	@FXML
+	private Button importButton;
+
+	@FXML
+	private Button exportButton;
+
 	private final StudentDAO studentDAO = new StudentDAO();
 	private final SectionDAO sectionDAO = new SectionDAO();
+	private final scheduler.service.DataExchangeService dataExchangeService = new scheduler.service.DataExchangeService();
 	private final ObservableList<Student> studentList =
 		FXCollections.observableArrayList();
 
@@ -76,6 +83,8 @@ public class StudentController {
 			"delete",
 			"Delete"
 		);
+		scheduler.util.IconUtils.setToolbarIcon(importButton, "import", "Import");
+		scheduler.util.IconUtils.setToolbarIcon(exportButton, "export", "Export");
 
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		studentIdColumn.setCellValueFactory(
@@ -202,6 +211,45 @@ public class StudentController {
 				);
 			}
 		});
+	}
+
+	@FXML
+	void handleImport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Import Students");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		java.io.File file = fileChooser.showOpenDialog(studentTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				dataExchangeService.importStudents(file);
+				loadStudents();
+				DialogUtils.showInfo("Import Successful", "Students imported successfully.");
+			} catch (Exception e) {
+				showAlert("Import Error", "Failed to import students: " + e.getMessage());
+			}
+		}
+	}
+
+	@FXML
+	void handleExport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Export Students");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		fileChooser.setInitialFileName("students.json");
+		java.io.File file = fileChooser.showSaveDialog(studentTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				List<Student> selected = studentTable.getSelectionModel().getSelectedItems();
+				if (selected.isEmpty()) {
+					dataExchangeService.exportStudents(file, studentList);
+				} else {
+					dataExchangeService.exportStudents(file, selected);
+				}
+				DialogUtils.showInfo("Export Successful", "Students exported successfully.");
+			} catch (Exception e) {
+				showAlert("Export Error", "Failed to export students: " + e.getMessage());
+			}
+		}
 	}
 
 	private void showAlert(String title, String content) {

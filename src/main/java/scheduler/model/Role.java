@@ -76,6 +76,27 @@ public class Role {
 			.anyMatch(p -> p.getCode().equals(permissionCode));
 	}
 
+	public java.util.Map<String, Object> toMap() {
+		java.util.Map<String, Object> map = new java.util.HashMap<>();
+		map.put("name", name);
+		map.put("description", description);
+		if (permissions != null && !permissions.isEmpty()) {
+			java.util.List<String> perms = new java.util.ArrayList<>();
+			for (Permission p : permissions) {
+				perms.add(p.getCode());
+			}
+			map.put("permissions", perms);
+		}
+		return map;
+	}
+
+	public static Role fromMap(java.util.Map<String, Object> map) {
+		Role role = new Role();
+		role.setName((String) map.get("name"));
+		role.setDescription((String) map.get("description"));
+		return role;
+	}
+
 	@Override
 	public String toString() {
 		return name;

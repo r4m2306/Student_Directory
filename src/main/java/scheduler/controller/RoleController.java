@@ -63,8 +63,15 @@ public class RoleController {
 	@FXML
 	private Button deleteButton;
 
+	@FXML
+	private Button importButton;
+
+	@FXML
+	private Button exportButton;
+
 	private final RoleDAO roleDAO = new RoleDAO();
 	private final PermissionDAO permissionDAO = new PermissionDAO();
+	private final scheduler.service.DataExchangeService dataExchangeService = new scheduler.service.DataExchangeService();
 	private final ObservableList<Role> roleList =
 		FXCollections.observableArrayList();
 
@@ -77,6 +84,8 @@ public class RoleController {
 			"delete",
 			"Delete"
 		);
+		scheduler.util.IconUtils.setToolbarIcon(importButton, "import", "Import");
+		scheduler.util.IconUtils.setToolbarIcon(exportButton, "export", "Export");
 
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
@@ -113,6 +122,10 @@ public class RoleController {
 		updateButton.setManaged(session.hasPermission(Permissions.ROLE_EDIT));
 		deleteButton.setVisible(session.hasPermission(Permissions.ROLE_DELETE));
 		deleteButton.setManaged(session.hasPermission(Permissions.ROLE_DELETE));
+		importButton.setVisible(session.hasPermission(Permissions.ROLE_ADD));
+		importButton.setManaged(session.hasPermission(Permissions.ROLE_ADD));
+		exportButton.setVisible(session.hasPermission(Permissions.ROLE_VIEW));
+		exportButton.setManaged(session.hasPermission(Permissions.ROLE_VIEW));
 	}
 
 	private void loadRoles() {
@@ -198,6 +211,40 @@ public class RoleController {
 				);
 			}
 		});
+	}
+
+	@FXML
+	void handleImport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Import Roles");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		java.io.File file = fileChooser.showOpenDialog(roleTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				dataExchangeService.importRoles(file);
+				loadRoles();
+				DialogUtils.showInfo("Import Successful", "Roles imported successfully.");
+			} catch (Exception e) {
+				DialogUtils.showError("Import Failed", "Could not import roles: " + e.getMessage());
+			}
+		}
+	}
+
+	@FXML
+	void handleExport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Export Roles");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		fileChooser.setInitialFileName("roles.json");
+		java.io.File file = fileChooser.showSaveDialog(roleTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				dataExchangeService.exportRoles(file, roleList);
+				DialogUtils.showInfo("Export Successful", "Roles exported successfully.");
+			} catch (Exception e) {
+				DialogUtils.showError("Export Failed", "Could not export roles: " + e.getMessage());
+			}
+		}
 	}
 
 	private void showAlert(String title, String content) {

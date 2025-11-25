@@ -51,7 +51,14 @@ public class CourseController {
 	@FXML
 	private Button deleteButton;
 
+	@FXML
+	private Button importButton;
+
+	@FXML
+	private Button exportButton;
+
 	private final CourseDAO courseDAO = new CourseDAO();
+	private final scheduler.service.DataExchangeService dataExchangeService = new scheduler.service.DataExchangeService();
 	private final ObservableList<Course> courseList =
 		FXCollections.observableArrayList();
 
@@ -65,6 +72,8 @@ public class CourseController {
 			"delete",
 			"Delete"
 		);
+		scheduler.util.IconUtils.setToolbarIcon(importButton, "import", "Import");
+		scheduler.util.IconUtils.setToolbarIcon(exportButton, "export", "Export");
 
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
@@ -187,6 +196,45 @@ public class CourseController {
 				);
 			}
 		});
+	}
+
+	@FXML
+	void handleImport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Import Courses");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		java.io.File file = fileChooser.showOpenDialog(courseTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				dataExchangeService.importCourses(file);
+				loadCourses();
+				DialogUtils.showInfo("Import Successful", "Courses imported successfully.");
+			} catch (Exception e) {
+				showAlert("Import Error", "Failed to import courses: " + e.getMessage());
+			}
+		}
+	}
+
+	@FXML
+	void handleExport(ActionEvent event) {
+		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+		fileChooser.setTitle("Export Courses");
+		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
+		fileChooser.setInitialFileName("courses.json");
+		java.io.File file = fileChooser.showSaveDialog(courseTable.getScene().getWindow());
+		if (file != null) {
+			try {
+				List<Course> selected = courseTable.getSelectionModel().getSelectedItems();
+				if (selected.isEmpty()) {
+					dataExchangeService.exportCourses(file, courseList);
+				} else {
+					dataExchangeService.exportCourses(file, selected);
+				}
+				DialogUtils.showInfo("Export Successful", "Courses exported successfully.");
+			} catch (Exception e) {
+				showAlert("Export Error", "Failed to export courses: " + e.getMessage());
+			}
+		}
 	}
 
 	private void showAlert(String title, String content) {

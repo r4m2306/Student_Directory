@@ -101,4 +101,29 @@ public class Student {
 	public String toString() {
 		return name + " (" + studentId + ")";
 	}
+
+	public java.util.Map<String, Object> toMap() {
+		java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+		map.put("studentId", studentId);
+		map.put("name", name);
+		map.put("yearLevel", yearLevel);
+		if (sectionName != null) {
+			map.put("section", sectionName);
+		}
+		return map;
+	}
+
+	public static Student fromMap(java.util.Map<String, Object> map) {
+		String studentId = (String) map.get("studentId");
+		String name = (String) map.get("name");
+		// Handle yearLevel as String or Number
+		Object yearLevelObj = map.get("yearLevel");
+		String yearLevel = yearLevelObj != null ? String.valueOf(yearLevelObj) : "1";
+		
+		String sectionName = (String) map.get("section");
+		
+		Student student = new Student(studentId, name, yearLevel, 0);
+		student.setSectionName(sectionName);
+		return student;
+	}
 }

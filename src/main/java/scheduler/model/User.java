@@ -3,6 +3,7 @@ package scheduler.model;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -120,6 +121,36 @@ public class User {
 			return role.hasPermission(permissionCode);
 		}
 		return false;
+	}
+
+	public Map<String, Object> toMap() {
+		Map<String, Object> map = new java.util.HashMap<>();
+		map.put("username", username);
+		map.put("passwordHash", passwordHash);
+		map.put("displayName", displayName);
+		map.put("active", active);
+		if (role != null) {
+			map.put("role", role.getName());
+		}
+		if (directPermissions != null && !directPermissions.isEmpty()) {
+			java.util.List<String> perms = new java.util.ArrayList<>();
+			for (Permission p : directPermissions) {
+				perms.add(p.getCode());
+			}
+			map.put("directPermissions", perms);
+		}
+		return map;
+	}
+
+	public static User fromMap(java.util.Map<String, Object> map) {
+		User user = new User();
+		user.setUsername((String) map.get("username"));
+		user.setPasswordHash((String) map.get("passwordHash"));
+		user.setDisplayName((String) map.get("displayName"));
+		if (map.containsKey("active")) {
+			user.setActive((Boolean) map.get("active"));
+		}
+		return user;
 	}
 
 	@Override

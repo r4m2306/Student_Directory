@@ -59,6 +59,26 @@
                         </VBox>
                      </graphic>
                   </Button>
+                  <Button fx:id="importButton" contentDisplay="GRAPHIC_ONLY" mnemonicParsing="false" onAction="#handleImport" styleClass="toolbar-button">
+                     <graphic>
+                        <VBox alignment="CENTER" spacing="6.0">
+                           <children>
+                              <Region prefHeight="56.0" prefWidth="56.0" styleClass="toolbar-icon" />
+                              <Label styleClass="toolbar-label" text="Import" />
+                           </children>
+                        </VBox>
+                     </graphic>
+                  </Button>
+                  <Button fx:id="exportButton" contentDisplay="GRAPHIC_ONLY" mnemonicParsing="false" onAction="#handleExport" styleClass="toolbar-button">
+                     <graphic>
+                        <VBox alignment="CENTER" spacing="6.0">
+                           <children>
+                              <Region prefHeight="56.0" prefWidth="56.0" styleClass="toolbar-icon" />
+                              <Label styleClass="toolbar-label" text="Export" />
+                           </children>
+                        </VBox>
+                     </graphic>
+                  </Button>
                </children>
             </HBox>
          </children>
