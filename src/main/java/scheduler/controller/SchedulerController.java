@@ -8,12 +8,10 @@ import java.util.Map;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.HPos;
-import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
-import javafx.util.Callback;
 import scheduler.dao.ClassroomDAO;
 import scheduler.dao.CourseDAO;
 import scheduler.dao.SectionDAO;
@@ -31,6 +29,9 @@ public class SchedulerController {
 
 	@FXML
 	private ComboBox<Section> sectionComboBox;
+
+	@FXML
+	private Label headerLabel;
 
 	@FXML
 	private TextField searchField;
@@ -75,13 +76,25 @@ public class SchedulerController {
 		loadSections();
 		loadClassroomsAndBuildGrids();
 
+		updateHeaderLabel();
+
 		searchField
 			.textProperty()
 			.addListener((observable, oldValue, newValue) -> {
 				filterCourses(newValue);
 			});
 
-		sectionComboBox.setOnAction(e -> {});
+		sectionComboBox.setOnAction(e -> updateHeaderLabel());
+	}
+
+	private void updateHeaderLabel() {
+		Section selected = sectionComboBox.getValue();
+		if (headerLabel == null) return;
+		if (selected != null) {
+			headerLabel.setText("Schedule: " + selected.getName());
+		} else {
+			headerLabel.setText("Schedule");
+		}
 	}
 
 	private void loadCourses() {
@@ -93,22 +106,46 @@ public class SchedulerController {
 			}
 			courseListView.setItems(FXCollections.observableArrayList(courses));
 
-			courseListView.setCellFactory(param ->
-				new ListCell<Course>() {
+			courseListView.setCellFactory(listView ->
+				new ListCell<>() {
 					@Override
 					protected void updateItem(Course item, boolean empty) {
 						super.updateItem(item, empty);
 						if (empty || item == null) {
 							setText(null);
-							setStyle("");
+							setGraphic(null);
+							getStyleClass().remove("course-card");
 						} else {
-							setText(item.toString());
-							// Show color indicator
-							if (item.getColor() != null) {
-								setStyle(
+							// Build card-like content
+							Label grip = new Label("⋮⋮");
+							grip.getStyleClass().add("course-card-grip");
+
+							Label title = new Label(item.getName());
+							title.getStyleClass().add("course-card-title");
+
+							String subtitleText = item.toString();
+							if (item.getSize() > 0) {
+								subtitleText +=
+									" • " + item.getSize() + " students";
+							}
+							Label subtitle = new Label(subtitleText);
+							subtitle
+								.getStyleClass()
+								.add("course-card-subtitle");
+
+							VBox textBox = new VBox(2, title, subtitle);
+
+							HBox content = new HBox(8, grip, textBox);
+							content.getStyleClass().add("course-card");
+							setGraphic(content);
+							setText(null);
+
+							String color = item.getColor();
+							if (color != null && !color.isEmpty()) {
+								content.setStyle(
 									"-fx-border-color: " +
-									item.getColor() +
-									"; -fx-border-width: 0 0 0 5;"
+									color +
+									"; -fx-border-width: 0 0 0 4;"
 								);
 							}
 
@@ -116,10 +153,12 @@ public class SchedulerController {
 								Dragboard db = startDragAndDrop(
 									TransferMode.COPY
 								);
-								ClipboardContent content =
+								ClipboardContent dragContent =
 									new ClipboardContent();
-								content.putString(String.valueOf(item.getId()));
-								db.setContent(content);
+								dragContent.putString(
+									String.valueOf(item.getId())
+								);
+								db.setContent(dragContent);
 								event.consume();
 							});
 						}
@@ -627,12 +666,13 @@ public class SchedulerController {
 
 		Label nameLabel = new Label(schedule.getCourse().getName());
 		nameLabel.setWrapText(true);
+		nameLabel.getStyleClass().add("schedule-block-title");
 		block.getChildren().add(nameLabel);
 
 		// Add Section Name
 		if (schedule.getSection() != null) {
 			Label sectionLabel = new Label(schedule.getSection().getName());
-			sectionLabel.setStyle("-fx-font-size: 9px;");
+			sectionLabel.getStyleClass().add("schedule-block-subtitle");
 			block.getChildren().add(sectionLabel);
 		}
 
@@ -641,6 +681,7 @@ public class SchedulerController {
 			" - " +
 			formatTime(schedule.getEndTime())
 		);
+		timeLabel.getStyleClass().add("schedule-block-time");
 		block.getChildren().add(timeLabel);
 
 		// Tooltip

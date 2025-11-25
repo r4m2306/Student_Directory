@@ -14,35 +14,36 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<SplitPane dividerPositions="0.2" prefHeight="700.0" prefWidth="1000.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="scheduler.controller.SchedulerController">
+<SplitPane dividerPositions="0.24" prefHeight="700.0" prefWidth="1150.0" styleClass="scheduler-root" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="scheduler.controller.SchedulerController">
    <items>
-      <VBox spacing="10.0">
+      <VBox spacing="12.0" styleClass="scheduler-sidebar">
          <children>
-            <Label text="Scheduling">
-               <font>
-                  <Font name="System Bold" size="18.0" />
-               </font>
-            </Label>
-            
-            <Label text="Target Section (Group)" />
-            <ComboBox fx:id="sectionComboBox" maxWidth="Infinity" promptText="Select Section" />
-            
-            <Label text="Courses">
-               <font>
-                  <Font name="System Bold" size="14.0" />
-               </font>
-            </Label>
-            <Label text="Drag courses to the grid" textFill="#757575" />
-            <TextField fx:id="searchField" promptText="Search courses..." />
-            <ListView fx:id="courseListView" VBox.vgrow="ALWAYS" />
+            <Label fx:id="headerLabel" text="Schedule" styleClass="scheduler-title" />
+
+            <VBox spacing="6.0">
+               <children>
+                  <Label text="Target Section" styleClass="scheduler-label" />
+                  <ComboBox fx:id="sectionComboBox" maxWidth="Infinity" promptText="Select Section" styleClass="scheduler-combo" />
+               </children>
+            </VBox>
+
+            <VBox spacing="4.0">
+               <children>
+                  <Label text="Courses" styleClass="scheduler-label-strong" />
+                  <Label text="Drag a course to the grid" styleClass="scheduler-helper" />
+               </children>
+            </VBox>
+
+            <TextField fx:id="searchField" promptText="Search courses..." styleClass="scheduler-search" />
+            <ListView fx:id="courseListView" VBox.vgrow="ALWAYS" styleClass="course-list" />
          </children>
          <padding>
-            <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+            <Insets bottom="14.0" left="14.0" right="14.0" top="14.0" />
          </padding>
       </VBox>
       <AnchorPane>
          <children>
-            <TabPane fx:id="dayTabPane" tabClosingPolicy="UNAVAILABLE" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+            <TabPane fx:id="dayTabPane" tabClosingPolicy="UNAVAILABLE" styleClass="scheduler-tabs" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
               <tabs>
                 <Tab text="Monday">
                      <content>
