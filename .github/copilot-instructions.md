@@ -1,54 +1,78 @@
-# Scheduler Copilot Instructions
+# Scheduler Project Instructions
 
-## Quick Orientation
+## Project Overview
 
--   `scheduler.service.SchedulerSystem` is the shared façade for `scheduler.Main` and `scheduler.ui.SchedulerApp`; it loads users/rooms/schedules/audit log into memory, ensures a default `admin/admin`, and accepts custom `Database`/`NotificationService` injections for tests.
--   CLI `scheduler.Main` just prints branding before launching JavaFX; treat `SchedulerApp` + `SchedulerMainView` as the primary client surface.
--   Role rules live in `scheduler.Role` and helpers (`requirePermission`, `requireBookingCreationPermission`, `ensureBookingAccess`); update them there so UI and service stay consistent.
--   `scheduler.util.Logger` gatekeeps console logging; set verbosity via `SCHEDULER_LOG_LEVEL` or the `scheduler.logLevel` system property.
+-   **Type**: Java Desktop Application (JavaFX)
+-   **Language**: Java 21
+-   **Database**: SQLite (`scheduler.db` in root)
+-   **Build System**: Custom PowerShell scripts (No Maven/Gradle)
+-   **Architecture**: MVC (Model-View-Controller) + DAO (Data Access Object)
 
-## Core Services & Permissions
+## Core Architecture
 
--   Every mutator in `SchedulerSystem` calls the private `persist()` (full rewrite via `Database.persistAll`), then records an audit entry and fires the matching notification to keep caches, DB, and UI watchers aligned.
--   `listSchedules` returns all bookings for admins/guests; other roles get owned bookings plus ones they attend (pulled into dashboards and reminders). Respect this when filtering server-side.
--   Invoke `ensureNoConflict` before saving or importing slots; it wraps `scheduler.util.ConflictChecker` with an optional `excludeId` to allow self-edits.
--   `cancelSchedules` (and other bulk actions) return `BulkCancellationResult` objects capturing `NOT_FOUND`/`NOT_MANAGEABLE` IDs—surface those partial failures in any UI or API responses.
--   `generateRecurringSlots` requires ordered dates/times and a non-empty `Set<DayOfWeek>`; it returns an immutable list already sorted chronologically for downstream dialogs.
+-   **Entry Point**: `src/main/java/scheduler/app/App.java` - Initializes DB and loads main view.
+-   **Data Access**: `src/main/java/scheduler/dao/` - Direct JDBC implementation.
+-   **Business Logic**: `src/main/java/scheduler/service/` - Contains validation and complex logic.
+-   **Database**: `src/main/java/scheduler/db/DatabaseManager.java` - Handles schema creation and data seeding.
+-   **Views**: FXML files in `src/main/resources/view/`.
+-   **Controllers**: `src/main/java/scheduler/controller/` - Handle UI logic and bridge View-Service-DAO.
 
-## Persistence & Data Rules
+## Build & Run Workflow
 
--   `scheduler.service.Database` targets `data/scheduler.db`; `persistAll` truncates `users`, `rooms`, `schedules`, `schedule_attendees`, and `schedule_skipped_dates` before bulk inserts, so always pass complete collections.
--   Rooms embedded in `Schedule` are immutable value objects; update capacities/descriptions through `Room` mutators so existing schedules stay valid.
--   `Schedule.replaceAttendees`/`replaceSkippedDates` expect full maps/sets; never mutate the structures returned by getters.
--   Passwords are stored privately on `scheduler.user.User`; both `Database` and `SchedulerSystem` reuse a cached reflection `Field` (`USER_PASSWORD_FIELD`). Rename that field only with coordinated updates.
--   `recordAudit` writes via `Database.appendAuditEntry` and prepends the persisted entry to `auditEntries`, so consumers always see newest-first order.
+**DO NOT** use `mvn` or `gradle`. Use the provided PowerShell scripts in `scripts/`.
 
-## UI Patterns
+-   **Compile**: `scripts/compile-scheduler.ps1`
+    -   Compiles `.java` files to `out/`.
+    -   Copies resources.
+    -   Auto-detects JavaFX in `JAVAFX_HOME`, `lib/javafx`, or `src/main/java/lib/javafx`.
+-   **Run**: `scripts/run-scheduler.ps1`
+    -   Runs `scheduler.app.App`.
+    -   Sets up module path for JavaFX.
 
--   `SchedulerApp` builds a single `SchedulerSystem` then swaps between login and dashboard scenes; centralize cross-cutting logic in the service so both the UI and tests observe the same behavior.
--   `SchedulerMainView` lazily constructs section panes (Overview, Rooms, Schedules, Timetable, Users, Notifications) and refreshes them inside `showSection`; extend those sections rather than scattering JavaFX code elsewhere.
--   `SectionContext` bundles `SchedulerSystem`, `Stage`, `User`, and a `SectionCoordinator` with callbacks (`setStatus`, `showError`, `onBookingsChanged`, etc.) so sections can trigger global refreshes safely.
--   Reuse `UIStyles` helpers (`createCard`, nav button styling, scroll wrappers) when adding panes to keep look-and-feel consistent.
+## Key Conventions
 
-## Notifications & Audit
+### Data Representation
 
--   `NotificationService.createDefault()` wires `InAppNotificationChannel` plus `EmailNotificationChannel` (console logger). Inject a custom service in tests to intercept outbound traffic.
--   Recipient resolution automatically includes the booking owner, non-declined attendees, and the actor unless you pass an explicit set (required for `notifyScheduleReminder`).
--   Tie every schedule/user mutation to both an audit entry and the matching notification (`notifyScheduleCreated/Updated/Cancelled`, invites, RSVP updates, reminders) so audit log, notifications, and dashboard metrics stay synchronized.
--   In-app notifications live entirely inside `InAppNotificationChannel`; `SchedulerSystem.clearNotifications` is what `SchedulerMainView` invokes for “Mark All Read”.
+-   **Time**: Stored as **minutes from midnight** (integer). E.g., 09:00 = 540.
+-   **Days**: Integers **1 (Monday) to 7 (Sunday)**.
+-   **Colors**: Hex strings (e.g., "#3498db").
 
-## Bulk IO & Analytics
+### Data Persistence & Seeding
 
--   `SchedulerSystem.exportSchedules`/`importSchedules` rely on `scheduler.service.bulk.BulkScheduleIO` with header synonyms (`ROOM`/`ROOMNAME`, `START`/`STARTTIME`, `END`, `BOOKEDBY`/`OWNER`) and `yyyy-MM-dd HH:mm` timestamps.
--   `BulkImportResult` separates blocking `errors` from recoverable `warnings`; surfaces both so users see defaults (e.g., booked-by falling back to the acting user).
--   Imports check conflicts against both persisted schedules and the staged batch before commit; keep that double-check if you introduce other bulk loaders.
--   `summarizeRoomUsage` builds `RoomUsageSnapshot`s (window minutes, occupied minutes, slices, overlap detection) consumed by the Timetable tab; reuse these snapshots for analytics or reporting.
--   `getDashboardMetrics` caps upcoming schedules at 5 and pending approvals at 8, aggregates utilization/room/user stats, and includes attendee pending counts for both owners and invitees.
--   `suggestAlternatives` surfaces alternate rooms and adjusted windows (earlier/later) for conflicts; reuse it rather than duplicating search logic in new flows.
+-   **Runtime DB**: SQLite (`scheduler.db`). Created automatically if missing.
+-   **Seed Data**: `src/main/resources/data/default.json`.
+-   **JSON Parsing**: Uses custom `scheduler.config.DefaultDataProvider.SimpleJsonParser`. **Do not** introduce Jackson or Gson dependencies.
 
-## Build, Run, Test
+### JavaFX Patterns
 
--   Use VS Code task **Compile** (`scripts/compile-scheduler.ps1`) to build; it searches `$env:JAVAFX_HOME/lib`, `lib/javafx`, or `src/main/java/lib/javafx`, compiles to `out/`, and copies `src/main/resources`.
--   Package via **Package JAR** (`scripts/package-jar.ps1`); it recompiles, bundles dependencies under `build/lib`, emits `Scheduler-all.jar`, and generates `build/run-gui.bat` that wires the JavaFX module path.
--   Launch manually with `java --module-path <javafx-lib> --add-modules javafx.controls,javafx.fxml -cp "out;lib/sqlite-jdbc.jar" scheduler.ui.SchedulerApp`; `scheduler.Main` only prints branding before delegating.
--   For integration coverage, run `java -cp "out;lib/sqlite-jdbc.jar" scheduler.service.testing.AttendeeFlowScenario` to exercise invite → RSVP → reminder flows against the real `SchedulerSystem`.
+-   **Navigation**: Use `App.setRoot("ViewName")` to switch scenes.
+-   **Resource Loading**: `App.class.getResource(...)` relative to `src/main/resources`.
+-   **Controller Initialization**: Use `@FXML public void initialize()` for setup.
+-   **Event Handling**: Prefer method references or lambdas in `initialize()` over FXML `onAction` attributes for complex logic.
+
+### Database & DAO
+
+-   **Connection**: `jdbc:sqlite:scheduler.db`.
+-   **Pattern**: DAOs handle all SQL. Services use DAOs. Controllers use Services (for logic) or DAOs (for simple reads).
+-   **Seeding**: `DatabaseManager.initialize()` checks for DB existence and seeds if missing.
+
+## Common Tasks
+
+-   **Adding a View**:
+    1.  Create `ViewName.fxml` in `src/main/resources/view/`.
+    2.  Create `ViewNameController.java` in `src/main/java/scheduler/controller/`.
+    3.  Link in FXML: `fx:controller="scheduler.controller.ViewNameController"`.
+-   **Adding a Model**:
+    1.  Create POJO in `src/main/java/scheduler/model/`.
+    2.  Create DAO in `src/main/java/scheduler/dao/`.
+    3.  Update `DatabaseManager.createTables()` and `seedData()`.
+    4.  Update `DefaultDataProvider` and `default.json` if seeding is needed.
+-   **Scheduling Logic**:
+    -   See `SchedulerController.java` for drag-and-drop implementation.
+    -   See `ScheduleService.java` for conflict detection (`validatePlacement`).
+
+## Troubleshooting
+
+-   **"Module not found"**: Check `scripts/env.ps1` logic. Ensure `JAVAFX_HOME` is set or `lib/javafx` exists.
+-   **Database Errors**: Delete `scheduler.db` to trigger a fresh re-initialization and seeding.
+-   **JSON Errors**: Check `default.json` syntax. The custom parser is strict.

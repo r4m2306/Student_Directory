@@ -15,4 +15,4 @@
 Thumbs.db
 .DS_Store
 
-data/
+scheduler.db

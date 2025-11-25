@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<SplitPane dividerPositions="0.24" prefHeight="700.0" prefWidth="1150.0" styleClass="scheduler-root" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="scheduler.controller.SchedulerController">
+   <items>
+      <VBox spacing="12.0" styleClass="scheduler-sidebar">
+         <children>
+            <Label fx:id="headerLabel" text="Schedule" styleClass="scheduler-title" />
+
+            <VBox spacing="6.0">
+               <children>
+                  <Label text="Target Section" styleClass="scheduler-label" />
+                  <ComboBox fx:id="sectionComboBox" maxWidth="Infinity" promptText="Select Section" styleClass="scheduler-combo" />
+               </children>
+            </VBox>
+
+            <VBox spacing="4.0">
+               <children>
+                  <Label text="Courses" styleClass="scheduler-label-strong" />
+                  <Label text="Drag a course to the grid" styleClass="scheduler-helper" />
+               </children>
+            </VBox>
+
+            <TextField fx:id="searchField" promptText="Search courses..." styleClass="scheduler-search" />
+            <ListView fx:id="courseListView" VBox.vgrow="ALWAYS" styleClass="course-list" />
+         </children>
+         <padding>
+            <Insets bottom="14.0" left="14.0" right="14.0" top="14.0" />
+         </padding>
+      </VBox>
+      <AnchorPane>
+         <children>
+            <TabPane fx:id="dayTabPane" tabClosingPolicy="UNAVAILABLE" styleClass="scheduler-tabs" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+              <tabs>
+                <Tab text="Monday">
+                     <content>
+                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                           <content>
+                              <GridPane fx:id="gridMonday" styleClass="schedule-grid" />
+                           </content>
+                        </ScrollPane>
+                     </content>
+                </Tab>
+                <Tab text="Tuesday">
+                     <content>
+                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                           <content>
+                              <GridPane fx:id="gridTuesday" styleClass="schedule-grid" />
+                           </content>
+                        </ScrollPane>
+                     </content>
+                </Tab>
+                  <Tab text="Wednesday">
+                     <content>
+                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                           <content>
+                              <GridPane fx:id="gridWednesday" styleClass="schedule-grid" />
+                           </content>
+                        </ScrollPane>
+                     </content>
+                  </Tab>
+                  <Tab text="Thursday">
+                     <content>
+                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                           <content>
+                              <GridPane fx:id="gridThursday" styleClass="schedule-grid" />
+                           </content>
+                        </ScrollPane>
+                     </content>
+                  </Tab>
+                  <Tab text="Friday">
+                     <content>
+                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                           <content>
+                              <GridPane fx:id="gridFriday" styleClass="schedule-grid" />
+                           </content>
+                        </ScrollPane>
+                     </content>
+                  </Tab>
+              </tabs>
+            </TabPane>
+         </children>
+      </AnchorPane>
+   </items>
+</SplitPane>

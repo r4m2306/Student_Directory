@@ -1,7 +1,7 @@
 param()
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot = Resolve-Path (Join-Path $scriptDir "..")
+. (Join-Path $scriptDir "env.ps1")
 
 $sources = Get-ChildItem -Recurse -Filter *.java -Path (Join-Path $repoRoot "src/main/java")
 if ($sources.Count -eq 0) {
@@ -9,43 +9,22 @@ if ($sources.Count -eq 0) {
     exit 1
 }
 
-if (-not (Test-Path (Join-Path $repoRoot "out"))) {
-    New-Item -ItemType Directory -Path (Join-Path $repoRoot "out") | Out-Null
+if (-not (Test-Path $outDir)) {
+    New-Item -ItemType Directory -Path $outDir | Out-Null
 }
 
-$javafxLocations = @()
+$classPath = Get-ProjectClasspath
 
-if ($env:JAVAFX_HOME) {
-    $candidate = Join-Path $env:JAVAFX_HOME "lib"
-    if (Test-Path $candidate) {
-        $javafxLocations += (Resolve-Path $candidate).Path
-    }
+Write-Host "Compiling..."
+if ($classPath) {
+    javac --release 21 -d $outDir --module-path $modulePath --add-modules $modules -cp $classPath @($sources.FullName)
+} else {
+    javac --release 21 -d $outDir --module-path $modulePath --add-modules $modules @($sources.FullName)
 }
 
-$repoCandidate = Join-Path $repoRoot "lib/javafx"
-if (Test-Path $repoCandidate) {
-    $javafxLocations += (Resolve-Path $repoCandidate).Path
-}
-
-$embeddedCandidate = Join-Path $repoRoot "src/main/java/lib/javafx"
-if (Test-Path $embeddedCandidate) {
-    $javafxLocations += (Resolve-Path $embeddedCandidate).Path
-}
-
-if ($javafxLocations.Count -eq 0) {
-    Write-Error "JavaFX SDK not found. Set JAVAFX_HOME to the JavaFX SDK root or place the SDK lib folder under lib/javafx or src/main/java/lib/javafx."
-    exit 1
-}
-
-$modulePath = $javafxLocations -join ';'
-$modules = "javafx.controls,javafx.fxml"
-
-javac --release 21 -d (Join-Path $repoRoot "out") --module-path $modulePath --add-modules $modules @($sources.FullName)
-
-# Copy resources if they exist
+# Copy resources
 $resourcesPath = Join-Path $repoRoot "src/main/resources"
 if (Test-Path $resourcesPath) {
     Write-Host "Copying resources..."
-    $outPath = Join-Path $repoRoot "out"
-    Copy-Item -Path (Join-Path $resourcesPath '*') -Destination $outPath -Recurse -Force
+    Copy-Item -Path (Join-Path $resourcesPath '*') -Destination $outDir -Recurse -Force
 }

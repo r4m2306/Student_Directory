@@ -1,0 +1,250 @@
+package scheduler.controller;
+
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar.ButtonData;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.SelectionMode;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.GridPane;
+import scheduler.dao.SectionDAO;
+import scheduler.model.Section;
+import scheduler.util.DialogUtils;
+
+public class SectionController {
+
+	@FXML
+	private TableView<Section> sectionTable;
+
+	@FXML
+	private TableColumn<Section, Integer> idColumn;
+
+	@FXML
+	private TableColumn<Section, String> nameColumn;
+
+	@FXML
+	private TableColumn<Section, String> yearLevelColumn;
+
+	@FXML
+	private Button addButton;
+
+	@FXML
+	private Button updateButton;
+
+	@FXML
+	private Button deleteButton;
+
+	private final SectionDAO sectionDAO = new SectionDAO();
+	private final ObservableList<Section> sectionList =
+		FXCollections.observableArrayList();
+
+	@FXML
+	public void initialize() {
+		// Set icons using the lightweight SVG loader
+		scheduler.util.IconUtils.setButtonIcon(addButton, "add", "Add");
+		scheduler.util.IconUtils.setButtonIcon(updateButton, "edit", "Edit");
+		scheduler.util.IconUtils.setButtonIcon(
+			deleteButton,
+			"delete",
+			"Delete"
+		);
+
+		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
+		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
+		yearLevelColumn.setCellValueFactory(
+			new PropertyValueFactory<>("yearLevel")
+		);
+
+		sectionTable.setItems(sectionList);
+		sectionTable
+			.getSelectionModel()
+			.setSelectionMode(SelectionMode.MULTIPLE);
+		sectionTable
+			.getSelectionModel()
+			.getSelectedItems()
+			.addListener(
+				(ListChangeListener<Section>) change -> updateToolbarState()
+			);
+		updateToolbarState();
+
+		loadSections();
+	}
+
+	private void loadSections() {
+		try {
+			List<Section> list = sectionDAO.findAll();
+			sectionList.setAll(list);
+			sectionTable.getSelectionModel().clearSelection();
+			updateToolbarState();
+		} catch (SQLException e) {
+			showAlert("Error loading sections", e.getMessage());
+		}
+	}
+
+	@FXML
+	void addSection(ActionEvent event) {
+		openSectionDialog(FormMode.ADD, null).ifPresent(data -> {
+			try {
+				Section section = new Section(data.name, data.yearLevel);
+				sectionDAO.insert(section);
+				loadSections();
+			} catch (SQLException e) {
+				showAlert(
+					"Database Error",
+					"Could not add section: " + e.getMessage()
+				);
+			}
+		});
+	}
+
+	@FXML
+	void deleteSection(ActionEvent event) {
+		List<Section> selected = new ArrayList<>(
+			sectionTable.getSelectionModel().getSelectedItems()
+		);
+		if (selected.isEmpty()) {
+			return;
+		}
+		if (!DialogUtils.confirmBulkDelete("section", selected.size())) {
+			return;
+		}
+		try {
+			for (Section section : selected) {
+				sectionDAO.delete(section.getId());
+			}
+			loadSections();
+		} catch (SQLException e) {
+			showAlert(
+				"Database Error",
+				"Could not delete section: " + e.getMessage()
+			);
+		}
+	}
+
+	@FXML
+	void updateSection(ActionEvent event) {
+		Section selected = sectionTable.getSelectionModel().getSelectedItem();
+		if (selected == null) {
+			return;
+		}
+		openSectionDialog(FormMode.EDIT, selected).ifPresent(data -> {
+			try {
+				selected.setName(data.name);
+				selected.setYearLevel(data.yearLevel);
+				sectionDAO.update(selected);
+				loadSections();
+			} catch (SQLException e) {
+				showAlert(
+					"Database Error",
+					"Could not update section: " + e.getMessage()
+				);
+			}
+		});
+	}
+
+	private void showAlert(String title, String content) {
+		Alert alert = new Alert(Alert.AlertType.ERROR);
+		alert.setTitle(title);
+		alert.setHeaderText(null);
+		alert.setContentText(content);
+		alert.showAndWait();
+	}
+
+	private void updateToolbarState() {
+		int count = sectionTable.getSelectionModel().getSelectedItems().size();
+		if (updateButton != null) {
+			updateButton.setDisable(count != 1);
+		}
+		if (deleteButton != null) {
+			deleteButton.setDisable(count == 0);
+		}
+	}
+
+	private Optional<SectionFormData> openSectionDialog(
+		FormMode mode,
+		Section existing
+	) {
+		Dialog<SectionFormData> dialog = new Dialog<>();
+		dialog.setTitle(mode == FormMode.ADD ? "Add Section" : "Edit Section");
+		dialog.setHeaderText(null);
+		if (sectionTable.getScene() != null) {
+			dialog.initOwner(sectionTable.getScene().getWindow());
+		}
+		ButtonType submitButtonType = new ButtonType(
+			mode == FormMode.ADD ? "Add" : "Update",
+			ButtonData.OK_DONE
+		);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(submitButtonType, ButtonType.CANCEL);
+
+		TextField nameField = new TextField();
+		nameField.setPromptText("Section Name");
+		TextField yearLevelField = new TextField();
+		yearLevelField.setPromptText("Year Level");
+
+		if (existing != null) {
+			nameField.setText(existing.getName());
+			yearLevelField.setText(existing.getYearLevel());
+		}
+
+		GridPane grid = new GridPane();
+		grid.setHgap(12);
+		grid.setVgap(12);
+		grid.setPadding(new Insets(10, 10, 10, 10));
+		grid.addRow(0, new javafx.scene.control.Label("Name"), nameField);
+		grid.addRow(
+			1,
+			new javafx.scene.control.Label("Year Level"),
+			yearLevelField
+		);
+		dialog.getDialogPane().setContent(grid);
+
+		Node submitButton = dialog
+			.getDialogPane()
+			.lookupButton(submitButtonType);
+		submitButton
+			.disableProperty()
+			.bind(
+				nameField
+					.textProperty()
+					.isEmpty()
+					.or(yearLevelField.textProperty().isEmpty())
+			);
+
+		dialog.setResultConverter(dialogButton -> {
+			if (dialogButton == submitButtonType) {
+				return new SectionFormData(
+					nameField.getText().trim(),
+					yearLevelField.getText().trim()
+				);
+			}
+			return null;
+		});
+
+		return dialog.showAndWait();
+	}
+
+	private enum FormMode {
+		ADD,
+		EDIT,
+	}
+
+	private record SectionFormData(String name, String yearLevel) {}
+}
