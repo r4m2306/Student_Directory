@@ -110,8 +110,9 @@ public class CourseController {
 			// Check if we should select a specific course (from navigation)
 			Integer selectedId = SessionManager.getInstance().consumeSelectedCourseId();
 			if (selectedId != null) {
+				int targetId = selectedId.intValue();
 				for (Course course : courseList) {
-					if (course.getId() == selectedId) {
+					if (course.getId() == targetId) {
 						courseTable.getSelectionModel().select(course);
 						courseTable.scrollTo(course);
 						break;

@@ -138,8 +138,9 @@ public class ClassroomController {
 			// Check if we should select a specific classroom (from navigation)
 			Integer selectedId = SessionManager.getInstance().consumeSelectedClassroomId();
 			if (selectedId != null) {
+				int targetId = selectedId.intValue();
 				for (Classroom classroom : classroomList) {
-					if (classroom.getId() == selectedId) {
+					if (classroom.getId() == targetId) {
 						classroomTable.getSelectionModel().select(classroom);
 						classroomTable.scrollTo(classroom);
 						break;
