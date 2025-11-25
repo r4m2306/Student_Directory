@@ -5,10 +5,18 @@ import java.util.List;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import scheduler.app.App;
 import scheduler.service.Permissions;
 import scheduler.service.SessionManager;
@@ -17,9 +25,30 @@ import scheduler.util.IconUtils;
 public class MainController {
 
 	private static MainController instance;
+	private static final double SIDEBAR_EXPANDED_WIDTH = 220.0;
+	private static final double SIDEBAR_COMPACT_WIDTH = 72.0;
+	private static final double SNAP_THRESHOLD = 146.0; // midpoint between compact and expanded
 
 	@FXML
 	private BorderPane mainLayout;
+
+	@FXML
+	private HBox sidebarContainer;
+
+	@FXML
+	private VBox sidebar;
+
+	@FXML
+	private VBox sidebarHeaderExpanded;
+
+	@FXML
+	private StackPane sidebarHeaderCompact;
+
+	@FXML
+	private VBox userInfoExpanded;
+
+	@FXML
+	private StackPane userInfoCompact;
 
 	@FXML
 	private Button dashboardButton;
@@ -49,12 +78,28 @@ public class MainController {
 	private Button logoutButton;
 
 	@FXML
+	private Button logoutButtonCompact;
+
+	@FXML
 	private Label userDisplayLabel;
 
 	@FXML
 	private Label userRoleLabel;
 
+	@FXML
+	private Label versionLabel;
+
+	@FXML
+	private Region sidebarDragHandle;
+
+	@FXML
+	private Region userIconPlaceholder;
+
+	@FXML
+	private Region logoutIconPlaceholder;
+
 	private List<Button> navButtons;
+	private boolean sidebarExpanded = true;
 
 	@FXML
 	public void initialize() {
@@ -81,22 +126,174 @@ public class MainController {
 		IconUtils.setSidebarIcon(usersButton, "users");
 		IconUtils.setSidebarIcon(rolesButton, "roles");
 
+		// Set logout icon for compact mode
+		Node logoutIcon = IconUtils.getSidebarIconNode("logout");
+		if (logoutIcon != null) {
+			logoutButtonCompact.setGraphic(logoutIcon);
+		}
+
+		// Set logout icon for expanded mode
+		Node logoutIconExpanded = IconUtils.getSidebarIconNode("logout");
+		if (logoutIconExpanded != null) {
+			logoutButton.setGraphic(logoutIconExpanded);
+			logoutButton.setGraphicTextGap(10);
+		}
+
 		// Set user info
 		SessionManager session = SessionManager.getInstance();
-		userDisplayLabel.setText(session.getCurrentUserDisplayName());
+		String displayName = session.getCurrentUserDisplayName();
+		userDisplayLabel.setText(displayName);
 		userRoleLabel.setText(session.getCurrentUserRoleName());
+
+		// Set user initial for compact mode
+		if (displayName != null && !displayName.isEmpty()) {
+			String initial = displayName.substring(0, 1).toUpperCase();
+			Label initialLabel = new Label(initial);
+			initialLabel.getStyleClass().add("user-initial-label");
+			userInfoCompact.getChildren().clear();
+			userInfoCompact.getChildren().add(initialLabel);
+		}
 
 		// Configure navigation visibility based on permissions
 		configureNavPermissions();
 
+		// Setup drag handle for sidebar collapse/expand
+		setupSidebarDragHandle();
+
+		// Setup tooltips for compact mode
+		setupTooltips();
+
 		showDashboard(null);
 	}
 
-	/**
-	 * Gets the singleton instance of MainController.
-	 */
-	public static MainController getInstance() {
-		return instance;
+	private void setupSidebarDragHandle() {
+		sidebarDragHandle.setCursor(Cursor.H_RESIZE);
+
+		sidebarDragHandle.setOnMousePressed(event -> {
+			event.consume();
+		});
+
+		sidebarDragHandle.setOnMouseDragged(event -> {
+			// Calculate the target width based on cursor position
+			// The cursor X position relative to the scene represents where the sidebar edge should be
+			double targetWidth = event.getSceneX();
+
+			// Snap to nearest state based on threshold
+			if (targetWidth < SNAP_THRESHOLD) {
+				if (sidebarExpanded) {
+					setSidebarCompact();
+				}
+			} else {
+				if (!sidebarExpanded) {
+					setSidebarExpanded();
+				}
+			}
+			event.consume();
+		});
+
+		sidebarDragHandle.setOnMouseReleased(event -> {
+			// Final snap based on cursor position
+			double targetWidth = event.getSceneX();
+			if (targetWidth < SNAP_THRESHOLD) {
+				setSidebarCompact();
+			} else {
+				setSidebarExpanded();
+			}
+			event.consume();
+		});
+	}
+
+	private void setupTooltips() {
+		// Add tooltips for nav buttons (shown in compact mode)
+		dashboardButton.setTooltip(new Tooltip("Dashboard"));
+		schedulingButton.setTooltip(new Tooltip("Scheduling"));
+		classroomsButton.setTooltip(new Tooltip("Classrooms"));
+		coursesButton.setTooltip(new Tooltip("Courses"));
+		sectionsButton.setTooltip(new Tooltip("Sections"));
+		studentsButton.setTooltip(new Tooltip("Students"));
+		usersButton.setTooltip(new Tooltip("Users"));
+		rolesButton.setTooltip(new Tooltip("Roles"));
+
+		// Tooltips for compact user info and logout
+		if (userInfoCompact != null) {
+			Tooltip userTooltip = new Tooltip(
+				userDisplayLabel.getText() + " (" + userRoleLabel.getText() + ")"
+			);
+			Tooltip.install(userInfoCompact, userTooltip);
+		}
+		if (logoutButtonCompact != null) {
+			logoutButtonCompact.setTooltip(new Tooltip("Sign Out"));
+		}
+	}
+
+	private void setSidebarExpanded() {
+		sidebarExpanded = true;
+		sidebar.setPrefWidth(SIDEBAR_EXPANDED_WIDTH);
+		sidebar.setMinWidth(SIDEBAR_EXPANDED_WIDTH);
+		sidebar.setMaxWidth(SIDEBAR_EXPANDED_WIDTH);
+
+		// Show expanded elements
+		sidebarHeaderExpanded.setVisible(true);
+		sidebarHeaderExpanded.setManaged(true);
+		userInfoExpanded.setVisible(true);
+		userInfoExpanded.setManaged(true);
+		logoutButton.setVisible(true);
+		logoutButton.setManaged(true);
+		versionLabel.setVisible(true);
+		versionLabel.setManaged(true);
+
+		// Hide compact elements
+		sidebarHeaderCompact.setVisible(false);
+		sidebarHeaderCompact.setManaged(false);
+		userInfoCompact.setVisible(false);
+		userInfoCompact.setManaged(false);
+		logoutButtonCompact.setVisible(false);
+		logoutButtonCompact.setManaged(false);
+
+		// Update nav buttons to show text
+		for (Button btn : navButtons) {
+			btn.setContentDisplay(ContentDisplay.LEFT);
+			btn.getStyleClass().remove("nav-button-compact");
+		}
+
+		sidebar.getStyleClass().remove("sidebar-compact");
+	}
+
+	private void setSidebarCompact() {
+		sidebarExpanded = false;
+		sidebar.setPrefWidth(SIDEBAR_COMPACT_WIDTH);
+		sidebar.setMinWidth(SIDEBAR_COMPACT_WIDTH);
+		sidebar.setMaxWidth(SIDEBAR_COMPACT_WIDTH);
+
+		// Hide expanded elements
+		sidebarHeaderExpanded.setVisible(false);
+		sidebarHeaderExpanded.setManaged(false);
+		userInfoExpanded.setVisible(false);
+		userInfoExpanded.setManaged(false);
+		logoutButton.setVisible(false);
+		logoutButton.setManaged(false);
+		versionLabel.setVisible(false);
+		versionLabel.setManaged(false);
+
+		// Show compact elements
+		sidebarHeaderCompact.setVisible(true);
+		sidebarHeaderCompact.setManaged(true);
+		userInfoCompact.setVisible(true);
+		userInfoCompact.setManaged(true);
+		logoutButtonCompact.setVisible(true);
+		logoutButtonCompact.setManaged(true);
+
+		// Update nav buttons to show only icons
+		for (Button btn : navButtons) {
+			btn.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+			if (!btn.getStyleClass().contains("nav-button-compact")) {
+				btn.getStyleClass().add("nav-button-compact");
+			}
+		}
+
+		if (!sidebar.getStyleClass().contains("sidebar-compact")) {
+			sidebar.getStyleClass().add("sidebar-compact");
+		}
 	}
 
 	private void configureNavPermissions() {

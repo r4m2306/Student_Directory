@@ -671,7 +671,7 @@ public class DatabaseManager {
 	private static void insertSchedules(
 		Connection conn,
 		int courseId,
-		int sectionId,
+		int defaultSectionId,
 		List<ScheduleSeed> schedules
 	) throws SQLException {
 		if (schedules == null || schedules.isEmpty()) {
@@ -687,6 +687,14 @@ public class DatabaseManager {
 			int roomId = findClassroomId(conn, schedule.getRoom());
 			if (roomId == -1) {
 				continue;
+			}
+			// Use section from schedule if specified, otherwise use default
+			int sectionId = defaultSectionId;
+			if (schedule.getSection() != null && !schedule.getSection().isBlank()) {
+				int foundSectionId = findSectionId(conn, schedule.getSection());
+				if (foundSectionId != -1) {
+					sectionId = foundSectionId;
+				}
 			}
 			insertScheduleForDays(
 				conn,
@@ -762,6 +770,26 @@ public class DatabaseManager {
 			)
 		) {
 			pstmt.setString(1, roomName);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				if (rs.next()) {
+					return rs.getInt(1);
+				}
+			}
+		}
+		return -1;
+	}
+
+	private static int findSectionId(Connection conn, String sectionName)
+		throws SQLException {
+		if (sectionName == null || sectionName.isBlank()) {
+			return -1;
+		}
+		try (
+			PreparedStatement pstmt = conn.prepareStatement(
+				"SELECT id FROM sections WHERE name = ?"
+			)
+		) {
+			pstmt.setString(1, sectionName);
 			try (ResultSet rs = pstmt.executeQuery()) {
 				if (rs.next()) {
 					return rs.getInt(1);

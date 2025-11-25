@@ -519,7 +519,8 @@ public final class DefaultDataProvider {
 					scheduleNode.get("room"),
 					"seed.courses[" + index + "].schedules[" + i + "].room"
 				);
-				schedules.add(new ScheduleSeed(days, time, room));
+				String section = asOptionalString(scheduleNode.get("section"));
+				schedules.add(new ScheduleSeed(days, time, room, section));
 			}
 			String resolvedColor = color != null
 				? color
@@ -539,11 +540,13 @@ public final class DefaultDataProvider {
 		private final String days;
 		private final String time;
 		private final String room;
+		private final String section;
 
-		private ScheduleSeed(String days, String time, String room) {
+		private ScheduleSeed(String days, String time, String room, String section) {
 			this.days = days;
 			this.time = time;
 			this.room = room;
+			this.section = section;
 		}
 
 		public String getDays() {
@@ -556,6 +559,10 @@ public final class DefaultDataProvider {
 
 		public String getRoom() {
 			return room;
+		}
+
+		public String getSection() {
+			return section;
 		}
 	}
 

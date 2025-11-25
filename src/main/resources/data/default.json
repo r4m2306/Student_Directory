@@ -97,12 +97,14 @@
 					{
 						"days": "M",
 						"time": "3:00PM - 5:00PM",
-						"room": "403"
+						"room": "403",
+						"section": "BSIT-301"
 					},
 					{
 						"days": "F",
 						"time": "1:00PM - 4:00PM",
-						"room": "COMLAB1"
+						"room": "COMLAB1",
+						"section": "BSIT-301"
 					}
 				]
 			},
@@ -115,12 +117,14 @@
 					{
 						"days": "M",
 						"time": "5:00PM - 7:00PM",
-						"room": "COMLAB1"
+						"room": "COMLAB1",
+						"section": "BSIT-301"
 					},
 					{
 						"days": "W",
 						"time": "7:30AM - 10:30AM",
-						"room": "COMLAB1"
+						"room": "COMLAB1",
+						"section": "BSIT-301"
 					}
 				]
 			},
@@ -133,7 +137,8 @@
 					{
 						"days": "MTh",
 						"time": "10:30AM - 12:00PM",
-						"room": "402"
+						"room": "402",
+						"section": "BSIT-301"
 					}
 				]
 			},
@@ -146,12 +151,14 @@
 					{
 						"days": "T",
 						"time": "8:00AM - 10:00AM",
-						"room": "PHYLAB"
+						"room": "PHYLAB",
+						"section": "BSIT-301"
 					},
 					{
 						"days": "M",
 						"time": "7:30AM - 10:30AM",
-						"room": "COMLAB2"
+						"room": "COMLAB2",
+						"section": "BSIT-301"
 					}
 				]
 			},
@@ -164,12 +171,14 @@
 					{
 						"days": "T",
 						"time": "1:00PM - 3:00PM",
-						"room": "405"
+						"room": "405",
+						"section": "BSIT-301"
 					},
 					{
 						"days": "W",
 						"time": "3:00PM - 6:00PM",
-						"room": "COMLAB1"
+						"room": "COMLAB1",
+						"section": "BSIT-301"
 					}
 				]
 			},
@@ -182,7 +191,8 @@
 					{
 						"days": "Th",
 						"time": "7:30AM - 10:30AM",
-						"room": "402"
+						"room": "402",
+						"section": "BSIT-301"
 					}
 				]
 			},
@@ -195,7 +205,8 @@
 					{
 						"days": "W",
 						"time": "11:00AM - 1:00PM",
-						"room": "AVR"
+						"room": "AVR",
+						"section": "BSIT-301"
 					}
 				]
 			}
