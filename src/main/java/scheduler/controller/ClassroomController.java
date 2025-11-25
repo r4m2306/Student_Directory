@@ -134,6 +134,19 @@ public class ClassroomController {
 			List<Classroom> list = classroomDAO.findAll();
 			classroomList.setAll(list);
 			classroomTable.getSelectionModel().clearSelection();
+			
+			// Check if we should select a specific classroom (from navigation)
+			Integer selectedId = SessionManager.getInstance().consumeSelectedClassroomId();
+			if (selectedId != null) {
+				for (Classroom classroom : classroomList) {
+					if (classroom.getId() == selectedId) {
+						classroomTable.getSelectionModel().select(classroom);
+						classroomTable.scrollTo(classroom);
+						break;
+					}
+				}
+			}
+			
 			updateToolbarState();
 		} catch (SQLException e) {
 			showAlert("Error loading classrooms", e.getMessage());

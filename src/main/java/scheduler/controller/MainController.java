@@ -16,6 +16,8 @@ import scheduler.util.IconUtils;
 
 public class MainController {
 
+	private static MainController instance;
+
 	@FXML
 	private BorderPane mainLayout;
 
@@ -56,6 +58,8 @@ public class MainController {
 
 	@FXML
 	public void initialize() {
+		instance = this;
+		
 		navButtons = List.of(
 			dashboardButton,
 			schedulingButton,
@@ -86,6 +90,13 @@ public class MainController {
 		configureNavPermissions();
 
 		showDashboard(null);
+	}
+
+	/**
+	 * Gets the singleton instance of MainController.
+	 */
+	public static MainController getInstance() {
+		return instance;
 	}
 
 	private void configureNavPermissions() {
@@ -159,10 +170,26 @@ public class MainController {
 		loadView("ClassroomView");
 	}
 
+	/**
+	 * Navigate to the Classrooms view and select a specific classroom.
+	 */
+	public void navigateToClassroom(int classroomId) {
+		SessionManager.getInstance().setSelectedClassroomId(classroomId);
+		showClassrooms(null);
+	}
+
 	@FXML
 	void showCourses(ActionEvent event) {
 		setActiveNav(coursesButton);
 		loadView("CourseView");
+	}
+
+	/**
+	 * Navigate to the Courses view and select a specific course.
+	 */
+	public void navigateToCourse(int courseId) {
+		SessionManager.getInstance().setSelectedCourseId(courseId);
+		showCourses(null);
 	}
 
 	@FXML

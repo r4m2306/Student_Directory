@@ -261,11 +261,24 @@ public class SchedulerController {
 		timeHeader.getStyleClass().add("time-header");
 		grid.add(timeHeader, 0, 0);
 		for (int i = 0; i < classrooms.size(); i++) {
+			final Classroom classroom = classrooms.get(i);
 			StackPane headerCell = new StackPane();
 			headerCell.getStyleClass().add("header-cell");
-			Label label = new Label(classrooms.get(i).getName());
+			Label label = new Label(classroom.getName());
 			label.getStyleClass().add("header-label");
 			headerCell.getChildren().add(label);
+			
+			// Double-click to navigate to Classroom view
+			headerCell.setOnMouseClicked(event -> {
+				if (event.getClickCount() == 2 && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+					MainController mainController = MainController.getInstance();
+					if (mainController != null) {
+						mainController.navigateToClassroom(classroom.getId());
+					}
+					event.consume();
+				}
+			});
+			
 			grid.add(headerCell, i + 1, 0);
 
 			ColumnConstraints col = new ColumnConstraints();
@@ -812,6 +825,17 @@ public class SchedulerController {
 		block.setOnDragDone(event -> {
 			if (event.getTransferMode() == TransferMode.MOVE) {}
 			event.consume();
+		});
+
+		// Double-click to navigate to Course view
+		block.setOnMouseClicked(event -> {
+			if (event.getClickCount() == 2 && event.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+				MainController mainController = MainController.getInstance();
+				if (mainController != null && schedule.getCourse() != null) {
+					mainController.navigateToCourse(schedule.getCourse().getId());
+				}
+				event.consume();
+			}
 		});
 
 		// Add delete button
