@@ -85,6 +85,7 @@
           <TableColumn fx:id="idColumn" prefWidth="75.0" text="ID" />
           <TableColumn fx:id="nameColumn" prefWidth="200.0" text="Name" />
             <TableColumn fx:id="sizeColumn" prefWidth="100.0" text="Size" />
+            <TableColumn fx:id="instructorColumn" prefWidth="150.0" text="Instructor" />
         </columns>
       </TableView>
    </items>

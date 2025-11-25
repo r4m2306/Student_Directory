@@ -15,6 +15,7 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TableColumn;
@@ -22,8 +23,11 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
+import javafx.util.StringConverter;
 import scheduler.dao.CourseDAO;
+import scheduler.dao.UserDAO;
 import scheduler.model.Course;
+import scheduler.model.User;
 import scheduler.service.Permissions;
 import scheduler.service.SessionManager;
 import scheduler.util.DialogUtils;
@@ -43,6 +47,9 @@ public class CourseController {
 	private TableColumn<Course, Integer> sizeColumn;
 
 	@FXML
+	private TableColumn<Course, String> instructorColumn;
+
+	@FXML
 	private Button addButton;
 
 	@FXML
@@ -58,6 +65,7 @@ public class CourseController {
 	private Button exportButton;
 
 	private final CourseDAO courseDAO = new CourseDAO();
+	private final UserDAO userDAO = new UserDAO();
 	private final scheduler.service.DataExchangeService dataExchangeService = new scheduler.service.DataExchangeService();
 	private final ObservableList<Course> courseList =
 		FXCollections.observableArrayList();
@@ -78,6 +86,12 @@ public class CourseController {
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
 		sizeColumn.setCellValueFactory(new PropertyValueFactory<>("size"));
+		instructorColumn.setCellValueFactory(cellData -> {
+			User instructor = cellData.getValue().getInstructor();
+			return javafx.beans.binding.Bindings.createStringBinding(
+				() -> instructor != null ? instructor.getDisplayName() : "None"
+			);
+		});
 
 		courseTable.setItems(courseList);
 		courseTable
@@ -142,6 +156,7 @@ public class CourseController {
 				String color =
 					"#" + Integer.toHexString((int) (Math.random() * 0xFFFFFF));
 				Course course = new Course(data.name, data.size, color);
+				course.setInstructor(data.instructor);
 				courseDAO.insert(course);
 				loadCourses();
 			} catch (SQLException e) {
@@ -187,6 +202,7 @@ public class CourseController {
 			try {
 				selected.setName(data.name);
 				selected.setSize(data.size);
+				selected.setInstructor(data.instructor);
 				courseDAO.update(selected);
 				loadCourses();
 			} catch (SQLException e) {
@@ -279,9 +295,32 @@ public class CourseController {
 		TextField sizeField = new TextField();
 		sizeField.setPromptText("Size (Students)");
 
+		ComboBox<User> instructorCombo = new ComboBox<>();
+		instructorCombo.setPromptText("Select Instructor");
+		instructorCombo.setMaxWidth(Double.MAX_VALUE);
+		try {
+			List<User> instructors = userDAO.findByPermission(Permissions.IS_TEACHER);
+			instructorCombo.getItems().setAll(instructors);
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+
+		instructorCombo.setConverter(new StringConverter<User>() {
+			@Override
+			public String toString(User user) {
+				return user != null ? user.getDisplayName() : "";
+			}
+
+			@Override
+			public User fromString(String string) {
+				return null;
+			}
+		});
+
 		if (existing != null) {
 			nameField.setText(existing.getName());
 			sizeField.setText(String.valueOf(existing.getSize()));
+			instructorCombo.getSelectionModel().select(existing.getInstructor());
 		}
 
 		GridPane grid = new GridPane();
@@ -290,6 +329,7 @@ public class CourseController {
 		grid.setPadding(new Insets(10, 10, 10, 10));
 		grid.addRow(0, new javafx.scene.control.Label("Name"), nameField);
 		grid.addRow(1, new javafx.scene.control.Label("Size"), sizeField);
+		grid.addRow(2, new javafx.scene.control.Label("Instructor"), instructorCombo);
 		dialog.getDialogPane().setContent(grid);
 
 		Node submitButton = dialog
@@ -314,7 +354,7 @@ public class CourseController {
 		dialog.setResultConverter(dialogButton -> {
 			if (dialogButton == submitButtonType) {
 				int size = Integer.parseInt(sizeField.getText().trim());
-				return new CourseFormData(nameField.getText().trim(), size);
+				return new CourseFormData(nameField.getText().trim(), size, instructorCombo.getValue());
 			}
 			return null;
 		});
@@ -336,5 +376,5 @@ public class CourseController {
 		EDIT,
 	}
 
-	private record CourseFormData(String name, int size) {}
+	private record CourseFormData(String name, int size, User instructor) {}
 }

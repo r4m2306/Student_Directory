@@ -146,6 +146,56 @@ public class UserDAO {
 		}
 	}
 
+	public List<User> findByRoleId(int roleId) throws SQLException {
+		String sql = "SELECT id, username, password_hash, display_name, active, role_id FROM users WHERE role_id = ? ORDER BY username";
+		List<User> list = new ArrayList<>();
+
+		try (
+			Connection conn = DatabaseManager.connect();
+			PreparedStatement pstmt = conn.prepareStatement(sql)
+		) {
+			pstmt.setInt(1, roleId);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					User user = mapRow(rs);
+					loadUserRelations(conn, user, roleId);
+					list.add(user);
+				}
+			}
+		}
+		return list;
+	}
+
+	public List<User> findByPermission(String permissionCode) throws SQLException {
+		String sql = "SELECT DISTINCT u.id, u.username, u.password_hash, u.display_name, u.active, u.role_id " +
+			"FROM users u " +
+			"LEFT JOIN user_permissions up ON u.id = up.user_id " +
+			"LEFT JOIN permissions p1 ON up.permission_id = p1.id " +
+			"LEFT JOIN roles r ON u.role_id = r.id " +
+			"LEFT JOIN role_permissions rp ON r.id = rp.role_id " +
+			"LEFT JOIN permissions p2 ON rp.permission_id = p2.id " +
+			"WHERE p1.code = ? OR p2.code = ? " +
+			"ORDER BY u.username";
+		
+		List<User> list = new ArrayList<>();
+
+		try (
+			Connection conn = DatabaseManager.connect();
+			PreparedStatement pstmt = conn.prepareStatement(sql)
+		) {
+			pstmt.setString(1, permissionCode);
+			pstmt.setString(2, permissionCode);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					User user = mapRow(rs);
+					loadUserRelations(conn, user, rs.getInt("role_id"));
+					list.add(user);
+				}
+			}
+		}
+		return list;
+	}
+
 	private void loadUserRelations(Connection conn, User user, int roleId) throws SQLException {
 		// Load role if exists
 		if (roleId > 0) {

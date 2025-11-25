@@ -399,6 +399,13 @@ public class DatabaseManager {
 				"Permission to delete roles",
 				"Role",
 			},
+			// Special
+			{
+				Permissions.IS_TEACHER,
+				"Is Teacher",
+				"Identifies the user as a teacher/instructor",
+				"Special",
+			},
 		};
 
 		try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -488,6 +495,19 @@ public class DatabaseManager {
 				}
 			}
 		}
+
+		// Assign IS_TEACHER permission to Teacher role
+		if (roleId > 0) {
+			String sqlAssign =
+				"INSERT INTO role_permissions (role_id, permission_id) " +
+				"SELECT ?, id FROM permissions WHERE code = ?";
+			try (PreparedStatement pstmt = conn.prepareStatement(sqlAssign)) {
+				pstmt.setInt(1, roleId);
+				pstmt.setString(2, Permissions.IS_TEACHER);
+				pstmt.executeUpdate();
+			}
+		}
+
 		System.out.println("Seeded teacher role.");
 		return roleId;
 	}

@@ -52,4 +52,7 @@ public final class Permissions {
 	public static final String ROLE_ADD = "role.add";
 	public static final String ROLE_EDIT = "role.edit";
 	public static final String ROLE_DELETE = "role.delete";
+
+	// Special permissions
+	public static final String IS_TEACHER = "is.teacher";
 }
