@@ -67,31 +67,47 @@ public class UserController {
 
 	private final UserDAO userDAO = new UserDAO();
 	private final RoleDAO roleDAO = new RoleDAO();
-	private final ObservableList<User> userList = FXCollections.observableArrayList();
+	private final ObservableList<User> userList =
+		FXCollections.observableArrayList();
 
 	@FXML
 	public void initialize() {
-		scheduler.util.IconUtils.setButtonIcon(addButton, "add", "Add");
-		scheduler.util.IconUtils.setButtonIcon(updateButton, "edit", "Edit");
-		scheduler.util.IconUtils.setButtonIcon(deleteButton, "delete", "Delete");
+		scheduler.util.IconUtils.setToolbarIcon(addButton, "add", "Add");
+		scheduler.util.IconUtils.setToolbarIcon(updateButton, "edit", "Edit");
+		scheduler.util.IconUtils.setToolbarIcon(
+			deleteButton,
+			"delete",
+			"Delete"
+		);
 
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
-		usernameColumn.setCellValueFactory(new PropertyValueFactory<>("username"));
-		displayNameColumn.setCellValueFactory(new PropertyValueFactory<>("displayName"));
+		usernameColumn.setCellValueFactory(
+			new PropertyValueFactory<>("username")
+		);
+		displayNameColumn.setCellValueFactory(
+			new PropertyValueFactory<>("displayName")
+		);
 		roleColumn.setCellValueFactory(cellData -> {
 			Role role = cellData.getValue().getRole();
-			return new SimpleStringProperty(role != null ? role.getName() : "No Role");
+			return new SimpleStringProperty(
+				role != null ? role.getName() : "No Role"
+			);
 		});
-		activeColumn.setCellValueFactory(cellData -> 
-			new SimpleStringProperty(cellData.getValue().isActive() ? "Yes" : "No")
+		activeColumn.setCellValueFactory(cellData ->
+			new SimpleStringProperty(
+				cellData.getValue().isActive() ? "Yes" : "No"
+			)
 		);
 
 		userTable.setItems(userList);
 		userTable.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-		userTable.getSelectionModel().getSelectedItems().addListener(
-			(ListChangeListener<User>) change -> updateToolbarState()
-		);
-		
+		userTable
+			.getSelectionModel()
+			.getSelectedItems()
+			.addListener(
+				(ListChangeListener<User>) change -> updateToolbarState()
+			);
+
 		// Set permissions
 		configurePermissions();
 		updateToolbarState();
@@ -124,31 +140,40 @@ public class UserController {
 	void addUser(ActionEvent event) {
 		openUserDialog(FormMode.ADD, null).ifPresent(data -> {
 			try {
-				User user = new User(data.username, AuthService.hashPassword(data.password), data.displayName);
+				User user = new User(
+					data.username,
+					AuthService.hashPassword(data.password),
+					data.displayName
+				);
 				user.setActive(data.active);
 				user.setRole(data.role);
 				userDAO.insert(user);
 				loadUsers();
 			} catch (SQLException e) {
-				showAlert("Database Error", "Could not add user: " + e.getMessage());
+				showAlert(
+					"Database Error",
+					"Could not add user: " + e.getMessage()
+				);
 			}
 		});
 	}
 
 	@FXML
 	void deleteUser(ActionEvent event) {
-		List<User> selected = new ArrayList<>(userTable.getSelectionModel().getSelectedItems());
+		List<User> selected = new ArrayList<>(
+			userTable.getSelectionModel().getSelectedItems()
+		);
 		if (selected.isEmpty()) {
 			return;
 		}
-		
+
 		// Prevent deleting the current user
 		User currentUser = SessionManager.getInstance().getCurrentUser();
 		if (selected.stream().anyMatch(u -> u.getId() == currentUser.getId())) {
 			showAlert("Cannot Delete", "You cannot delete your own account.");
 			return;
 		}
-		
+
 		if (!DialogUtils.confirmBulkDelete("user", selected.size())) {
 			return;
 		}
@@ -158,7 +183,10 @@ public class UserController {
 			}
 			loadUsers();
 		} catch (SQLException e) {
-			showAlert("Database Error", "Could not delete user: " + e.getMessage());
+			showAlert(
+				"Database Error",
+				"Could not delete user: " + e.getMessage()
+			);
 		}
 	}
 
@@ -175,12 +203,17 @@ public class UserController {
 				selected.setActive(data.active);
 				selected.setRole(data.role);
 				if (data.password != null && !data.password.isEmpty()) {
-					selected.setPasswordHash(AuthService.hashPassword(data.password));
+					selected.setPasswordHash(
+						AuthService.hashPassword(data.password)
+					);
 				}
 				userDAO.update(selected);
 				loadUsers();
 			} catch (SQLException e) {
-				showAlert("Database Error", "Could not update user: " + e.getMessage());
+				showAlert(
+					"Database Error",
+					"Could not update user: " + e.getMessage()
+				);
 			}
 		});
 	}
@@ -203,7 +236,10 @@ public class UserController {
 		}
 	}
 
-	private Optional<UserFormData> openUserDialog(FormMode mode, User existing) {
+	private Optional<UserFormData> openUserDialog(
+		FormMode mode,
+		User existing
+	) {
 		Dialog<UserFormData> dialog = new Dialog<>();
 		dialog.setTitle(mode == FormMode.ADD ? "Add User" : "Edit User");
 		dialog.setHeaderText(null);
@@ -214,18 +250,25 @@ public class UserController {
 			mode == FormMode.ADD ? "Add" : "Update",
 			ButtonData.OK_DONE
 		);
-		dialog.getDialogPane().getButtonTypes().addAll(submitButtonType, ButtonType.CANCEL);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(submitButtonType, ButtonType.CANCEL);
 
 		TextField usernameField = new TextField();
 		usernameField.setPromptText("Username");
 		TextField displayNameField = new TextField();
 		displayNameField.setPromptText("Display Name");
 		PasswordField passwordField = new PasswordField();
-		passwordField.setPromptText(mode == FormMode.ADD ? "Password" : "New Password (leave empty to keep)");
+		passwordField.setPromptText(
+			mode == FormMode.ADD
+				? "Password"
+				: "New Password (leave empty to keep)"
+		);
 		CheckBox activeCheckBox = new CheckBox("Active");
 		activeCheckBox.setSelected(true);
 		ComboBox<Role> roleComboBox = new ComboBox<>();
-		
+
 		// Load roles
 		try {
 			List<Role> roles = roleDAO.findAll();
@@ -253,18 +296,24 @@ public class UserController {
 		grid.addRow(4, new Label("Status"), activeCheckBox);
 		dialog.getDialogPane().setContent(grid);
 
-		Node submitButton = dialog.getDialogPane().lookupButton(submitButtonType);
-		
+		Node submitButton = dialog
+			.getDialogPane()
+			.lookupButton(submitButtonType);
+
 		// Validation binding
 		if (mode == FormMode.ADD) {
-			submitButton.disableProperty().bind(
-				usernameField.textProperty().isEmpty()
-					.or(passwordField.textProperty().isEmpty())
-			);
+			submitButton
+				.disableProperty()
+				.bind(
+					usernameField
+						.textProperty()
+						.isEmpty()
+						.or(passwordField.textProperty().isEmpty())
+				);
 		} else {
-			submitButton.disableProperty().bind(
-				usernameField.textProperty().isEmpty()
-			);
+			submitButton
+				.disableProperty()
+				.bind(usernameField.textProperty().isEmpty());
 		}
 
 		dialog.setResultConverter(dialogButton -> {
@@ -288,5 +337,11 @@ public class UserController {
 		EDIT,
 	}
 
-	private record UserFormData(String username, String displayName, String password, boolean active, Role role) {}
+	private record UserFormData(
+		String username,
+		String displayName,
+		String password,
+		boolean active,
+		Role role
+	) {}
 }

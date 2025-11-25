@@ -14,7 +14,8 @@
       <children>
         <VBox spacing="4.0" styleClass="sidebar-header">
           <children>
-            <Label text="Scheduler" styleClass="sidebar-title" />
+            <Label text="jikan" styleClass="sidebar-title" />
+            <Label text="School Scheduler" styleClass="sidebar-subtitle" />
             <Label text="Control Center" styleClass="sidebar-subtitle" />
           </children>
         </VBox>

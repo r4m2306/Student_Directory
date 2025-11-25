@@ -68,9 +68,9 @@ public class ClassroomController {
 	@FXML
 	public void initialize() {
 		// Set icons using the lightweight SVG loader
-		scheduler.util.IconUtils.setButtonIcon(addButton, "add", "Add");
-		scheduler.util.IconUtils.setButtonIcon(updateButton, "edit", "Edit");
-		scheduler.util.IconUtils.setButtonIcon(
+		scheduler.util.IconUtils.setToolbarIcon(addButton, "add", "Add");
+		scheduler.util.IconUtils.setToolbarIcon(updateButton, "edit", "Edit");
+		scheduler.util.IconUtils.setToolbarIcon(
 			deleteButton,
 			"delete",
 			"Delete"

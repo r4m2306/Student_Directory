@@ -12,6 +12,7 @@ import javafx.scene.layout.BorderPane;
 import scheduler.app.App;
 import scheduler.service.Permissions;
 import scheduler.service.SessionManager;
+import scheduler.util.IconUtils;
 
 public class MainController {
 
@@ -65,25 +66,35 @@ public class MainController {
 			usersButton,
 			rolesButton
 		);
-		
+
+		// Set icons
+		IconUtils.setSidebarIcon(dashboardButton, "dashboard");
+		IconUtils.setSidebarIcon(schedulingButton, "scheduling");
+		IconUtils.setSidebarIcon(classroomsButton, "classrooms");
+		IconUtils.setSidebarIcon(coursesButton, "courses");
+		IconUtils.setSidebarIcon(sectionsButton, "section");
+		IconUtils.setSidebarIcon(studentsButton, "student");
+		IconUtils.setSidebarIcon(usersButton, "users");
+		IconUtils.setSidebarIcon(rolesButton, "roles");
+
 		// Set user info
 		SessionManager session = SessionManager.getInstance();
 		userDisplayLabel.setText(session.getCurrentUserDisplayName());
 		userRoleLabel.setText(session.getCurrentUserRoleName());
-		
+
 		// Configure navigation visibility based on permissions
 		configureNavPermissions();
-		
+
 		showDashboard(null);
 	}
 
 	private void configureNavPermissions() {
 		SessionManager session = SessionManager.getInstance();
-		
+
 		// Users and Roles buttons require specific permissions
 		usersButton.setVisible(session.hasPermission(Permissions.USER_VIEW));
 		usersButton.setManaged(session.hasPermission(Permissions.USER_VIEW));
-		
+
 		rolesButton.setVisible(session.hasPermission(Permissions.ROLE_VIEW));
 		rolesButton.setManaged(session.hasPermission(Permissions.ROLE_VIEW));
 	}

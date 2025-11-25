@@ -27,7 +27,7 @@ public class App extends Application {
 			.getStylesheets()
 			.add(App.class.getResource("/styles/styles.css").toExternalForm());
 
-		stage.setTitle("School Scheduler - Login");
+		stage.setTitle("jikan - School Scheduler");
 		stage.setScene(scene);
 		stage.show();
 	}
@@ -40,12 +40,12 @@ public class App extends Application {
 		if ("LoginView".equals(fxml)) {
 			primaryStage.setWidth(400);
 			primaryStage.setHeight(450);
-			primaryStage.setTitle("School Scheduler - Login");
+			primaryStage.setTitle("jikan - School Scheduler");
 		} else if ("MainView".equals(fxml)) {
 			primaryStage.setWidth(1024);
 			primaryStage.setHeight(768);
 			String userName = SessionManager.getInstance().getCurrentUserDisplayName();
-			primaryStage.setTitle("School Scheduler - " + userName);
+			primaryStage.setTitle("jikan - School Scheduler - " + userName);
 		}
 		primaryStage.centerOnScreen();
 	}

@@ -65,27 +65,39 @@ public class RoleController {
 
 	private final RoleDAO roleDAO = new RoleDAO();
 	private final PermissionDAO permissionDAO = new PermissionDAO();
-	private final ObservableList<Role> roleList = FXCollections.observableArrayList();
+	private final ObservableList<Role> roleList =
+		FXCollections.observableArrayList();
 
 	@FXML
 	public void initialize() {
-		scheduler.util.IconUtils.setButtonIcon(addButton, "add", "Add");
-		scheduler.util.IconUtils.setButtonIcon(updateButton, "edit", "Edit");
-		scheduler.util.IconUtils.setButtonIcon(deleteButton, "delete", "Delete");
+		scheduler.util.IconUtils.setToolbarIcon(addButton, "add", "Add");
+		scheduler.util.IconUtils.setToolbarIcon(updateButton, "edit", "Edit");
+		scheduler.util.IconUtils.setToolbarIcon(
+			deleteButton,
+			"delete",
+			"Delete"
+		);
 
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
-		descriptionColumn.setCellValueFactory(new PropertyValueFactory<>("description"));
-		permissionCountColumn.setCellValueFactory(cellData -> 
-			new SimpleIntegerProperty(cellData.getValue().getPermissions().size()).asObject()
+		descriptionColumn.setCellValueFactory(
+			new PropertyValueFactory<>("description")
+		);
+		permissionCountColumn.setCellValueFactory(cellData ->
+			new SimpleIntegerProperty(
+				cellData.getValue().getPermissions().size()
+			).asObject()
 		);
 
 		roleTable.setItems(roleList);
 		roleTable.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-		roleTable.getSelectionModel().getSelectedItems().addListener(
-			(ListChangeListener<Role>) change -> updateToolbarState()
-		);
-		
+		roleTable
+			.getSelectionModel()
+			.getSelectedItems()
+			.addListener(
+				(ListChangeListener<Role>) change -> updateToolbarState()
+			);
+
 		// Set permissions
 		configurePermissions();
 		updateToolbarState();
@@ -123,24 +135,33 @@ public class RoleController {
 				roleDAO.insert(role);
 				loadRoles();
 			} catch (SQLException e) {
-				showAlert("Database Error", "Could not add role: " + e.getMessage());
+				showAlert(
+					"Database Error",
+					"Could not add role: " + e.getMessage()
+				);
 			}
 		});
 	}
 
 	@FXML
 	void deleteRole(ActionEvent event) {
-		List<Role> selected = new ArrayList<>(roleTable.getSelectionModel().getSelectedItems());
+		List<Role> selected = new ArrayList<>(
+			roleTable.getSelectionModel().getSelectedItems()
+		);
 		if (selected.isEmpty()) {
 			return;
 		}
-		
+
 		// Prevent deleting "Admin" role
-		if (selected.stream().anyMatch(r -> "Admin".equalsIgnoreCase(r.getName()))) {
+		if (
+			selected
+				.stream()
+				.anyMatch(r -> "Admin".equalsIgnoreCase(r.getName()))
+		) {
 			showAlert("Cannot Delete", "The Admin role cannot be deleted.");
 			return;
 		}
-		
+
 		if (!DialogUtils.confirmBulkDelete("role", selected.size())) {
 			return;
 		}
@@ -150,7 +171,10 @@ public class RoleController {
 			}
 			loadRoles();
 		} catch (SQLException e) {
-			showAlert("Database Error", "Could not delete role: " + e.getMessage());
+			showAlert(
+				"Database Error",
+				"Could not delete role: " + e.getMessage()
+			);
 		}
 	}
 
@@ -168,7 +192,10 @@ public class RoleController {
 				roleDAO.update(selected);
 				loadRoles();
 			} catch (SQLException e) {
-				showAlert("Database Error", "Could not update role: " + e.getMessage());
+				showAlert(
+					"Database Error",
+					"Could not update role: " + e.getMessage()
+				);
 			}
 		});
 	}
@@ -191,7 +218,10 @@ public class RoleController {
 		}
 	}
 
-	private Optional<RoleFormData> openRoleDialog(FormMode mode, Role existing) {
+	private Optional<RoleFormData> openRoleDialog(
+		FormMode mode,
+		Role existing
+	) {
 		Dialog<RoleFormData> dialog = new Dialog<>();
 		dialog.setTitle(mode == FormMode.ADD ? "Add Role" : "Edit Role");
 		dialog.setHeaderText(null);
@@ -202,7 +232,10 @@ public class RoleController {
 			mode == FormMode.ADD ? "Add" : "Update",
 			ButtonData.OK_DONE
 		);
-		dialog.getDialogPane().getButtonTypes().addAll(submitButtonType, ButtonType.CANCEL);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(submitButtonType, ButtonType.CANCEL);
 
 		TextField nameField = new TextField();
 		nameField.setPromptText("Role Name");
@@ -218,7 +251,8 @@ public class RoleController {
 		}
 
 		// Group permissions by category
-		var permissionsByCategory = allPermissions.stream()
+		var permissionsByCategory = allPermissions
+			.stream()
 			.collect(Collectors.groupingBy(Permission::getCategory));
 
 		VBox permissionsBox = new VBox(8);
@@ -229,7 +263,9 @@ public class RoleController {
 			for (Permission perm : entry.getValue()) {
 				CheckBox cb = new CheckBox(perm.getName());
 				cb.setUserData(perm);
-				if (existing != null && existing.getPermissions().contains(perm)) {
+				if (
+					existing != null && existing.getPermissions().contains(perm)
+				) {
 					cb.setSelected(true);
 				}
 				permissionCheckboxes.add(cb);
@@ -260,12 +296,15 @@ public class RoleController {
 		dialog.getDialogPane().setContent(grid);
 		dialog.getDialogPane().setPrefWidth(500);
 
-		Node submitButton = dialog.getDialogPane().lookupButton(submitButtonType);
+		Node submitButton = dialog
+			.getDialogPane()
+			.lookupButton(submitButtonType);
 		submitButton.disableProperty().bind(nameField.textProperty().isEmpty());
 
 		dialog.setResultConverter(dialogButton -> {
 			if (dialogButton == submitButtonType) {
-				List<Permission> selectedPermissions = permissionCheckboxes.stream()
+				List<Permission> selectedPermissions = permissionCheckboxes
+					.stream()
 					.filter(CheckBox::isSelected)
 					.map(cb -> (Permission) cb.getUserData())
 					.collect(Collectors.toList());
@@ -286,5 +325,9 @@ public class RoleController {
 		EDIT,
 	}
 
-	private record RoleFormData(String name, String description, List<Permission> permissions) {}
+	private record RoleFormData(
+		String name,
+		String description,
+		List<Permission> permissions
+	) {}
 }

@@ -239,6 +239,10 @@
 	-fx-min-height: 1;
 }
 
+.sidebar-button {
+	-fx-font-size: 14px;
+}
+
 .nav-button {
 	-fx-background-color: transparent;
 	-fx-text-fill: #e2e8f0;
