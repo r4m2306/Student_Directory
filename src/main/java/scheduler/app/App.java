@@ -58,6 +58,40 @@ public class App extends Application {
 	}
 
 	public static void main(String[] args) {
+		String asciiArt =
+		"""
+
+
+    d8b d8b  888                        
+    Y8P Y8P  888                        
+             888                        
+    8888 888 888  888  8888b.  88888b.  
+    "888 888 888 .88P     "88b 888 "88b 
+     888 888 888888K  .d888888 888  888 
+     888 888 888 "88b 888  888 888  888 
+     888 888 888  888 "Y888888 888  888 
+     888                                
+    d88P                                
+  888P"    
+
+		""";
+		System.out.println(asciiArt);
+
+		String authors = 
+		"""
+Authors:
+ - CADAVEZ, RAISEN V.
+ - DASILLO, JERALD A.
+ - TINDOY, RHAMMZTHIENNE R.
+
+Submitted to:
+ MR. FRANCIS JADE M. SOLOMON
+ STI College Davao
+
+
+		""";
+		System.out.println(authors);
+
 		launch();
 	}
 }
