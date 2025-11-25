@@ -16,7 +16,7 @@
 			{ "name": "Pacpakin, Jessa C.", "username": "pacpakin" },
 			{ "name": "Bantigue, Dominic Ramos", "username": "bantigue" },
 			{ "name": "Dayrit, Reinamie", "username": "dayrit" },
-			{ "name": "Gumera, A", "username": "gumera" },
+			{ "name": "Gumera", "username": "gumera" },
 			{ "name": "Seban, Jill Marianne", "username": "seban" }
 		],
 		"classrooms": [
@@ -141,7 +141,7 @@
 				"name": "Data Structures and Algorithms",
 				"size": 40,
 				"color": "#2ecc71",
-				"instructor": "Solomon, Francis",
+				"instructor": "Solomon, Francis Jade Macailing",
 				"schedules": [
 					{
 						"days": "T",

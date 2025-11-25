@@ -106,6 +106,7 @@ public class ScheduleDAO {
 				schedule.setCourse(course);
 				schedule.setSection(section);
 				schedule.setClassroom(classroom);
+				schedule.setInstructor(instructor);
 
 				list.add(schedule);
 			}

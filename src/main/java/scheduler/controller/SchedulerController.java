@@ -125,10 +125,21 @@ public class SchedulerController {
 							Label title = new Label(item.getName());
 							title.getStyleClass().add("course-card-title");
 
-							String subtitleText = item.toString();
+							String subtitleText = "";
+							if (item.getInstructor() != null) {
+								subtitleText = item
+									.getInstructor()
+									.getDisplayName();
+							}
+							if (subtitleText == null) {
+								subtitleText = "";
+							}
+
 							if (item.getSize() > 0) {
-								subtitleText +=
-									" • " + item.getSize() + " students";
+								if (!subtitleText.isEmpty()) {
+									subtitleText += " • ";
+								}
+								subtitleText += item.getSize() + " students";
 							}
 							Label subtitle = new Label(subtitleText);
 							subtitle

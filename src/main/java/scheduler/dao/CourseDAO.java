@@ -44,12 +44,15 @@ public class CourseDAO {
 		) {
 			while (rs.next()) {
 				scheduler.model.User instructor = null;
-				int instructorId = rs.getInt("instructor_id");
+				rs.getInt("instructor_id"); // Check if null
 				if (!rs.wasNull()) {
-					instructor = new scheduler.model.User();
-					instructor.setId(rs.getInt("u_id"));
-					instructor.setUsername(rs.getString("username"));
-					instructor.setDisplayName(rs.getString("display_name"));
+					int userId = rs.getInt("u_id");
+					if (userId > 0) {
+						instructor = new scheduler.model.User();
+						instructor.setId(userId);
+						instructor.setUsername(rs.getString("username"));
+						instructor.setDisplayName(rs.getString("display_name"));
+					}
 				}
 
 				list.add(
@@ -94,12 +97,17 @@ public class CourseDAO {
 			try (ResultSet rs = pstmt.executeQuery()) {
 				if (rs.next()) {
 					scheduler.model.User instructor = null;
-					int instructorId = rs.getInt("instructor_id");
+					rs.getInt("instructor_id");
 					if (!rs.wasNull()) {
-						instructor = new scheduler.model.User();
-						instructor.setId(rs.getInt("u_id"));
-						instructor.setUsername(rs.getString("username"));
-						instructor.setDisplayName(rs.getString("display_name"));
+						int userId = rs.getInt("u_id");
+						if (userId > 0) {
+							instructor = new scheduler.model.User();
+							instructor.setId(userId);
+							instructor.setUsername(rs.getString("username"));
+							instructor.setDisplayName(
+								rs.getString("display_name")
+							);
+						}
 					}
 
 					return new Course(
