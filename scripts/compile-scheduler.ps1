@@ -17,9 +17,9 @@ $classPath = Get-ProjectClasspath
 
 Write-Host "Compiling..."
 if ($classPath) {
-    javac --release 21 -d $outDir --module-path $modulePath --add-modules $modules -cp $classPath @($sources.FullName)
+    javac --release 17 -d $outDir --module-path $modulePath --add-modules $modules -cp $classPath @($sources.FullName)
 } else {
-    javac --release 21 -d $outDir --module-path $modulePath --add-modules $modules @($sources.FullName)
+    javac --release 17 -d $outDir --module-path $modulePath --add-modules $modules @($sources.FullName)
 }
 
 # Copy resources

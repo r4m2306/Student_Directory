@@ -3,6 +3,9 @@ $repoRoot = Resolve-Path (Join-Path $scriptDir "..")
 $outDir = Join-Path $repoRoot "out"
 $srcLibDir = Join-Path $repoRoot "src/main/java/lib"
 
+# Determine path separator based on OS
+$pathSep = if ($IsWindows) { ';' } else { ':' }
+
 # JavaFX Resolution
 $javafxLocations = @()
 if ($env:JAVAFX_HOME) {
@@ -19,7 +22,7 @@ if ($javafxLocations.Count -eq 0) {
     exit 1
 }
 $javafxLibPath = $javafxLocations[0]
-$modulePath = $javafxLocations -join ';'
+$modulePath = $javafxLocations -join $pathSep
 $modules = "javafx.controls,javafx.fxml"
 
 # Classpath Resolution (Non-JavaFX JARs)
@@ -32,5 +35,5 @@ function Get-ProjectClasspath {
         $jars = Get-ChildItem -Path $srcLibDir -Filter *.jar -Recurse | Where-Object { $_.DirectoryName -notlike "*javafx*" }
         if ($jars) { $cp += $jars.FullName }
     }
-    return ($cp -join ';')
+    return ($cp -join $pathSep)
 }

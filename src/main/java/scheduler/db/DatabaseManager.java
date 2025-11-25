@@ -17,6 +17,8 @@ import scheduler.config.DefaultDataProvider.CourseSeed;
 import scheduler.config.DefaultDataProvider.ScheduleSeed;
 import scheduler.config.DefaultDataProvider.SectionSeed;
 import scheduler.config.DefaultDataProvider.SeedData;
+import scheduler.service.AuthService;
+import scheduler.service.Permissions;
 
 public class DatabaseManager {
 
@@ -128,9 +130,73 @@ public class DatabaseManager {
 			"FOREIGN KEY (classroom_id) REFERENCES classrooms(id)" +
 			");";
 		stmt.execute(sqlSchedules);
+
+		// Create Permissions table
+		String sqlPermissions =
+			"CREATE TABLE IF NOT EXISTS permissions (" +
+			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+			"code TEXT NOT NULL UNIQUE," +
+			"name TEXT NOT NULL," +
+			"description TEXT," +
+			"category TEXT" +
+			");";
+		stmt.execute(sqlPermissions);
+
+		// Create Roles table
+		String sqlRoles =
+			"CREATE TABLE IF NOT EXISTS roles (" +
+			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+			"name TEXT NOT NULL UNIQUE," +
+			"description TEXT" +
+			");";
+		stmt.execute(sqlRoles);
+
+		// Create Role-Permission junction table
+		String sqlRolePermissions =
+			"CREATE TABLE IF NOT EXISTS role_permissions (" +
+			"role_id INTEGER NOT NULL," +
+			"permission_id INTEGER NOT NULL," +
+			"PRIMARY KEY (role_id, permission_id)," +
+			"FOREIGN KEY (role_id) REFERENCES roles(id)," +
+			"FOREIGN KEY (permission_id) REFERENCES permissions(id)" +
+			");";
+		stmt.execute(sqlRolePermissions);
+
+		// Create Users table
+		String sqlUsers =
+			"CREATE TABLE IF NOT EXISTS users (" +
+			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
+			"username TEXT NOT NULL UNIQUE," +
+			"password_hash TEXT NOT NULL," +
+			"display_name TEXT," +
+			"active INTEGER DEFAULT 1," +
+			"role_id INTEGER," +
+			"FOREIGN KEY (role_id) REFERENCES roles(id)" +
+			");";
+		stmt.execute(sqlUsers);
+
+		// Create User-Permission junction table (for direct permissions)
+		String sqlUserPermissions =
+			"CREATE TABLE IF NOT EXISTS user_permissions (" +
+			"user_id INTEGER NOT NULL," +
+			"permission_id INTEGER NOT NULL," +
+			"PRIMARY KEY (user_id, permission_id)," +
+			"FOREIGN KEY (user_id) REFERENCES users(id)," +
+			"FOREIGN KEY (permission_id) REFERENCES permissions(id)" +
+			");";
+		stmt.execute(sqlUserPermissions);
 	}
 
 	private static void seedData(Connection conn) throws SQLException {
+		// Seed permissions first
+		seedPermissions(conn);
+		
+		// Seed default admin role
+		int adminRoleId = seedAdminRole(conn);
+		
+		// Seed default admin user
+		seedAdminUser(conn, adminRoleId);
+		
 		insertInstructors(conn, SEED_DATA.getInstructors());
 		insertClassrooms(conn, SEED_DATA.getClassrooms());
 
@@ -146,6 +212,106 @@ public class DatabaseManager {
 			insertCourseSeed(conn, courseSeed, defaultSectionId);
 		}
 		System.out.println("Seeded courses and schedules.");
+	}
+
+	private static void seedPermissions(Connection conn) throws SQLException {
+		String sql = "INSERT INTO permissions (code, name, description, category) VALUES (?, ?, ?, ?)";
+		
+		// Define all permissions
+		String[][] permissions = {
+			// Dashboard
+			{Permissions.DASHBOARD_VIEW, "View Dashboard", "Access to view the dashboard", "Dashboard"},
+			// Classroom
+			{Permissions.CLASSROOM_VIEW, "View Classrooms", "Access to view classrooms", "Classroom"},
+			{Permissions.CLASSROOM_ADD, "Add Classroom", "Permission to add new classrooms", "Classroom"},
+			{Permissions.CLASSROOM_EDIT, "Edit Classroom", "Permission to edit classrooms", "Classroom"},
+			{Permissions.CLASSROOM_DELETE, "Delete Classroom", "Permission to delete classrooms", "Classroom"},
+			// Course
+			{Permissions.COURSE_VIEW, "View Courses", "Access to view courses", "Course"},
+			{Permissions.COURSE_ADD, "Add Course", "Permission to add new courses", "Course"},
+			{Permissions.COURSE_EDIT, "Edit Course", "Permission to edit courses", "Course"},
+			{Permissions.COURSE_DELETE, "Delete Course", "Permission to delete courses", "Course"},
+			// Section
+			{Permissions.SECTION_VIEW, "View Sections", "Access to view sections", "Section"},
+			{Permissions.SECTION_ADD, "Add Section", "Permission to add new sections", "Section"},
+			{Permissions.SECTION_EDIT, "Edit Section", "Permission to edit sections", "Section"},
+			{Permissions.SECTION_DELETE, "Delete Section", "Permission to delete sections", "Section"},
+			// Student
+			{Permissions.STUDENT_VIEW, "View Students", "Access to view students", "Student"},
+			{Permissions.STUDENT_ADD, "Add Student", "Permission to add new students", "Student"},
+			{Permissions.STUDENT_EDIT, "Edit Student", "Permission to edit students", "Student"},
+			{Permissions.STUDENT_DELETE, "Delete Student", "Permission to delete students", "Student"},
+			// Schedule
+			{Permissions.SCHEDULE_VIEW, "View Schedule", "Access to view the schedule", "Schedule"},
+			{Permissions.SCHEDULE_ADD, "Add Schedule", "Permission to add new schedule entries", "Schedule"},
+			{Permissions.SCHEDULE_EDIT, "Edit Schedule", "Permission to edit schedule entries", "Schedule"},
+			{Permissions.SCHEDULE_DELETE, "Delete Schedule", "Permission to delete schedule entries", "Schedule"},
+			// User
+			{Permissions.USER_VIEW, "View Users", "Access to view users", "User"},
+			{Permissions.USER_ADD, "Add User", "Permission to add new users", "User"},
+			{Permissions.USER_EDIT, "Edit User", "Permission to edit users", "User"},
+			{Permissions.USER_DELETE, "Delete User", "Permission to delete users", "User"},
+			// Role
+			{Permissions.ROLE_VIEW, "View Roles", "Access to view roles", "Role"},
+			{Permissions.ROLE_ADD, "Add Role", "Permission to add new roles", "Role"},
+			{Permissions.ROLE_EDIT, "Edit Role", "Permission to edit roles", "Role"},
+			{Permissions.ROLE_DELETE, "Delete Role", "Permission to delete roles", "Role"},
+		};
+
+		try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			for (String[] perm : permissions) {
+				pstmt.setString(1, perm[0]);
+				pstmt.setString(2, perm[1]);
+				pstmt.setString(3, perm[2]);
+				pstmt.setString(4, perm[3]);
+				pstmt.executeUpdate();
+			}
+		}
+		System.out.println("Seeded permissions.");
+	}
+
+	private static int seedAdminRole(Connection conn) throws SQLException {
+		// Create admin role
+		String sqlRole = "INSERT INTO roles (name, description) VALUES (?, ?)";
+		int roleId = -1;
+		try (PreparedStatement pstmt = conn.prepareStatement(sqlRole, Statement.RETURN_GENERATED_KEYS)) {
+			pstmt.setString(1, "Admin");
+			pstmt.setString(2, "Full system administrator with all permissions");
+			pstmt.executeUpdate();
+			try (ResultSet rs = pstmt.getGeneratedKeys()) {
+				if (rs.next()) {
+					roleId = rs.getInt(1);
+				}
+			}
+		}
+
+		// Assign all permissions to admin role
+		if (roleId > 0) {
+			String sqlAssign = "INSERT INTO role_permissions (role_id, permission_id) SELECT ?, id FROM permissions";
+			try (PreparedStatement pstmt = conn.prepareStatement(sqlAssign)) {
+				pstmt.setInt(1, roleId);
+				pstmt.executeUpdate();
+			}
+		}
+		System.out.println("Seeded admin role.");
+		return roleId;
+	}
+
+	private static void seedAdminUser(Connection conn, int roleId) throws SQLException {
+		String sql = "INSERT INTO users (username, password_hash, display_name, active, role_id) VALUES (?, ?, ?, ?, ?)";
+		try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+			pstmt.setString(1, "admin");
+			pstmt.setString(2, AuthService.hashPassword("admin"));
+			pstmt.setString(3, "Administrator");
+			pstmt.setInt(4, 1);
+			if (roleId > 0) {
+				pstmt.setInt(5, roleId);
+			} else {
+				pstmt.setNull(5, java.sql.Types.INTEGER);
+			}
+			pstmt.executeUpdate();
+		}
+		System.out.println("Seeded admin user (username: admin, password: admin).");
 	}
 
 	private static int insertSections(
