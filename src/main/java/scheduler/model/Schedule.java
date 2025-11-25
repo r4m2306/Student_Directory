@@ -14,6 +14,7 @@ public class Schedule {
 	private Course course;
 	private Section section; // Student Group
 	private Classroom classroom;
+	private Instructor instructor;
 
 	public Schedule() {}
 
@@ -129,5 +130,13 @@ public class Schedule {
 
 	public void setClassroom(Classroom classroom) {
 		this.classroom = classroom;
+	}
+
+	public Instructor getInstructor() {
+		return instructor;
+	}
+
+	public void setInstructor(Instructor instructor) {
+		this.instructor = instructor;
 	}
 }

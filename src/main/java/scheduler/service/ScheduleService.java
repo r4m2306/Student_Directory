@@ -4,25 +4,24 @@ import java.sql.SQLException;
 import java.util.List;
 import scheduler.dao.ClassroomDAO;
 import scheduler.dao.CourseDAO;
+import scheduler.dao.InstructorDAO;
 import scheduler.dao.ScheduleDAO;
-import scheduler.dao.SectionDAO;
 import scheduler.model.Classroom;
 import scheduler.model.Course;
 import scheduler.model.Schedule;
-import scheduler.model.Section;
 
 public class ScheduleService {
 
 	private final ScheduleDAO scheduleDAO;
 	private final ClassroomDAO classroomDAO;
 	private final CourseDAO courseDAO;
-	private final SectionDAO sectionDAO;
+	private final InstructorDAO instructorDAO;
 
 	public ScheduleService() {
 		this.scheduleDAO = new ScheduleDAO();
 		this.classroomDAO = new ClassroomDAO();
 		this.courseDAO = new CourseDAO();
-		this.sectionDAO = new SectionDAO();
+		this.instructorDAO = new InstructorDAO();
 	}
 
 	public ValidationResult validatePlacement(
@@ -56,7 +55,6 @@ public class ScheduleService {
 		try {
 			// Check 1: Capacity
 			Course course = courseDAO.findById(courseId);
-			Section section = sectionDAO.findById(sectionId);
 			Classroom classroom = classroomDAO.findById(classroomId);
 
 			if (course == null || classroom == null) {
@@ -178,7 +176,16 @@ public class ScheduleService {
 	}
 
 	public List<Schedule> getAllSchedules() throws SQLException {
-		return scheduleDAO.findAll();
+		List<Schedule> schedules = scheduleDAO.findAll();
+		for (Schedule s : schedules) {
+			Course course = courseDAO.findById(s.getCourseId());
+			if (course != null && course.getInstructorId() > 0) {
+				s.setInstructor(
+					instructorDAO.findById(course.getInstructorId())
+				);
+			}
+		}
+		return schedules;
 	}
 
 	public List<Schedule> getSchedulesBySection(int sectionId)

@@ -40,7 +40,7 @@ public class SchedulerController {
 	private TabPane dayTabPane;
 
 	@FXML
-	private GridPane gridMonday, gridTuesday, gridWednesday, gridThursday, gridFriday;
+	private GridPane gridMonday, gridTuesday, gridWednesday, gridThursday, gridFriday, gridSaturday;
 
 	private Tooltip activeDragTooltip;
 
@@ -209,6 +209,7 @@ public class SchedulerController {
 			buildGrid(gridWednesday, 3);
 			buildGrid(gridThursday, 4);
 			buildGrid(gridFriday, 5);
+			buildGrid(gridSaturday, 6);
 
 			refreshSchedules();
 		} catch (SQLException e) {
@@ -221,6 +222,10 @@ public class SchedulerController {
 		grid.getColumnConstraints().clear();
 		grid.getRowConstraints().clear();
 
+		if (grid.getParent() instanceof ScrollPane) {
+			((ScrollPane) grid.getParent()).setFitToWidth(true);
+		}
+
 		if (classrooms.isEmpty()) {
 			grid.add(
 				new Label(
@@ -232,25 +237,28 @@ public class SchedulerController {
 			return;
 		}
 
-		// Header Row (Classrooms)
-		grid.add(new Label("Time"), 0, 0);
+		// Header Row (Classrooms) - left column just time background, no text label
+		Pane timeHeader = new Pane();
+		timeHeader.getStyleClass().add("time-header");
+		grid.add(timeHeader, 0, 0);
 		for (int i = 0; i < classrooms.size(); i++) {
-			Label label = new Label(
-				classrooms.get(i).getName() +
-				"\n(" +
-				classrooms.get(i).getCapacity() +
-				")"
-			);
+			StackPane headerCell = new StackPane();
+			headerCell.getStyleClass().add("header-cell");
+			Label label = new Label(classrooms.get(i).getName());
 			label.getStyleClass().add("header-label");
-			grid.add(label, i + 1, 0);
-			GridPane.setHalignment(label, HPos.CENTER);
+			headerCell.getChildren().add(label);
+			grid.add(headerCell, i + 1, 0);
 
 			ColumnConstraints col = new ColumnConstraints();
-			col.setPercentWidth(100.0 / (classrooms.size() + 1));
+			col.setMinWidth(180);
+			col.setHgrow(Priority.ALWAYS);
 			grid.getColumnConstraints().add(col);
 		}
 		// Time column constraint
-		grid.getColumnConstraints().add(0, new ColumnConstraints(60)); // Fixed width for time
+		ColumnConstraints timeCol = new ColumnConstraints(60);
+		timeCol.setMinWidth(60);
+		timeCol.setHgrow(Priority.NEVER);
+		grid.getColumnConstraints().add(0, timeCol);
 
 		// Time Rows
 		int row = 1;
@@ -266,6 +274,9 @@ public class SchedulerController {
 				for (int col = 0; col < classrooms.size(); col++) {
 					Pane cell = new Pane();
 					cell.getStyleClass().add("schedule-cell");
+					if (col % 2 == 1) {
+						cell.getStyleClass().add("room-alt-column");
+					}
 					cell.setPrefHeight(30);
 
 					int classroomId = classrooms.get(col).getId();
@@ -595,6 +606,7 @@ public class SchedulerController {
 			clearScheduleBlocks(gridWednesday);
 			clearScheduleBlocks(gridThursday);
 			clearScheduleBlocks(gridFriday);
+			clearScheduleBlocks(gridSaturday);
 
 			for (Schedule s : schedules) {
 				GridPane targetGrid = getGridForDay(s.getDayOfWeek());
@@ -619,6 +631,8 @@ public class SchedulerController {
 				return gridThursday;
 			case 5:
 				return gridFriday;
+			case 6:
+				return gridSaturday;
 			default:
 				return null;
 		}
@@ -683,6 +697,17 @@ public class SchedulerController {
 		);
 		timeLabel.getStyleClass().add("schedule-block-time");
 		block.getChildren().add(timeLabel);
+
+		// Optional meta row: instructor hint only (room is clear from column)
+		HBox metaRow = new HBox(6);
+		metaRow.getStyleClass().add("schedule-block-meta-row");
+		String instructorName = schedule.getInstructor() != null
+			? schedule.getInstructor().getName()
+			: "Unknown";
+		Label instructorChip = new Label("👤 " + instructorName);
+		instructorChip.getStyleClass().add("schedule-block-chip");
+		metaRow.getChildren().add(instructorChip);
+		block.getChildren().add(metaRow);
 
 		// Tooltip
 		Tooltip tooltip = new Tooltip(

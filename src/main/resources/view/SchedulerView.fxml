@@ -43,11 +43,11 @@
       </VBox>
       <AnchorPane>
          <children>
-            <TabPane fx:id="dayTabPane" tabClosingPolicy="UNAVAILABLE" styleClass="scheduler-tabs" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+                  <TabPane fx:id="dayTabPane" tabClosingPolicy="UNAVAILABLE" styleClass="scheduler-tabs" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
               <tabs>
                 <Tab text="Monday">
                      <content>
-                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                        <ScrollPane fitToHeight="true" fitToWidth="false" pannable="true">
                            <content>
                               <GridPane fx:id="gridMonday" styleClass="schedule-grid" />
                            </content>
@@ -56,7 +56,7 @@
                 </Tab>
                 <Tab text="Tuesday">
                      <content>
-                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                        <ScrollPane fitToHeight="true" fitToWidth="false" pannable="true">
                            <content>
                               <GridPane fx:id="gridTuesday" styleClass="schedule-grid" />
                            </content>
@@ -65,7 +65,7 @@
                 </Tab>
                   <Tab text="Wednesday">
                      <content>
-                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                        <ScrollPane fitToHeight="true" fitToWidth="false" pannable="true">
                            <content>
                               <GridPane fx:id="gridWednesday" styleClass="schedule-grid" />
                            </content>
@@ -74,7 +74,7 @@
                   </Tab>
                   <Tab text="Thursday">
                      <content>
-                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                        <ScrollPane fitToHeight="true" fitToWidth="false" pannable="true">
                            <content>
                               <GridPane fx:id="gridThursday" styleClass="schedule-grid" />
                            </content>
@@ -83,9 +83,18 @@
                   </Tab>
                   <Tab text="Friday">
                      <content>
-                        <ScrollPane fitToHeight="true" fitToWidth="true">
+                        <ScrollPane fitToHeight="true" fitToWidth="false" pannable="true">
                            <content>
                               <GridPane fx:id="gridFriday" styleClass="schedule-grid" />
+                           </content>
+                        </ScrollPane>
+                     </content>
+                  </Tab>
+                  <Tab text="Saturday">
+                     <content>
+                        <ScrollPane fitToHeight="true" fitToWidth="false" pannable="true">
+                           <content>
+                              <GridPane fx:id="gridSaturday" styleClass="schedule-grid" />
                            </content>
                         </ScrollPane>
                      </content>
