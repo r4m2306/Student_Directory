@@ -74,4 +74,20 @@ public class IconUtils {
 
 		button.getStyleClass().add("sidebar-button");
 	}
+
+	public static Node getSidebarIconNode(String iconName) {
+		String path = "/images/icons/sidebar/" + iconName + ".svg";
+		URL url = IconUtils.class.getResource(path);
+
+		if (url != null) {
+			try {
+				SVGImage svgImage = SVGLoader.load(url, SIDEBAR_ICON_SIZE);
+				return svgImage;
+			} catch (Exception e) {
+				System.err.println("Failed to load SVG: " + path);
+				e.printStackTrace();
+			}
+		}
+		return null;
+	}
 }
