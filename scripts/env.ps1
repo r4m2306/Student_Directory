@@ -4,7 +4,7 @@ $outDir = Join-Path $repoRoot "out"
 $srcLibDir = Join-Path $repoRoot "src/main/java/lib"
 
 # Determine path separator based on OS
-$pathSep = if ($IsWindows) { ';' } else { ':' }
+$pathSep = [System.IO.Path]::PathSeparator
 
 # JavaFX Resolution
 $javafxLocations = @()
