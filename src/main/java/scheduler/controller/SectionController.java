@@ -207,10 +207,10 @@ public class SectionController {
 
 	@FXML
 	void handleImport(ActionEvent event) {
-		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-		fileChooser.setTitle("Import Sections");
-		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
-		java.io.File file = fileChooser.showOpenDialog(sectionTable.getScene().getWindow());
+		java.io.File file = scheduler.util.FileDialogUtils.showOpenDialog(
+			sectionTable.getScene().getWindow(),
+			"Import Sections"
+		);
 		if (file != null) {
 			try {
 				dataExchangeService.importSections(file);
@@ -224,11 +224,11 @@ public class SectionController {
 
 	@FXML
 	void handleExport(ActionEvent event) {
-		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-		fileChooser.setTitle("Export Sections");
-		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
-		fileChooser.setInitialFileName("sections.json");
-		java.io.File file = fileChooser.showSaveDialog(sectionTable.getScene().getWindow());
+		java.io.File file = scheduler.util.FileDialogUtils.showSaveDialog(
+			sectionTable.getScene().getWindow(),
+			"Export Sections",
+			"sections.json"
+		);
 		if (file != null) {
 			try {
 				List<Section> selected = sectionTable.getSelectionModel().getSelectedItems();

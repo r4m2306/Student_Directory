@@ -215,10 +215,10 @@ public class RoleController {
 
 	@FXML
 	void handleImport(ActionEvent event) {
-		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-		fileChooser.setTitle("Import Roles");
-		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
-		java.io.File file = fileChooser.showOpenDialog(roleTable.getScene().getWindow());
+		java.io.File file = scheduler.util.FileDialogUtils.showOpenDialog(
+			roleTable.getScene().getWindow(),
+			"Import Roles"
+		);
 		if (file != null) {
 			try {
 				dataExchangeService.importRoles(file);
@@ -232,11 +232,11 @@ public class RoleController {
 
 	@FXML
 	void handleExport(ActionEvent event) {
-		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-		fileChooser.setTitle("Export Roles");
-		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
-		fileChooser.setInitialFileName("roles.json");
-		java.io.File file = fileChooser.showSaveDialog(roleTable.getScene().getWindow());
+		java.io.File file = scheduler.util.FileDialogUtils.showSaveDialog(
+			roleTable.getScene().getWindow(),
+			"Export Roles",
+			"roles.json"
+		);
 		if (file != null) {
 			try {
 				dataExchangeService.exportRoles(file, roleList);

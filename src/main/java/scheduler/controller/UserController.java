@@ -347,10 +347,10 @@ public class UserController {
 
 	@FXML
 	void handleImport(ActionEvent event) {
-		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-		fileChooser.setTitle("Import Users");
-		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
-		java.io.File file = fileChooser.showOpenDialog(userTable.getScene().getWindow());
+		java.io.File file = scheduler.util.FileDialogUtils.showOpenDialog(
+			userTable.getScene().getWindow(),
+			"Import Users"
+		);
 		if (file != null) {
 			try {
 				dataExchangeService.importUsers(file);
@@ -364,11 +364,11 @@ public class UserController {
 
 	@FXML
 	void handleExport(ActionEvent event) {
-		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-		fileChooser.setTitle("Export Users");
-		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
-		fileChooser.setInitialFileName("users.json");
-		java.io.File file = fileChooser.showSaveDialog(userTable.getScene().getWindow());
+		java.io.File file = scheduler.util.FileDialogUtils.showSaveDialog(
+			userTable.getScene().getWindow(),
+			"Export Users",
+			"users.json"
+		);
 		if (file != null) {
 			try {
 				dataExchangeService.exportUsers(file, userList);

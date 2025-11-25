@@ -215,10 +215,10 @@ public class StudentController {
 
 	@FXML
 	void handleImport(ActionEvent event) {
-		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-		fileChooser.setTitle("Import Students");
-		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
-		java.io.File file = fileChooser.showOpenDialog(studentTable.getScene().getWindow());
+		java.io.File file = scheduler.util.FileDialogUtils.showOpenDialog(
+			studentTable.getScene().getWindow(),
+			"Import Students"
+		);
 		if (file != null) {
 			try {
 				dataExchangeService.importStudents(file);
@@ -232,11 +232,11 @@ public class StudentController {
 
 	@FXML
 	void handleExport(ActionEvent event) {
-		javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-		fileChooser.setTitle("Export Students");
-		fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JSON Files", "*.json"));
-		fileChooser.setInitialFileName("students.json");
-		java.io.File file = fileChooser.showSaveDialog(studentTable.getScene().getWindow());
+		java.io.File file = scheduler.util.FileDialogUtils.showSaveDialog(
+			studentTable.getScene().getWindow(),
+			"Export Students",
+			"students.json"
+		);
 		if (file != null) {
 			try {
 				List<Student> selected = studentTable.getSelectionModel().getSelectedItems();
