@@ -7,6 +7,7 @@
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.Separator?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
@@ -56,6 +57,7 @@
                         </VBox>
                      </graphic>
                   </Button>
+                     <Separator orientation="VERTICAL" />
                   <Button fx:id="importButton" contentDisplay="GRAPHIC_ONLY" mnemonicParsing="false" onAction="#handleImport" styleClass="toolbar-button">
                      <graphic>
                         <VBox alignment="CENTER" spacing="6.0">
