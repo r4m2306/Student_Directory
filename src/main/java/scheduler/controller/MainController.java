@@ -24,6 +24,7 @@ import scheduler.util.IconUtils;
 
 public class MainController {
 
+	private static MainController instance;
 	private static final double SIDEBAR_EXPANDED_WIDTH = 220.0;
 	private static final double SIDEBAR_COMPACT_WIDTH = 72.0;
 	private static final double SNAP_THRESHOLD = 146.0; // midpoint between compact and expanded
@@ -102,6 +103,8 @@ public class MainController {
 
 	@FXML
 	public void initialize() {
+		instance = this;
+		
 		navButtons = List.of(
 			dashboardButton,
 			schedulingButton,
@@ -364,10 +367,26 @@ public class MainController {
 		loadView("ClassroomView");
 	}
 
+	/**
+	 * Navigate to the Classrooms view and select a specific classroom.
+	 */
+	public void navigateToClassroom(int classroomId) {
+		SessionManager.getInstance().setSelectedClassroomId(classroomId);
+		showClassrooms(null);
+	}
+
 	@FXML
 	void showCourses(ActionEvent event) {
 		setActiveNav(coursesButton);
 		loadView("CourseView");
+	}
+
+	/**
+	 * Navigate to the Courses view and select a specific course.
+	 */
+	public void navigateToCourse(int courseId) {
+		SessionManager.getInstance().setSelectedCourseId(courseId);
+		showCourses(null);
 	}
 
 	@FXML

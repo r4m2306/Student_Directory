@@ -10,6 +10,8 @@ public class SessionManager {
 
 	private static SessionManager instance;
 	private User currentUser;
+	private Integer selectedCourseId;
+	private Integer selectedClassroomId;
 
 	private SessionManager() {}
 
@@ -81,5 +83,37 @@ public class SessionManager {
 			return "No Role";
 		}
 		return currentUser.getRole().getName();
+	}
+
+	/**
+	 * Sets the selected course ID for navigation.
+	 */
+	public void setSelectedCourseId(Integer courseId) {
+		this.selectedCourseId = courseId;
+	}
+
+	/**
+	 * Gets and clears the selected course ID.
+	 */
+	public Integer consumeSelectedCourseId() {
+		Integer id = this.selectedCourseId;
+		this.selectedCourseId = null;
+		return id;
+	}
+
+	/**
+	 * Sets the selected classroom ID for navigation.
+	 */
+	public void setSelectedClassroomId(Integer classroomId) {
+		this.selectedClassroomId = classroomId;
+	}
+
+	/**
+	 * Gets and clears the selected classroom ID.
+	 */
+	public Integer consumeSelectedClassroomId() {
+		Integer id = this.selectedClassroomId;
+		this.selectedClassroomId = null;
+		return id;
 	}
 }

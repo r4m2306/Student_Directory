@@ -106,6 +106,20 @@ public class CourseController {
 			List<Course> list = courseDAO.findAll();
 			courseList.setAll(list);
 			courseTable.getSelectionModel().clearSelection();
+			
+			// Check if we should select a specific course (from navigation)
+			Integer selectedId = SessionManager.getInstance().consumeSelectedCourseId();
+			if (selectedId != null) {
+				int targetId = selectedId.intValue();
+				for (Course course : courseList) {
+					if (course.getId() == targetId) {
+						courseTable.getSelectionModel().select(course);
+						courseTable.scrollTo(course);
+						break;
+					}
+				}
+			}
+			
 			updateToolbarState();
 		} catch (SQLException e) {
 			showAlert("Error loading courses", e.getMessage());
