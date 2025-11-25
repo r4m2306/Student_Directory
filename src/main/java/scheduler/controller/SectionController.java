@@ -11,6 +11,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.control.ColorPicker;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
@@ -22,6 +23,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
+import javafx.scene.paint.Color;
 import scheduler.dao.SectionDAO;
 import scheduler.model.Section;
 import scheduler.service.Permissions;
@@ -47,6 +49,9 @@ public class SectionController {
 
 	@FXML
 	private TableColumn<Section, Integer> studentCountColumn;
+
+	@FXML
+	private TableColumn<Section, String> colorColumn;
 
 	@FXML
 	private Button addButton;
@@ -92,6 +97,7 @@ public class SectionController {
 		studentCountColumn.setCellValueFactory(
 			new PropertyValueFactory<>("studentCount")
 		);
+		colorColumn.setCellValueFactory(new PropertyValueFactory<>("color"));
 
 		sectionTable.setItems(sectionList);
 		sectionTable
@@ -148,6 +154,7 @@ public class SectionController {
 					data.yearLevel,
 					data.semester
 				);
+				section.setColor(data.color);
 				sectionDAO.insert(section);
 				loadSections();
 			} catch (SQLException e) {
@@ -194,6 +201,7 @@ public class SectionController {
 				selected.setName(data.name);
 				selected.setYearLevel(data.yearLevel);
 				selected.setSemester(data.semester);
+				selected.setColor(data.color);
 				sectionDAO.update(selected);
 				loadSections();
 			} catch (SQLException e) {
@@ -287,11 +295,24 @@ public class SectionController {
 		yearLevelField.setPromptText("Year Level (1-4)");
 		TextField semesterField = new TextField();
 		semesterField.setPromptText("Semester (1-2)");
+		ColorPicker colorPicker = new ColorPicker();
+		colorPicker.setMaxWidth(Double.MAX_VALUE);
+		if (existing == null) {
+			colorPicker.setValue(Color.web(generateRandomColor()));
+		}
 
 		if (existing != null) {
 			nameField.setText(existing.getName());
 			yearLevelField.setText(String.valueOf(existing.getYearLevel()));
 			semesterField.setText(String.valueOf(existing.getSemester()));
+			String existingColor = existing.getColor();
+			if (existingColor != null && !existingColor.isEmpty()) {
+				try {
+					colorPicker.setValue(javafx.scene.paint.Color.web(existingColor));
+				} catch (IllegalArgumentException ex) {
+					// Ignore invalid stored color, leave picker default
+				}
+			}
 		}
 
 		GridPane grid = new GridPane();
@@ -309,6 +330,7 @@ public class SectionController {
 			new javafx.scene.control.Label("Semester"),
 			semesterField
 		);
+		grid.addRow(3, new javafx.scene.control.Label("Color"), colorPicker);
 		dialog.getDialogPane().setContent(grid);
 
 		Node submitButton = dialog
@@ -331,10 +353,12 @@ public class SectionController {
 						yearLevelField.getText().trim()
 					);
 					int sem = Integer.parseInt(semesterField.getText().trim());
+					String colorHex = toHexColor(colorPicker.getValue());
 					return new SectionFormData(
 						nameField.getText().trim(),
 						year,
-						sem
+						sem,
+						colorHex
 					);
 				} catch (NumberFormatException e) {
 					return null;
@@ -351,5 +375,20 @@ public class SectionController {
 		EDIT,
 	}
 
-	private record SectionFormData(String name, int yearLevel, int semester) {}
+	private static String toHexColor(javafx.scene.paint.Color color) {
+		if (color == null) {
+			return generateRandomColor();
+		}
+		int r = (int) Math.round(color.getRed() * 255);
+		int g = (int) Math.round(color.getGreen() * 255);
+		int b = (int) Math.round(color.getBlue() * 255);
+		return String.format("#%02X%02X%02X", r, g, b);
+	}
+
+	private static String generateRandomColor() {
+		int rgb = (int) (Math.random() * 0xFFFFFF);
+		return String.format("#%06X", rgb);
+	}
+
+	private record SectionFormData(String name, int yearLevel, int semester, String color) {}
 }

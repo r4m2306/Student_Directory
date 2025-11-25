@@ -350,17 +350,20 @@ public final class DefaultDataProvider {
 		private final String name;
 		private final int yearLevel;
 		private final int semester;
+		private final String color;
 		private final List<StudentSeed> students;
 
 		private SectionSeed(
 			String name,
 			int yearLevel,
 			int semester,
+			String color,
 			List<StudentSeed> students
 		) {
 			this.name = name;
 			this.yearLevel = yearLevel;
 			this.semester = semester;
+			this.color = color;
 			this.students = students;
 		}
 
@@ -374,6 +377,10 @@ public final class DefaultDataProvider {
 
 		public int getSemester() {
 			return semester;
+		}
+
+		public String getColor() {
+			return color;
 		}
 
 		public List<StudentSeed> getStudents() {
@@ -393,6 +400,7 @@ public final class DefaultDataProvider {
 				node.get("semester"),
 				"seed.sections[" + index + "].semester"
 			);
+			String color = asOptionalString(node.get("color"));
 
 			List<StudentSeed> students = new ArrayList<>();
 			List<Object> studentNodes = asArray(
@@ -408,6 +416,7 @@ public final class DefaultDataProvider {
 				name,
 				yearLevel != null ? yearLevel : 1,
 				semester != null ? semester : 1,
+				color,
 				students
 			);
 		}

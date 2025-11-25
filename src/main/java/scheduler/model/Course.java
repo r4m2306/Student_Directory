@@ -77,6 +77,11 @@ public class Course {
 	}
 
 	public String getColor() {
+		if (color == null || color.isEmpty()) {
+			color = DEFAULTS.getColor() != null
+				? DEFAULTS.getColor()
+				: "#" + String.format("%06X", (int) (Math.random() * 0xFFFFFF));
+		}
 		return color;
 	}
 

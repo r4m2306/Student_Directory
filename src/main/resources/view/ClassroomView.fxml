@@ -90,8 +90,8 @@
           <TableColumn fx:id="roomTypeColumn" prefWidth="100.0" text="Room Type" />
           <TableColumn fx:id="capacityColumn" prefWidth="75.0" text="Capacity" />
           <TableColumn fx:id="buildingColumn" prefWidth="100.0" text="Building" />
-          <TableColumn fx:id="statusColumn" prefWidth="100.0" text="Status" />
-          <TableColumn fx:id="utilizationColumn" prefWidth="100.0" text="Utilization" />
+         <TableColumn fx:id="statusColumn" prefWidth="100.0" text="Status" />
+            <TableColumn fx:id="utilizationColumn" prefWidth="100.0" text="Utilization" />
         </columns>
       </TableView>
    </items>

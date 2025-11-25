@@ -86,7 +86,8 @@
           <TableColumn fx:id="nameColumn" prefWidth="200.0" text="Name" />
           <TableColumn fx:id="yearLevelColumn" prefWidth="100.0" text="Year Level" />
           <TableColumn fx:id="semesterColumn" prefWidth="100.0" text="Semester" />
-          <TableColumn fx:id="studentCountColumn" prefWidth="100.0" text="Students" />
+               <TableColumn fx:id="studentCountColumn" prefWidth="100.0" text="Students" />
+               <TableColumn fx:id="colorColumn" prefWidth="120.0" text="Color" />
         </columns>
       </TableView>
    </items>

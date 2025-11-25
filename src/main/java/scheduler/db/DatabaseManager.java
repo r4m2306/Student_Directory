@@ -117,7 +117,8 @@ public class DatabaseManager {
 			"id INTEGER PRIMARY KEY AUTOINCREMENT," +
 			"name TEXT NOT NULL UNIQUE," +
 			"year_level INTEGER," +
-			"semester INTEGER" +
+			"semester INTEGER," +
+			"color TEXT" +
 			");";
 		stmt.execute(sqlSections);
 
@@ -142,7 +143,8 @@ public class DatabaseManager {
 			"room_type TEXT DEFAULT 'LECTURE'," +
 			"building TEXT," +
 			"status TEXT," +
-			"utilization TEXT" +
+			"utilization TEXT," +
+			"color TEXT" +
 			");";
 		stmt.execute(sqlClassrooms);
 
@@ -519,7 +521,7 @@ public class DatabaseManager {
 		if (sections == null || sections.isEmpty()) return -1;
 
 		String sql =
-			"INSERT INTO sections (name, year_level, semester) VALUES (?, ?, ?)";
+			"INSERT INTO sections (name, year_level, semester, color) VALUES (?, ?, ?, ?)";
 		int firstId = -1;
 
 		try (
@@ -532,6 +534,7 @@ public class DatabaseManager {
 				pstmt.setString(1, section.getName());
 				pstmt.setInt(2, section.getYearLevel());
 				pstmt.setInt(3, section.getSemester());
+				pstmt.setString(4, section.getColor());
 				pstmt.executeUpdate();
 
 				int sectionId = -1;

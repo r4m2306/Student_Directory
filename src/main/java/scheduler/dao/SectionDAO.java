@@ -10,7 +10,7 @@ public class SectionDAO {
 
 	public void insert(Section section) throws SQLException {
 		String sql =
-			"INSERT INTO sections(name, year_level, semester) VALUES(?, ?, ?)";
+			"INSERT INTO sections(name, year_level, semester, color) VALUES(?, ?, ?, ?)";
 
 		try (
 			Connection conn = DatabaseManager.connect();
@@ -19,12 +19,13 @@ public class SectionDAO {
 			pstmt.setString(1, section.getName());
 			pstmt.setInt(2, section.getYearLevel());
 			pstmt.setInt(3, section.getSemester());
+			pstmt.setString(4, section.getColor());
 			pstmt.executeUpdate();
 		}
 	}
 
 	public List<Section> findAll() throws SQLException {
-		String sql = "SELECT id, name, year_level, semester FROM sections";
+		String sql = "SELECT id, name, year_level, semester, color FROM sections";
 		List<Section> list = new ArrayList<>();
 
 		try (
@@ -39,6 +40,7 @@ public class SectionDAO {
 					rs.getInt("year_level"),
 					rs.getInt("semester")
 				);
+				section.setColor(rs.getString("color"));
 				// Populate students
 				section.setStudents(
 					findStudentsBySectionId(conn, section.getId())
@@ -89,7 +91,7 @@ public class SectionDAO {
 
 	public Section findById(int id) throws SQLException {
 		String sql =
-			"SELECT id, name, year_level, semester FROM sections WHERE id = ?";
+			"SELECT id, name, year_level, semester, color FROM sections WHERE id = ?";
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
@@ -103,6 +105,7 @@ public class SectionDAO {
 						rs.getInt("year_level"),
 						rs.getInt("semester")
 					);
+					section.setColor(rs.getString("color"));
 					section.setStudents(
 						findStudentsBySectionId(conn, section.getId())
 					);
@@ -115,7 +118,7 @@ public class SectionDAO {
 
 	public void update(Section section) throws SQLException {
 		String sql =
-			"UPDATE sections SET name = ?, year_level = ?, semester = ? WHERE id = ?";
+			"UPDATE sections SET name = ?, year_level = ?, semester = ?, color = ? WHERE id = ?";
 
 		try (
 			Connection conn = DatabaseManager.connect();
@@ -124,13 +127,14 @@ public class SectionDAO {
 			pstmt.setString(1, section.getName());
 			pstmt.setInt(2, section.getYearLevel());
 			pstmt.setInt(3, section.getSemester());
-			pstmt.setInt(4, section.getId());
+			pstmt.setString(4, section.getColor());
+			pstmt.setInt(5, section.getId());
 			pstmt.executeUpdate();
 		}
 	}
 
 	public Section findByName(String name) throws SQLException {
-		String sql = "SELECT id, name, year_level, semester FROM sections WHERE name = ?";
+		String sql = "SELECT id, name, year_level, semester, color FROM sections WHERE name = ?";
 		try (
 			Connection conn = DatabaseManager.connect();
 			PreparedStatement pstmt = conn.prepareStatement(sql)
@@ -144,6 +148,7 @@ public class SectionDAO {
 						rs.getInt("year_level"),
 						rs.getInt("semester")
 					);
+					section.setColor(rs.getString("color"));
 					section.setStudents(
 						findStudentsBySectionId(conn, section.getId())
 					);

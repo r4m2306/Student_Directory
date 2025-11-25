@@ -11,6 +11,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
+import javafx.scene.control.ColorPicker;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar.ButtonData;
@@ -24,6 +25,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
 import javafx.util.StringConverter;
+import javafx.scene.paint.Color;
 import scheduler.dao.CourseDAO;
 import scheduler.dao.UserDAO;
 import scheduler.model.Course;
@@ -153,9 +155,7 @@ public class CourseController {
 	void addCourse(ActionEvent event) {
 		openCourseDialog(FormMode.ADD, null).ifPresent(data -> {
 			try {
-				String color =
-					"#" + Integer.toHexString((int) (Math.random() * 0xFFFFFF));
-				Course course = new Course(data.name, data.size, color);
+				Course course = new Course(data.name, data.size, data.color);
 				course.setInstructor(data.instructor);
 				courseDAO.insert(course);
 				loadCourses();
@@ -203,6 +203,7 @@ public class CourseController {
 				selected.setName(data.name);
 				selected.setSize(data.size);
 				selected.setInstructor(data.instructor);
+				selected.setColor(data.color);
 				courseDAO.update(selected);
 				loadCourses();
 			} catch (SQLException e) {
@@ -294,6 +295,11 @@ public class CourseController {
 		nameField.setPromptText("Course Name");
 		TextField sizeField = new TextField();
 		sizeField.setPromptText("Size (Students)");
+		ColorPicker colorPicker = new ColorPicker();
+		colorPicker.setMaxWidth(Double.MAX_VALUE);
+		if (existing == null) {
+			colorPicker.setValue(randomColor());
+		}
 
 		ComboBox<User> instructorCombo = new ComboBox<>();
 		instructorCombo.setPromptText("Select Instructor");
@@ -321,6 +327,14 @@ public class CourseController {
 			nameField.setText(existing.getName());
 			sizeField.setText(String.valueOf(existing.getSize()));
 			instructorCombo.getSelectionModel().select(existing.getInstructor());
+			String existingColor = existing.getColor();
+			if (existingColor != null && !existingColor.isEmpty()) {
+				try {
+					colorPicker.setValue(javafx.scene.paint.Color.web(existingColor));
+				} catch (IllegalArgumentException ex) {
+					// ignore invalid stored color
+				}
+			}
 		}
 
 		GridPane grid = new GridPane();
@@ -330,6 +344,7 @@ public class CourseController {
 		grid.addRow(0, new javafx.scene.control.Label("Name"), nameField);
 		grid.addRow(1, new javafx.scene.control.Label("Size"), sizeField);
 		grid.addRow(2, new javafx.scene.control.Label("Instructor"), instructorCombo);
+		grid.addRow(3, new javafx.scene.control.Label("Color"), colorPicker);
 		dialog.getDialogPane().setContent(grid);
 
 		Node submitButton = dialog
@@ -354,7 +369,8 @@ public class CourseController {
 		dialog.setResultConverter(dialogButton -> {
 			if (dialogButton == submitButtonType) {
 				int size = Integer.parseInt(sizeField.getText().trim());
-				return new CourseFormData(nameField.getText().trim(), size, instructorCombo.getValue());
+				String colorHex = toHexColor(colorPicker.getValue());
+				return new CourseFormData(nameField.getText().trim(), size, instructorCombo.getValue(), colorHex);
 			}
 			return null;
 		});
@@ -376,5 +392,24 @@ public class CourseController {
 		EDIT,
 	}
 
-	private record CourseFormData(String name, int size, User instructor) {}
+	private static String toHexColor(javafx.scene.paint.Color color) {
+		if (color == null) {
+			color = randomColor();
+		}
+		int r = (int) Math.round(color.getRed() * 255);
+		int g = (int) Math.round(color.getGreen() * 255);
+		int b = (int) Math.round(color.getBlue() * 255);
+		return String.format("#%02X%02X%02X", r, g, b);
+	}
+
+	private static Color randomColor() {
+		int rgb = (int) (Math.random() * 0xFFFFFF);
+		return Color.rgb(
+			(rgb >> 16) & 0xFF,
+			(rgb >> 8) & 0xFF,
+			rgb & 0xFF
+		);
+	}
+
+	private record CourseFormData(String name, int size, User instructor, String color) {}
 }

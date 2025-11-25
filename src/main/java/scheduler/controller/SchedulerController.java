@@ -12,6 +12,7 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
 import scheduler.dao.ClassroomDAO;
 import scheduler.dao.CourseDAO;
 import scheduler.dao.SectionDAO;
@@ -727,27 +728,48 @@ public class SchedulerController {
 		VBox block = new VBox();
 		block.getStyleClass().add("schedule-block");
 
-		// Apply color
-		String color = schedule.getCourse().getColor();
-		if (color != null && !color.isEmpty()) {
-			block.setStyle(
-				"-fx-background-color: " +
-				color +
-				"; -fx-border-color: derive(" +
-				color +
-				", -20%);"
-			);
+		// Determine colors
+		String sectionColor = schedule.getSection() != null
+			? schedule.getSection().getColor()
+			: null;
+		String courseColor = schedule.getCourse() != null
+			? schedule.getCourse().getColor()
+			: null;
+		String fillColor = sectionColor != null && !sectionColor.isEmpty()
+			? sectionColor
+			: courseColor;
+		String strokeColor = sectionColor != null && !sectionColor.isEmpty()
+			? sectionColor
+			: courseColor;
+
+		StringBuilder style = new StringBuilder();
+		if (fillColor != null && !fillColor.isEmpty()) {
+			style.append("-fx-background-color: ").append(fillColor).append(";");
 		}
+		if (strokeColor != null && !strokeColor.isEmpty()) {
+			style
+				.append(" -fx-border-color: ")
+				.append(strokeColor)
+				.append("; -fx-border-width: 2;");
+		}
+		if (style.length() > 0) {
+			block.setStyle(style.toString());
+		}
+
+		boolean useLightText = shouldUseLightText(fillColor);
+		String textColor = useLightText ? "#FDFDFD" : "#1A1A1A";
 
 		Label nameLabel = new Label(schedule.getCourse().getName());
 		nameLabel.setWrapText(true);
 		nameLabel.getStyleClass().add("schedule-block-title");
+		applyTextColor(nameLabel, textColor);
 		block.getChildren().add(nameLabel);
 
 		// Add Section Name
 		if (schedule.getSection() != null) {
 			Label sectionLabel = new Label(schedule.getSection().getName());
 			sectionLabel.getStyleClass().add("schedule-block-subtitle");
+			applyTextColor(sectionLabel, textColor);
 			block.getChildren().add(sectionLabel);
 		}
 
@@ -757,6 +779,7 @@ public class SchedulerController {
 			formatTime(schedule.getEndTime())
 		);
 		timeLabel.getStyleClass().add("schedule-block-time");
+		applyTextColor(timeLabel, textColor);
 		block.getChildren().add(timeLabel);
 
 		// Optional meta row: instructor hint only (room is clear from column)
@@ -767,6 +790,16 @@ public class SchedulerController {
 			: "Unknown";
 		Label instructorChip = new Label("👤 " + instructorName);
 		instructorChip.getStyleClass().add("schedule-block-chip");
+		String chipBackground = useLightText
+			? "rgba(255,255,255,0.25)"
+			: "rgba(0,0,0,0.12)";
+		instructorChip.setStyle(
+			"-fx-background-color: " +
+			chipBackground +
+			"; -fx-text-fill: " +
+			textColor +
+			";"
+		);
 		metaRow.getChildren().add(instructorChip);
 		block.getChildren().add(metaRow);
 
@@ -1017,5 +1050,50 @@ public class SchedulerController {
 		int h = minutes / 60;
 		int m = minutes % 60;
 		return String.format("%02d:%02d", h, m);
+	}
+
+	private boolean shouldUseLightText(String hexColor) {
+		if (hexColor == null || hexColor.isBlank()) {
+			return false;
+		}
+		try {
+			Color fxColor = Color.web(hexColor);
+			double luminance = relativeLuminance(fxColor);
+			double saturation = fxColor.getSaturation();
+			if (luminance < 0.45) {
+				return true;
+			}
+			if (luminance > 0.75) {
+				return false;
+			}
+			return saturation > 0.6 && luminance < 0.6;
+		} catch (IllegalArgumentException ex) {
+			return false;
+		}
+	}
+
+	private double relativeLuminance(Color color) {
+		double r = linearizeChannel(color.getRed());
+		double g = linearizeChannel(color.getGreen());
+		double b = linearizeChannel(color.getBlue());
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	}
+
+	private double linearizeChannel(double value) {
+		return value <= 0.03928
+			? value / 12.92
+			: Math.pow((value + 0.055) / 1.055, 2.4);
+	}
+
+	private void applyTextColor(Labeled labeled, String hexColor) {
+		if (labeled == null || hexColor == null) {
+			return;
+		}
+		String existing = labeled.getStyle();
+		String style = "-fx-text-fill: " + hexColor + ";";
+		if (existing != null && !existing.isBlank()) {
+			style = existing + " " + style;
+		}
+		labeled.setStyle(style);
 	}
 }

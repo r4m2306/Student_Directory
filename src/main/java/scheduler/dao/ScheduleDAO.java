@@ -40,7 +40,7 @@ public class ScheduleDAO {
 			"u.id as u_id, u.username as u_username, u.display_name as u_display_name, " +
 			"sec.name as sec_name, sec.year_level as sec_year_level, sec.semester as sec_semester, " +
 			"cl.name as cl_name, cl.capacity as cl_capacity, cl.room_type as cl_room_type, " +
-			"cl.building as cl_building, cl.status as cl_status, cl.utilization as cl_utilization " +
+			"cl.building as cl_building, cl.status as cl_status, cl.utilization as cl_utilization, cl.color as cl_color " +
 			"FROM schedules s " +
 			"JOIN courses c ON s.course_id = c.id " +
 			"LEFT JOIN users u ON c.instructor_id = u.id " +
@@ -66,8 +66,7 @@ public class ScheduleDAO {
 				);
 
 				scheduler.model.User instructor = null;
-				int instructorId = rs.getInt("c_instructor_id");
-				if (!rs.wasNull()) {
+				if (rs.getObject("c_instructor_id") != null) {
 					instructor = new scheduler.model.User();
 					instructor.setId(rs.getInt("u_id"));
 					instructor.setUsername(rs.getString("u_username"));

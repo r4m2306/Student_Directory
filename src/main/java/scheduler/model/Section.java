@@ -6,6 +6,7 @@ public class Section {
 	private String name;
 	private int yearLevel;
 	private int semester;
+	private String color;
 	private java.util.List<Student> students = new java.util.ArrayList<>();
 
 	public Section() {}
@@ -55,6 +56,14 @@ public class Section {
 		this.semester = semester;
 	}
 
+	public String getColor() {
+		return color;
+	}
+
+	public void setColor(String color) {
+		this.color = color;
+	}
+
 	public java.util.List<Student> getStudents() {
 		return students;
 	}
@@ -77,6 +86,7 @@ public class Section {
 		map.put("name", name);
 		map.put("yearLevel", yearLevel);
 		map.put("semester", semester);
+		map.put("color", color);
 		return map;
 	}
 
@@ -84,6 +94,11 @@ public class Section {
 		String name = (String) map.get("name");
 		int yearLevel = ((Number) map.get("yearLevel")).intValue();
 		int semester = ((Number) map.get("semester")).intValue();
-		return new Section(name, yearLevel, semester);
+		Section section = new Section(name, yearLevel, semester);
+		Object colorValue = map.get("color");
+		if (colorValue instanceof String) {
+			section.setColor((String) colorValue);
+		}
+		return section;
 	}
 }

@@ -110,7 +110,6 @@ public class Classroom {
 		String building = (String) map.get("building");
 		String status = (String) map.get("status");
 		String utilization = (String) map.get("utilization");
-		
 		return new Classroom(name, capacity, roomType, building, status, utilization);
 	}
 }
