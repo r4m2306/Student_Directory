@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import javafx.geometry.Pos?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
-<?import javafx.scene.control.TextField?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
@@ -23,18 +27,38 @@
                   <Font size="24.0" />
                </font>
             </Label>
-            <HBox spacing="10.0">
+            <HBox alignment="CENTER_LEFT" spacing="16.0" styleClass="toolbar-container">
                <children>
-                  <TextField fx:id="nameField" promptText="Room Name" />
-                  <TextField fx:id="roomTypeField" promptText="Room Type" />
-                  <TextField fx:id="capacityField" promptText="Capacity" />
-                  <TextField fx:id="buildingField" promptText="Building" />
-                  <TextField fx:id="statusField" promptText="Status" />
-                  <TextField fx:id="utilizationField" promptText="Utilization" />
-                  <Button mnemonicParsing="false" onAction="#addClassroom" text="Add" styleClass="btn-primary" />
-                  <Button mnemonicParsing="false" onAction="#updateClassroom" text="Update" />
-                  <Button mnemonicParsing="false" onAction="#clearFields" text="Clear" />
-                  <Button mnemonicParsing="false" onAction="#deleteClassroom" text="Delete Selected" />
+                  <Button fx:id="addButton" contentDisplay="GRAPHIC_ONLY" mnemonicParsing="false" onAction="#addClassroom" styleClass="toolbar-button">
+                     <graphic>
+                        <VBox alignment="CENTER" spacing="6.0">
+                           <children>
+                              <Region prefHeight="56.0" prefWidth="56.0" styleClass="toolbar-icon" />
+                              <Label styleClass="toolbar-label" text="Add" />
+                           </children>
+                        </VBox>
+                     </graphic>
+                  </Button>
+                  <Button fx:id="updateButton" contentDisplay="GRAPHIC_ONLY" mnemonicParsing="false" onAction="#updateClassroom" styleClass="toolbar-button">
+                     <graphic>
+                        <VBox alignment="CENTER" spacing="6.0">
+                           <children>
+                              <Region prefHeight="56.0" prefWidth="56.0" styleClass="toolbar-icon" />
+                              <Label styleClass="toolbar-label" text="Edit" />
+                           </children>
+                        </VBox>
+                     </graphic>
+                  </Button>
+                  <Button fx:id="deleteButton" contentDisplay="GRAPHIC_ONLY" mnemonicParsing="false" onAction="#deleteClassroom" styleClass="toolbar-button">
+                     <graphic>
+                        <VBox alignment="CENTER" spacing="6.0">
+                           <children>
+                              <Region prefHeight="56.0" prefWidth="56.0" styleClass="toolbar-icon" />
+                              <Label styleClass="toolbar-label" text="Delete" />
+                           </children>
+                        </VBox>
+                     </graphic>
+                  </Button>
                </children>
             </HBox>
          </children>

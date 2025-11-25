@@ -140,3 +140,54 @@
 	-fx-font-size: 16px;
 	-fx-font-weight: bold;
 }
+
+.toolbar-container {
+	-fx-padding: 8 0 8 0;
+	-fx-spacing: 24;
+}
+
+.toolbar-button {
+	-fx-background-color: transparent;
+	-fx-border-color: transparent;
+	-fx-cursor: hand;
+	-fx-font-size: 16px;
+	-fx-font-weight: bold;
+	-fx-padding: 20;
+}
+
+.toolbar-button:hover {
+	-fx-background-color: #e0e0e0;
+	-fx-background-radius: 8;
+}
+
+.toolbar-button:disabled {
+	-fx-opacity: 0.4;
+	-fx-cursor: default;
+}
+
+.toolbar-icon {
+	-fx-pref-width: 56;
+	-fx-pref-height: 56;
+	-fx-max-width: 56;
+	-fx-max-height: 56;
+	-fx-background-color: #edf2ff;
+	-fx-background-radius: 12;
+	-fx-border-color: #cfd8ff;
+	-fx-border-radius: 12;
+	background-repeat: no-repeat;
+	-fx-background-repeat: no-repeat;
+	background-position: center;
+	-fx-background-position: center;
+	background-size: 32px;
+	-fx-background-size: 32px;
+}
+
+/* Icon-specific classes point to resources beneath src/main/resources.
+   Reference them via classpath-relative URLs (prefix with /images/...). */
+.toolbar-label {
+	font-size: 12px;
+	font-weight: bold;
+	-fx-text-fill: #1f2933;
+	-fx-font-size: 12px;
+	-fx-font-weight: bold;
+}

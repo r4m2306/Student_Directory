@@ -1,26 +1,32 @@
 package scheduler.controller;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar.ButtonData;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.GridPane;
 import scheduler.dao.CourseDAO;
 import scheduler.model.Course;
+import scheduler.util.DialogUtils;
 
 public class CourseController {
-
-	@FXML
-	private TextField nameField;
-
-	@FXML
-	private TextField sizeField;
 
 	@FXML
 	private TableView<Course> courseTable;
@@ -34,27 +40,45 @@ public class CourseController {
 	@FXML
 	private TableColumn<Course, Integer> sizeColumn;
 
+	@FXML
+	private Button addButton;
+
+	@FXML
+	private Button updateButton;
+
+	@FXML
+	private Button deleteButton;
+
 	private final CourseDAO courseDAO = new CourseDAO();
 	private final ObservableList<Course> courseList =
 		FXCollections.observableArrayList();
 
 	@FXML
 	public void initialize() {
+		// Set icons using the lightweight SVG loader
+		scheduler.util.IconUtils.setButtonIcon(addButton, "add", "Add");
+		scheduler.util.IconUtils.setButtonIcon(updateButton, "edit", "Edit");
+		scheduler.util.IconUtils.setButtonIcon(
+			deleteButton,
+			"delete",
+			"Delete"
+		);
+
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
 		sizeColumn.setCellValueFactory(new PropertyValueFactory<>("size"));
 
 		courseTable.setItems(courseList);
-
 		courseTable
 			.getSelectionModel()
-			.selectedItemProperty()
-			.addListener((obs, oldSelection, newSelection) -> {
-				if (newSelection != null) {
-					nameField.setText(newSelection.getName());
-					sizeField.setText(String.valueOf(newSelection.getSize()));
-				}
-			});
+			.setSelectionMode(SelectionMode.MULTIPLE);
+		courseTable
+			.getSelectionModel()
+			.getSelectedItems()
+			.addListener(
+				(ListChangeListener<Course>) change -> updateToolbarState()
+			);
+		updateToolbarState();
 
 		loadCourses();
 	}
@@ -63,6 +87,8 @@ public class CourseController {
 		try {
 			List<Course> list = courseDAO.findAll();
 			courseList.setAll(list);
+			courseTable.getSelectionModel().clearSelection();
+			updateToolbarState();
 		} catch (SQLException e) {
 			showAlert("Error loading courses", e.getMessage());
 		}
@@ -70,49 +96,43 @@ public class CourseController {
 
 	@FXML
 	void addCourse(ActionEvent event) {
-		String name = nameField.getText();
-		String sizeStr = sizeField.getText();
-
-		if (name.isEmpty() || sizeStr.isEmpty()) {
-			showAlert("Validation Error", "Please fill in all fields.");
-			return;
-		}
-
-		try {
-			int size = Integer.parseInt(sizeStr);
-			// Default color, no instructor, no room requirement for now
-			String color =
-				"#" + Integer.toHexString((int) (Math.random() * 0xFFFFFF));
-			Course course = new Course(name, size, color);
-			courseDAO.insert(course);
-			nameField.clear();
-			sizeField.clear();
-			loadCourses();
-		} catch (NumberFormatException e) {
-			showAlert("Validation Error", "Size must be a number.");
-		} catch (SQLException e) {
-			showAlert(
-				"Database Error",
-				"Could not add course: " + e.getMessage()
-			);
-		}
-	}
-
-	@FXML
-	void deleteCourse(ActionEvent event) {
-		Course selected = courseTable.getSelectionModel().getSelectedItem();
-		if (selected != null) {
+		openCourseDialog(FormMode.ADD, null).ifPresent(data -> {
 			try {
-				courseDAO.delete(selected.getId());
+				String color =
+					"#" + Integer.toHexString((int) (Math.random() * 0xFFFFFF));
+				Course course = new Course(data.name, data.size, color);
+				courseDAO.insert(course);
 				loadCourses();
 			} catch (SQLException e) {
 				showAlert(
 					"Database Error",
-					"Could not delete course: " + e.getMessage()
+					"Could not add course: " + e.getMessage()
 				);
 			}
-		} else {
-			showAlert("Selection Error", "Please select a course to delete.");
+		});
+	}
+
+	@FXML
+	void deleteCourse(ActionEvent event) {
+		List<Course> selected = new ArrayList<>(
+			courseTable.getSelectionModel().getSelectedItems()
+		);
+		if (selected.isEmpty()) {
+			return;
+		}
+		if (!DialogUtils.confirmBulkDelete("course", selected.size())) {
+			return;
+		}
+		try {
+			for (Course course : selected) {
+				courseDAO.delete(course.getId());
+			}
+			loadCourses();
+		} catch (SQLException e) {
+			showAlert(
+				"Database Error",
+				"Could not delete course: " + e.getMessage()
+			);
 		}
 	}
 
@@ -120,40 +140,21 @@ public class CourseController {
 	void updateCourse(ActionEvent event) {
 		Course selected = courseTable.getSelectionModel().getSelectedItem();
 		if (selected == null) {
-			showAlert("Selection Error", "Please select a course to update.");
 			return;
 		}
-
-		String name = nameField.getText();
-		String sizeStr = sizeField.getText();
-
-		if (name.isEmpty() || sizeStr.isEmpty()) {
-			showAlert("Validation Error", "Please fill in all fields.");
-			return;
-		}
-
-		try {
-			int size = Integer.parseInt(sizeStr);
-			selected.setName(name);
-			selected.setSize(size);
-			courseDAO.update(selected);
-			clearFields(null);
-			loadCourses();
-		} catch (NumberFormatException e) {
-			showAlert("Validation Error", "Size must be a number.");
-		} catch (SQLException e) {
-			showAlert(
-				"Database Error",
-				"Could not update course: " + e.getMessage()
-			);
-		}
-	}
-
-	@FXML
-	void clearFields(ActionEvent event) {
-		nameField.clear();
-		sizeField.clear();
-		courseTable.getSelectionModel().clearSelection();
+		openCourseDialog(FormMode.EDIT, selected).ifPresent(data -> {
+			try {
+				selected.setName(data.name);
+				selected.setSize(data.size);
+				courseDAO.update(selected);
+				loadCourses();
+			} catch (SQLException e) {
+				showAlert(
+					"Database Error",
+					"Could not update course: " + e.getMessage()
+				);
+			}
+		});
 	}
 
 	private void showAlert(String title, String content) {
@@ -163,4 +164,97 @@ public class CourseController {
 		alert.setContentText(content);
 		alert.showAndWait();
 	}
+
+	private void updateToolbarState() {
+		int count = courseTable.getSelectionModel().getSelectedItems().size();
+		if (updateButton != null) {
+			updateButton.setDisable(count != 1);
+		}
+		if (deleteButton != null) {
+			deleteButton.setDisable(count == 0);
+		}
+	}
+
+	private Optional<CourseFormData> openCourseDialog(
+		FormMode mode,
+		Course existing
+	) {
+		Dialog<CourseFormData> dialog = new Dialog<>();
+		dialog.setTitle(mode == FormMode.ADD ? "Add Course" : "Edit Course");
+		dialog.setHeaderText(null);
+		if (courseTable.getScene() != null) {
+			dialog.initOwner(courseTable.getScene().getWindow());
+		}
+		ButtonType submitButtonType = new ButtonType(
+			mode == FormMode.ADD ? "Add" : "Update",
+			ButtonData.OK_DONE
+		);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(submitButtonType, ButtonType.CANCEL);
+
+		TextField nameField = new TextField();
+		nameField.setPromptText("Course Name");
+		TextField sizeField = new TextField();
+		sizeField.setPromptText("Size (Students)");
+
+		if (existing != null) {
+			nameField.setText(existing.getName());
+			sizeField.setText(String.valueOf(existing.getSize()));
+		}
+
+		GridPane grid = new GridPane();
+		grid.setHgap(12);
+		grid.setVgap(12);
+		grid.setPadding(new Insets(10, 10, 10, 10));
+		grid.addRow(0, new javafx.scene.control.Label("Name"), nameField);
+		grid.addRow(1, new javafx.scene.control.Label("Size"), sizeField);
+		dialog.getDialogPane().setContent(grid);
+
+		Node submitButton = dialog
+			.getDialogPane()
+			.lookupButton(submitButtonType);
+		submitButton
+			.disableProperty()
+			.bind(
+				nameField
+					.textProperty()
+					.isEmpty()
+					.or(sizeField.textProperty().isEmpty())
+			);
+
+		submitButton.addEventFilter(ActionEvent.ACTION, evt -> {
+			if (!isInteger(sizeField.getText())) {
+				showAlert("Validation Error", "Size must be a number.");
+				evt.consume();
+			}
+		});
+
+		dialog.setResultConverter(dialogButton -> {
+			if (dialogButton == submitButtonType) {
+				int size = Integer.parseInt(sizeField.getText().trim());
+				return new CourseFormData(nameField.getText().trim(), size);
+			}
+			return null;
+		});
+
+		return dialog.showAndWait();
+	}
+
+	private boolean isInteger(String value) {
+		try {
+			Integer.parseInt(value.trim());
+			return true;
+		} catch (NumberFormatException ex) {
+			return false;
+		}
+	}
+
+	private enum FormMode {
+		ADD,
+		EDIT,
+	}
+
+	private record CourseFormData(String name, int size) {}
 }

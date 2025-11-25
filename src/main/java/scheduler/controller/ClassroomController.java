@@ -1,38 +1,32 @@
 package scheduler.controller;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar.ButtonData;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.GridPane;
 import scheduler.dao.ClassroomDAO;
 import scheduler.model.Classroom;
+import scheduler.util.DialogUtils;
 
 public class ClassroomController {
-
-	@FXML
-	private TextField nameField;
-
-	@FXML
-	private TextField roomTypeField;
-
-	@FXML
-	private TextField capacityField;
-
-	@FXML
-	private TextField buildingField;
-
-	@FXML
-	private TextField statusField;
-
-	@FXML
-	private TextField utilizationField;
 
 	@FXML
 	private TableView<Classroom> classroomTable;
@@ -58,12 +52,30 @@ public class ClassroomController {
 	@FXML
 	private TableColumn<Classroom, String> utilizationColumn;
 
+	@FXML
+	private Button addButton;
+
+	@FXML
+	private Button updateButton;
+
+	@FXML
+	private Button deleteButton;
+
 	private final ClassroomDAO classroomDAO = new ClassroomDAO();
 	private final ObservableList<Classroom> classroomList =
 		FXCollections.observableArrayList();
 
 	@FXML
 	public void initialize() {
+		// Set icons using the lightweight SVG loader
+		scheduler.util.IconUtils.setButtonIcon(addButton, "add", "Add");
+		scheduler.util.IconUtils.setButtonIcon(updateButton, "edit", "Edit");
+		scheduler.util.IconUtils.setButtonIcon(
+			deleteButton,
+			"delete",
+			"Delete"
+		);
+
 		idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
 		nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
 		roomTypeColumn.setCellValueFactory(
@@ -81,22 +93,16 @@ public class ClassroomController {
 		);
 
 		classroomTable.setItems(classroomList);
-
 		classroomTable
 			.getSelectionModel()
-			.selectedItemProperty()
-			.addListener((obs, oldSelection, newSelection) -> {
-				if (newSelection != null) {
-					nameField.setText(newSelection.getName());
-					roomTypeField.setText(newSelection.getRoomType());
-					capacityField.setText(
-						String.valueOf(newSelection.getCapacity())
-					);
-					buildingField.setText(newSelection.getBuilding());
-					statusField.setText(newSelection.getStatus());
-					utilizationField.setText(newSelection.getUtilization());
-				}
-			});
+			.setSelectionMode(SelectionMode.MULTIPLE);
+		classroomTable
+			.getSelectionModel()
+			.getSelectedItems()
+			.addListener(
+				(ListChangeListener<Classroom>) change -> updateToolbarState()
+			);
+		updateToolbarState();
 
 		loadClassrooms();
 	}
@@ -105,6 +111,8 @@ public class ClassroomController {
 		try {
 			List<Classroom> list = classroomDAO.findAll();
 			classroomList.setAll(list);
+			classroomTable.getSelectionModel().clearSelection();
+			updateToolbarState();
 		} catch (SQLException e) {
 			showAlert("Error loading classrooms", e.getMessage());
 		}
@@ -112,53 +120,47 @@ public class ClassroomController {
 
 	@FXML
 	void addClassroom(ActionEvent event) {
-		String name = nameField.getText();
-		String roomType = roomTypeField.getText();
-		String capacityStr = capacityField.getText();
-		String building = buildingField.getText();
-		String status = statusField.getText();
-		String utilization = utilizationField.getText();
-
-		if (name.isEmpty() || roomType.isEmpty() || capacityStr.isEmpty()) {
-			showAlert("Validation Error", "Please fill in all fields.");
-			return;
-		}
-
-		try {
-			int capacity = Integer.parseInt(capacityStr);
-			Classroom classroom = new Classroom(name, capacity, roomType, building, status, utilization);
-			classroomDAO.insert(classroom);
-			clearFields(null);
-			loadClassrooms();
-		} catch (NumberFormatException e) {
-			showAlert("Validation Error", "Capacity must be a number.");
-		} catch (SQLException e) {
-			showAlert(
-				"Database Error",
-				"Could not add classroom: " + e.getMessage()
-			);
-		}
-	}
-
-	@FXML
-	void deleteClassroom(ActionEvent event) {
-		Classroom selected = classroomTable
-			.getSelectionModel()
-			.getSelectedItem();
-		if (selected != null) {
+		openClassroomDialog(FormMode.ADD, null).ifPresent(data -> {
 			try {
-				classroomDAO.delete(selected.getId());
+				Classroom classroom = new Classroom(
+					data.name,
+					data.capacity,
+					data.roomType,
+					data.building,
+					data.status,
+					data.utilization
+				);
+				classroomDAO.insert(classroom);
 				loadClassrooms();
 			} catch (SQLException e) {
 				showAlert(
 					"Database Error",
-					"Could not delete classroom: " + e.getMessage()
+					"Could not add classroom: " + e.getMessage()
 				);
 			}
-		} else {
+		});
+	}
+
+	@FXML
+	void deleteClassroom(ActionEvent event) {
+		List<Classroom> selected = new ArrayList<>(
+			classroomTable.getSelectionModel().getSelectedItems()
+		);
+		if (selected.isEmpty()) {
+			return;
+		}
+		if (!DialogUtils.confirmBulkDelete("classroom", selected.size())) {
+			return;
+		}
+		try {
+			for (Classroom classroom : selected) {
+				classroomDAO.delete(classroom.getId());
+			}
+			loadClassrooms();
+		} catch (SQLException e) {
 			showAlert(
-				"Selection Error",
-				"Please select a classroom to delete."
+				"Database Error",
+				"Could not delete classroom: " + e.getMessage()
 			);
 		}
 	}
@@ -169,55 +171,25 @@ public class ClassroomController {
 			.getSelectionModel()
 			.getSelectedItem();
 		if (selected == null) {
-			showAlert(
-				"Selection Error",
-				"Please select a classroom to update."
-			);
 			return;
 		}
-
-		String name = nameField.getText();
-		String roomType = roomTypeField.getText();
-		String capacityStr = capacityField.getText();
-		String building = buildingField.getText();
-		String status = statusField.getText();
-		String utilization = utilizationField.getText();
-
-		if (name.isEmpty() || roomType.isEmpty() || capacityStr.isEmpty()) {
-			showAlert("Validation Error", "Please fill in all fields.");
-			return;
-		}
-
-		try {
-			int capacity = Integer.parseInt(capacityStr);
-			selected.setName(name);
-			selected.setRoomType(roomType);
-			selected.setCapacity(capacity);
-			selected.setBuilding(building);
-			selected.setStatus(status);
-			selected.setUtilization(utilization);
-			classroomDAO.update(selected);
-			clearFields(null);
-			loadClassrooms();
-		} catch (NumberFormatException e) {
-			showAlert("Validation Error", "Capacity must be a number.");
-		} catch (SQLException e) {
-			showAlert(
-				"Database Error",
-				"Could not update classroom: " + e.getMessage()
-			);
-		}
-	}
-
-	@FXML
-	void clearFields(ActionEvent event) {
-		nameField.clear();
-		roomTypeField.clear();
-		capacityField.clear();
-		buildingField.clear();
-		statusField.clear();
-		utilizationField.clear();
-		classroomTable.getSelectionModel().clearSelection();
+		openClassroomDialog(FormMode.EDIT, selected).ifPresent(data -> {
+			try {
+				selected.setName(data.name);
+				selected.setRoomType(data.roomType);
+				selected.setCapacity(data.capacity);
+				selected.setBuilding(data.building);
+				selected.setStatus(data.status);
+				selected.setUtilization(data.utilization);
+				classroomDAO.update(selected);
+				loadClassrooms();
+			} catch (SQLException e) {
+				showAlert(
+					"Database Error",
+					"Could not update classroom: " + e.getMessage()
+				);
+			}
+		});
 	}
 
 	private void showAlert(String title, String content) {
@@ -227,4 +199,149 @@ public class ClassroomController {
 		alert.setContentText(content);
 		alert.showAndWait();
 	}
+
+	private void updateToolbarState() {
+		int count = classroomTable
+			.getSelectionModel()
+			.getSelectedItems()
+			.size();
+		if (updateButton != null) {
+			updateButton.setDisable(count != 1);
+		}
+		if (deleteButton != null) {
+			deleteButton.setDisable(count == 0);
+		}
+	}
+
+	private Optional<ClassroomFormData> openClassroomDialog(
+		FormMode mode,
+		Classroom existing
+	) {
+		Dialog<ClassroomFormData> dialog = new Dialog<>();
+		dialog.setTitle(
+			mode == FormMode.ADD ? "Add Classroom" : "Edit Classroom"
+		);
+		dialog.setHeaderText(null);
+		if (classroomTable.getScene() != null) {
+			dialog.initOwner(classroomTable.getScene().getWindow());
+		}
+		ButtonType submitButtonType = new ButtonType(
+			mode == FormMode.ADD ? "Add" : "Update",
+			ButtonData.OK_DONE
+		);
+		dialog
+			.getDialogPane()
+			.getButtonTypes()
+			.addAll(submitButtonType, ButtonType.CANCEL);
+
+		TextField nameField = new TextField();
+		nameField.setPromptText("Room Name");
+		TextField roomTypeField = new TextField();
+		roomTypeField.setPromptText("Room Type");
+		TextField capacityField = new TextField();
+		capacityField.setPromptText("Capacity");
+		TextField buildingField = new TextField();
+		buildingField.setPromptText("Building");
+		TextField statusField = new TextField();
+		statusField.setPromptText("Status");
+		TextField utilizationField = new TextField();
+		utilizationField.setPromptText("Utilization");
+
+		if (existing != null) {
+			nameField.setText(existing.getName());
+			roomTypeField.setText(existing.getRoomType());
+			capacityField.setText(String.valueOf(existing.getCapacity()));
+			buildingField.setText(existing.getBuilding());
+			statusField.setText(existing.getStatus());
+			utilizationField.setText(existing.getUtilization());
+		}
+
+		GridPane grid = new GridPane();
+		grid.setHgap(12);
+		grid.setVgap(12);
+		grid.setPadding(new Insets(10, 10, 10, 10));
+		grid.addRow(0, new javafx.scene.control.Label("Name"), nameField);
+		grid.addRow(
+			1,
+			new javafx.scene.control.Label("Room Type"),
+			roomTypeField
+		);
+		grid.addRow(
+			2,
+			new javafx.scene.control.Label("Capacity"),
+			capacityField
+		);
+		grid.addRow(
+			3,
+			new javafx.scene.control.Label("Building"),
+			buildingField
+		);
+		grid.addRow(4, new javafx.scene.control.Label("Status"), statusField);
+		grid.addRow(
+			5,
+			new javafx.scene.control.Label("Utilization"),
+			utilizationField
+		);
+		dialog.getDialogPane().setContent(grid);
+
+		Node submitButton = dialog
+			.getDialogPane()
+			.lookupButton(submitButtonType);
+		submitButton
+			.disableProperty()
+			.bind(
+				nameField
+					.textProperty()
+					.isEmpty()
+					.or(roomTypeField.textProperty().isEmpty())
+					.or(capacityField.textProperty().isEmpty())
+			);
+
+		submitButton.addEventFilter(ActionEvent.ACTION, evt -> {
+			if (!isInteger(capacityField.getText())) {
+				showAlert("Validation Error", "Capacity must be a number.");
+				evt.consume();
+			}
+		});
+
+		dialog.setResultConverter(dialogButton -> {
+			if (dialogButton == submitButtonType) {
+				int capacity = Integer.parseInt(capacityField.getText().trim());
+				return new ClassroomFormData(
+					nameField.getText().trim(),
+					roomTypeField.getText().trim(),
+					capacity,
+					buildingField.getText().trim(),
+					statusField.getText().trim(),
+					utilizationField.getText().trim()
+				);
+			}
+			return null;
+		});
+
+		return dialog.showAndWait();
+	}
+
+	private boolean isInteger(String value) {
+		try {
+			Integer.parseInt(value.trim());
+			return true;
+		} catch (NumberFormatException ex) {
+			return false;
+		}
+	}
+
+	private enum FormMode {
+		ADD,
+		EDIT,
+	}
+
+	private record ClassroomFormData(
+		String name,
+		String roomType,
+		int capacity,
+		String building,
+		String status,
+		String utilization
+	) {}
 }

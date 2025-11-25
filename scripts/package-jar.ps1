@@ -1,9 +1,9 @@
 param()
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot = (Resolve-Path (Join-Path $scriptDir "..")).Path
+. (Join-Path $scriptDir "env.ps1")
+
 $buildDir = Join-Path $repoRoot "build"
-$outDir = Join-Path $repoRoot "out"
 $compileScript = Join-Path $scriptDir "compile-scheduler.ps1"
 
 if (Test-Path $buildDir) {
@@ -95,27 +95,26 @@ $manifestPath = Join-Path $buildDir "MANIFEST.MF"
 $libDir = Join-Path $buildDir "lib"
 New-Item -ItemType Directory -Path $libDir | Out-Null
 
-$dependencyRoots = @(
-	(Join-Path $repoRoot "lib"),
-	(Join-Path $repoRoot "src/main/java/lib")
-)
-
-foreach ($root in $dependencyRoots) {
-	if (-not (Test-Path $root)) {
-		continue
-	}
-	Get-ChildItem -Path $root | ForEach-Object {
-		Copy-Item -Path $_.FullName -Destination $libDir -Recurse -Force
-	}
+# Copy all dependencies to build/lib
+# We use $srcLibDir from env.ps1
+if (Test-Path $srcLibDir) {
+    Get-ChildItem -Path $srcLibDir | ForEach-Object {
+        Copy-Item -Path $_.FullName -Destination $libDir -Recurse -Force
+    }
 }
 
-$jarFiles = Get-ChildItem -Path $libDir -Filter *.jar -Recurse | ForEach-Object {
+# Calculate Class-Path for Manifest (excluding JavaFX if we want to keep it separate, but here we copy everything)
+# However, for the manifest, we only want the non-JavaFX jars if we are running with module-path for JavaFX.
+# The run-gui.bat below uses module-path for JavaFX.
+# So we should include all other jars in Class-Path.
+
+$jarFiles = Get-ChildItem -Path $libDir -Filter *.jar -Recurse | Where-Object { $_.FullName -notlike "*javafx*" } | ForEach-Object {
 	Get-RelativePathSafe -BasePath $buildDir -TargetPath $_.FullName
 }
 
 $manifestLines = @(
 	"Manifest-Version: 1.0",
-	"Main-Class: scheduler.App.App"
+	"Main-Class: scheduler.app.App"
 )
 if ($jarFiles.Count -gt 0) {
 	$manifestLines += "Class-Path: " + ($jarFiles -join " ")
@@ -131,6 +130,7 @@ Remove-Item -Path $manifestPath -Force
 
 Write-Host "Packaged application to $jarPath"
 
+# Create a robust run script that finds JavaFX in the lib folder
 $runBatPath = Join-Path $buildDir "run-gui.bat"
 $runBatContent = @"
 @echo off
@@ -138,6 +138,17 @@ setlocal
 set "SCRIPT_DIR=%~dp0"
 set "JAVA_EXE=%JAVA_HOME%\bin\java.exe"
 if not exist "%JAVA_EXE%" set "JAVA_EXE=java"
-"%JAVA_EXE%" --module-path "%SCRIPT_DIR%lib\javafx" --add-modules javafx.controls,javafx.fxml --enable-native-access=ALL-UNNAMED -Djava.library.path="%SCRIPT_DIR%lib\javafx\bin" -Dprism.order=sw -jar "%SCRIPT_DIR%Scheduler-all.jar" %*
+
+REM Find JavaFX lib directory inside the build lib folder
+if exist "%SCRIPT_DIR%lib\javafx\lib" (
+    set "JAVAFX_LIB=%SCRIPT_DIR%lib\javafx\lib"
+    set "JAVAFX_BIN=%SCRIPT_DIR%lib\javafx\bin"
+) else (
+    REM Fallback if structure is flat or different
+    set "JAVAFX_LIB=%SCRIPT_DIR%lib\javafx"
+    set "JAVAFX_BIN=%SCRIPT_DIR%lib\javafx\bin"
+)
+
+"%JAVA_EXE%" --module-path "%JAVAFX_LIB%" --add-modules javafx.controls,javafx.fxml --enable-native-access=ALL-UNNAMED -Djava.library.path="%JAVAFX_BIN%" -Dprism.order=sw -jar "%SCRIPT_DIR%Scheduler-all.jar" %*
 "@
 Set-Content -Path $runBatPath -Value $runBatContent -Encoding ASCII
