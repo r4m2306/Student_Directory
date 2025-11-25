@@ -91,6 +91,54 @@ public class MainController {
 	private void configureNavPermissions() {
 		SessionManager session = SessionManager.getInstance();
 
+		// Dashboard
+		dashboardButton.setVisible(
+			session.hasPermission(Permissions.DASHBOARD_VIEW)
+		);
+		dashboardButton.setManaged(
+			session.hasPermission(Permissions.DASHBOARD_VIEW)
+		);
+
+		// Scheduling
+		schedulingButton.setVisible(
+			session.hasPermission(Permissions.SCHEDULE_VIEW)
+		);
+		schedulingButton.setManaged(
+			session.hasPermission(Permissions.SCHEDULE_VIEW)
+		);
+
+		// Classrooms
+		classroomsButton.setVisible(
+			session.hasPermission(Permissions.CLASSROOM_VIEW)
+		);
+		classroomsButton.setManaged(
+			session.hasPermission(Permissions.CLASSROOM_VIEW)
+		);
+
+		// Courses
+		coursesButton.setVisible(
+			session.hasPermission(Permissions.COURSE_VIEW)
+		);
+		coursesButton.setManaged(
+			session.hasPermission(Permissions.COURSE_VIEW)
+		);
+
+		// Sections
+		sectionsButton.setVisible(
+			session.hasPermission(Permissions.SECTION_VIEW)
+		);
+		sectionsButton.setManaged(
+			session.hasPermission(Permissions.SECTION_VIEW)
+		);
+
+		// Students
+		studentsButton.setVisible(
+			session.hasPermission(Permissions.STUDENT_VIEW)
+		);
+		studentsButton.setManaged(
+			session.hasPermission(Permissions.STUDENT_VIEW)
+		);
+
 		// Users and Roles buttons require specific permissions
 		usersButton.setVisible(session.hasPermission(Permissions.USER_VIEW));
 		usersButton.setManaged(session.hasPermission(Permissions.USER_VIEW));

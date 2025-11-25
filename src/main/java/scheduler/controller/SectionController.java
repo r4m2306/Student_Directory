@@ -24,6 +24,8 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
 import scheduler.dao.SectionDAO;
 import scheduler.model.Section;
+import scheduler.service.Permissions;
+import scheduler.service.SessionManager;
 import scheduler.util.DialogUtils;
 
 public class SectionController {
@@ -80,9 +82,29 @@ public class SectionController {
 			.addListener(
 				(ListChangeListener<Section>) change -> updateToolbarState()
 			);
+
+		configurePermissions();
 		updateToolbarState();
 
 		loadSections();
+	}
+
+	private void configurePermissions() {
+		SessionManager session = SessionManager.getInstance();
+		addButton.setVisible(session.hasPermission(Permissions.SECTION_ADD));
+		addButton.setManaged(session.hasPermission(Permissions.SECTION_ADD));
+		updateButton.setVisible(
+			session.hasPermission(Permissions.SECTION_EDIT)
+		);
+		updateButton.setManaged(
+			session.hasPermission(Permissions.SECTION_EDIT)
+		);
+		deleteButton.setVisible(
+			session.hasPermission(Permissions.SECTION_DELETE)
+		);
+		deleteButton.setManaged(
+			session.hasPermission(Permissions.SECTION_DELETE)
+		);
 	}
 
 	private void loadSections() {

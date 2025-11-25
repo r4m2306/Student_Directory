@@ -24,6 +24,8 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
 import scheduler.dao.StudentDAO;
 import scheduler.model.Student;
+import scheduler.service.Permissions;
+import scheduler.service.SessionManager;
 import scheduler.util.DialogUtils;
 
 public class StudentController {
@@ -92,9 +94,29 @@ public class StudentController {
 			.addListener(
 				(ListChangeListener<Student>) change -> updateToolbarState()
 			);
+
+		configurePermissions();
 		updateToolbarState();
 
 		loadStudents();
+	}
+
+	private void configurePermissions() {
+		SessionManager session = SessionManager.getInstance();
+		addButton.setVisible(session.hasPermission(Permissions.STUDENT_ADD));
+		addButton.setManaged(session.hasPermission(Permissions.STUDENT_ADD));
+		updateButton.setVisible(
+			session.hasPermission(Permissions.STUDENT_EDIT)
+		);
+		updateButton.setManaged(
+			session.hasPermission(Permissions.STUDENT_EDIT)
+		);
+		deleteButton.setVisible(
+			session.hasPermission(Permissions.STUDENT_DELETE)
+		);
+		deleteButton.setManaged(
+			session.hasPermission(Permissions.STUDENT_DELETE)
+		);
 	}
 
 	private void loadStudents() {

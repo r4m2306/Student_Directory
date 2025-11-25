@@ -19,7 +19,9 @@ import scheduler.model.Classroom;
 import scheduler.model.Course;
 import scheduler.model.Schedule;
 import scheduler.model.Section;
+import scheduler.service.Permissions;
 import scheduler.service.ScheduleService;
+import scheduler.service.SessionManager;
 import scheduler.service.ValidationResult;
 
 public class SchedulerController {
@@ -150,6 +152,12 @@ public class SchedulerController {
 							}
 
 							setOnDragDetected(event -> {
+								if (
+									!SessionManager.getInstance()
+										.hasPermission(Permissions.SCHEDULE_ADD)
+								) {
+									return;
+								}
 								Dragboard db = startDragAndDrop(
 									TransferMode.COPY
 								);
@@ -328,6 +336,12 @@ public class SchedulerController {
 					contextMenu.getItems().add(pasteItem);
 
 					cell.setOnContextMenuRequested(e -> {
+						if (
+							!SessionManager.getInstance()
+								.hasPermission(Permissions.SCHEDULE_ADD)
+						) {
+							return;
+						}
 						pasteItem.setDisable(clipboard == null);
 						contextMenu.show(cell, e.getScreenX(), e.getScreenY());
 					});
@@ -414,6 +428,12 @@ public class SchedulerController {
 				}
 
 				if (dragString.startsWith("MOVE:")) {
+					if (
+						!SessionManager.getInstance()
+							.hasPermission(Permissions.SCHEDULE_EDIT)
+					) {
+						return;
+					}
 					String[] parts = dragString.split(":");
 					excludeScheduleId = Integer.parseInt(parts[1]);
 					courseId = Integer.parseInt(parts[2]);
@@ -424,6 +444,12 @@ public class SchedulerController {
 						duration = Integer.parseInt(parts[4]);
 					}
 				} else {
+					if (
+						!SessionManager.getInstance()
+							.hasPermission(Permissions.SCHEDULE_ADD)
+					) {
+						return;
+					}
 					courseId = Integer.parseInt(dragString);
 					if (sectionId == -1) return;
 				}
@@ -734,6 +760,12 @@ public class SchedulerController {
 
 		// Drag to Move
 		block.setOnDragDetected(event -> {
+			if (
+				!SessionManager.getInstance()
+					.hasPermission(Permissions.SCHEDULE_EDIT)
+			) {
+				return;
+			}
 			// Only start drag if not resizing (check source or area)
 			if (event.getY() > block.getHeight() - 10) return; // Bottom 10px for resize
 
@@ -798,9 +830,13 @@ public class SchedulerController {
 			}
 		});
 		contextMenu.getItems().addAll(copyItem, cutItem, deleteItem);
-		block.setOnContextMenuRequested(e ->
-			contextMenu.show(block, e.getScreenX(), e.getScreenY())
-		);
+		block.setOnContextMenuRequested(e -> {
+			boolean canDelete = SessionManager.getInstance()
+				.hasPermission(Permissions.SCHEDULE_DELETE);
+			cutItem.setVisible(canDelete);
+			deleteItem.setVisible(canDelete);
+			contextMenu.show(block, e.getScreenX(), e.getScreenY());
+		});
 
 		// Resize Handle
 		Region resizeHandle = new Region();
@@ -819,106 +855,114 @@ public class SchedulerController {
 		final double[] startY = new double[1];
 		final int[] initialEndTime = new int[1];
 
-		resizeHandle.setOnMousePressed(event -> {
-			startY[0] = event.getScreenY();
-			initialEndTime[0] = schedule.getEndTime();
-			event.consume();
-		});
+		if (
+			SessionManager.getInstance()
+				.hasPermission(Permissions.SCHEDULE_EDIT)
+		) {
+			resizeHandle.setOnMousePressed(event -> {
+				startY[0] = event.getScreenY();
+				initialEndTime[0] = schedule.getEndTime();
+				event.consume();
+			});
 
-		resizeHandle.setOnMouseDragged(event -> {
-			double deltaY = event.getScreenY() - startY[0];
-			int deltaMinutes = (int) (deltaY / 30) * INTERVAL_MINUTES; // 30px = 15min
+			resizeHandle.setOnMouseDragged(event -> {
+				double deltaY = event.getScreenY() - startY[0];
+				int deltaMinutes = (int) (deltaY / 30) * INTERVAL_MINUTES; // 30px = 15min
 
-			int newEndTime = initialEndTime[0] + deltaMinutes;
-			// Snap to 15 min
-			newEndTime =
-				(Math.round(newEndTime / (float) INTERVAL_MINUTES)) *
-				INTERVAL_MINUTES;
+				int newEndTime = initialEndTime[0] + deltaMinutes;
+				// Snap to 15 min
+				newEndTime =
+					(Math.round(newEndTime / (float) INTERVAL_MINUTES)) *
+					INTERVAL_MINUTES;
 
-			if (newEndTime <= schedule.getStartTime()) {
-				newEndTime = schedule.getStartTime() + INTERVAL_MINUTES;
-			}
-			if (newEndTime > (END_HOUR * 60)) {
-				newEndTime = END_HOUR * 60;
-			}
-
-			// Update label for feedback
-			timeLabel.setText(
-				formatTime(schedule.getStartTime()) +
-				" - " +
-				formatTime(newEndTime)
-			);
-
-			// Update visual size (row span)
-			int newDuration = newEndTime - schedule.getStartTime();
-			int newRowSpan = newDuration / INTERVAL_MINUTES;
-			GridPane.setRowSpan(block, newRowSpan);
-
-			event.consume();
-		});
-
-		resizeHandle.setOnMouseReleased(event -> {
-			double deltaY = event.getScreenY() - startY[0];
-			int deltaMinutes = (int) (deltaY / 30) * INTERVAL_MINUTES;
-			int newEndTime = initialEndTime[0] + deltaMinutes;
-			newEndTime =
-				(Math.round(newEndTime / (float) INTERVAL_MINUTES)) *
-				INTERVAL_MINUTES;
-
-			if (newEndTime <= schedule.getStartTime()) {
-				newEndTime = schedule.getStartTime() + INTERVAL_MINUTES;
-			}
-			if (newEndTime > (END_HOUR * 60)) {
-				newEndTime = END_HOUR * 60;
-			}
-
-			// Validate and Save
-			ValidationResult result = scheduleService.validatePlacement(
-				schedule.getCourseId(),
-				schedule.getSectionId(),
-				schedule.getClassroomId(),
-				schedule.getDayOfWeek(),
-				schedule.getStartTime(),
-				newEndTime,
-				schedule.getId()
-			);
-
-			if (result == ValidationResult.SUCCESS) {
-				try {
-					scheduleService.updateScheduleEndTime(
-						schedule.getId(),
-						newEndTime
-					);
-					refreshSchedules();
-				} catch (SQLException e) {
-					e.printStackTrace();
+				if (newEndTime <= schedule.getStartTime()) {
+					newEndTime = schedule.getStartTime() + INTERVAL_MINUTES;
 				}
-			} else {
-				// Revert
-				refreshSchedules();
-				// Show error
-				Tooltip errorTooltip = new Tooltip(getErrorMessage(result));
-				errorTooltip.show(
-					block,
-					event.getScreenX(),
-					event.getScreenY()
+				if (newEndTime > (END_HOUR * 60)) {
+					newEndTime = END_HOUR * 60;
+				}
+
+				// Update label for feedback
+				timeLabel.setText(
+					formatTime(schedule.getStartTime()) +
+					" - " +
+					formatTime(newEndTime)
 				);
-				// Hide after 2 seconds
-				new java.util.Timer()
-					.schedule(
-						new java.util.TimerTask() {
-							@Override
-							public void run() {
-								javafx.application.Platform.runLater(() ->
-									errorTooltip.hide()
-								);
-							}
-						},
-						2000
+
+				// Update visual size (row span)
+				int newDuration = newEndTime - schedule.getStartTime();
+				int newRowSpan = newDuration / INTERVAL_MINUTES;
+				GridPane.setRowSpan(block, newRowSpan);
+
+				event.consume();
+			});
+
+			resizeHandle.setOnMouseReleased(event -> {
+				double deltaY = event.getScreenY() - startY[0];
+				int deltaMinutes = (int) (deltaY / 30) * INTERVAL_MINUTES;
+				int newEndTime = initialEndTime[0] + deltaMinutes;
+				newEndTime =
+					(Math.round(newEndTime / (float) INTERVAL_MINUTES)) *
+					INTERVAL_MINUTES;
+
+				if (newEndTime <= schedule.getStartTime()) {
+					newEndTime = schedule.getStartTime() + INTERVAL_MINUTES;
+				}
+				if (newEndTime > (END_HOUR * 60)) {
+					newEndTime = END_HOUR * 60;
+				}
+
+				// Validate and Save
+				ValidationResult result = scheduleService.validatePlacement(
+					schedule.getCourseId(),
+					schedule.getSectionId(),
+					schedule.getClassroomId(),
+					schedule.getDayOfWeek(),
+					schedule.getStartTime(),
+					newEndTime,
+					schedule.getId()
+				);
+
+				if (result == ValidationResult.SUCCESS) {
+					try {
+						scheduleService.updateScheduleEndTime(
+							schedule.getId(),
+							newEndTime
+						);
+						refreshSchedules();
+					} catch (SQLException e) {
+						e.printStackTrace();
+					}
+				} else {
+					// Revert
+					refreshSchedules();
+					// Show error
+					Tooltip errorTooltip = new Tooltip(getErrorMessage(result));
+					errorTooltip.show(
+						block,
+						event.getScreenX(),
+						event.getScreenY()
 					);
-			}
-			event.consume();
-		});
+					// Hide after 2 seconds
+					new java.util.Timer()
+						.schedule(
+							new java.util.TimerTask() {
+								@Override
+								public void run() {
+									javafx.application.Platform.runLater(() ->
+										errorTooltip.hide()
+									);
+								}
+							},
+							2000
+						);
+				}
+				event.consume();
+			});
+		} else {
+			resizeHandle.setVisible(false);
+			resizeHandle.setCursor(javafx.scene.Cursor.DEFAULT);
+		}
 
 		grid.add(block, colIndex, startRow, 1, rowSpan);
 	}
