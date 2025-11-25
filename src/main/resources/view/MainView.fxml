@@ -25,7 +25,16 @@
         <Button fx:id="coursesButton" mnemonicParsing="false" onAction="#showCourses" text="Courses" styleClass="nav-button" />
         <Button fx:id="sectionsButton" mnemonicParsing="false" onAction="#showSections" text="Sections" styleClass="nav-button" />
         <Button fx:id="studentsButton" mnemonicParsing="false" onAction="#showStudents" text="Students" styleClass="nav-button" />
+        <HBox styleClass="sidebar-divider" />
+        <Button fx:id="usersButton" mnemonicParsing="false" onAction="#showUsers" text="Users" styleClass="nav-button" />
+        <Button fx:id="rolesButton" mnemonicParsing="false" onAction="#showRoles" text="Roles" styleClass="nav-button" />
         <VBox VBox.vgrow="ALWAYS" />
+        <HBox styleClass="sidebar-divider" />
+        <VBox spacing="4" styleClass="user-info-box">
+          <Label fx:id="userDisplayLabel" text="User" styleClass="user-display-name" />
+          <Label fx:id="userRoleLabel" text="Role" styleClass="user-role-name" />
+        </VBox>
+        <Button fx:id="logoutButton" mnemonicParsing="false" onAction="#handleLogout" text="Sign Out" styleClass="logout-button" />
         <Label text="v1.0" styleClass="sidebar-footer" />
       </children>
       <padding>

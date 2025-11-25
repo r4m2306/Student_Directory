@@ -7,7 +7,11 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
+import scheduler.app.App;
+import scheduler.service.Permissions;
+import scheduler.service.SessionManager;
 
 public class MainController {
 
@@ -32,6 +36,21 @@ public class MainController {
 	@FXML
 	private Button studentsButton;
 
+	@FXML
+	private Button usersButton;
+
+	@FXML
+	private Button rolesButton;
+
+	@FXML
+	private Button logoutButton;
+
+	@FXML
+	private Label userDisplayLabel;
+
+	@FXML
+	private Label userRoleLabel;
+
 	private List<Button> navButtons;
 
 	@FXML
@@ -42,9 +61,31 @@ public class MainController {
 			classroomsButton,
 			coursesButton,
 			sectionsButton,
-			studentsButton
+			studentsButton,
+			usersButton,
+			rolesButton
 		);
+		
+		// Set user info
+		SessionManager session = SessionManager.getInstance();
+		userDisplayLabel.setText(session.getCurrentUserDisplayName());
+		userRoleLabel.setText(session.getCurrentUserRoleName());
+		
+		// Configure navigation visibility based on permissions
+		configureNavPermissions();
+		
 		showDashboard(null);
+	}
+
+	private void configureNavPermissions() {
+		SessionManager session = SessionManager.getInstance();
+		
+		// Users and Roles buttons require specific permissions
+		usersButton.setVisible(session.hasPermission(Permissions.USER_VIEW));
+		usersButton.setManaged(session.hasPermission(Permissions.USER_VIEW));
+		
+		rolesButton.setVisible(session.hasPermission(Permissions.ROLE_VIEW));
+		rolesButton.setManaged(session.hasPermission(Permissions.ROLE_VIEW));
 	}
 
 	@FXML
@@ -81,6 +122,28 @@ public class MainController {
 	void showScheduler(ActionEvent event) {
 		setActiveNav(schedulingButton);
 		loadView("SchedulerView");
+	}
+
+	@FXML
+	void showUsers(ActionEvent event) {
+		setActiveNav(usersButton);
+		loadView("UserView");
+	}
+
+	@FXML
+	void showRoles(ActionEvent event) {
+		setActiveNav(rolesButton);
+		loadView("RoleView");
+	}
+
+	@FXML
+	void handleLogout(ActionEvent event) {
+		SessionManager.getInstance().logout();
+		try {
+			App.setRoot("LoginView");
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
 	}
 
 	private void loadView(String fxml) {

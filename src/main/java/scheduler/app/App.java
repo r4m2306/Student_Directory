@@ -7,28 +7,47 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 import scheduler.db.DatabaseManager;
+import scheduler.service.SessionManager;
 
 public class App extends Application {
 
 	private static Scene scene;
+	private static Stage primaryStage;
 
 	@Override
 	public void start(Stage stage) throws IOException {
+		primaryStage = stage;
+		
 		// Initialize Database
 		DatabaseManager.initialize();
 
-		scene = new Scene(loadFXML("MainView"), 1024, 768);
+		// Start with login screen
+		scene = new Scene(loadFXML("LoginView"), 400, 450);
 		scene
 			.getStylesheets()
 			.add(App.class.getResource("/styles/styles.css").toExternalForm());
 
-		stage.setTitle("School Scheduler");
+		stage.setTitle("School Scheduler - Login");
 		stage.setScene(scene);
 		stage.show();
 	}
 
 	public static void setRoot(String fxml) throws IOException {
-		scene.setRoot(loadFXML(fxml));
+		Parent root = loadFXML(fxml);
+		scene.setRoot(root);
+		
+		// Adjust window size based on view
+		if ("LoginView".equals(fxml)) {
+			primaryStage.setWidth(400);
+			primaryStage.setHeight(450);
+			primaryStage.setTitle("School Scheduler - Login");
+		} else if ("MainView".equals(fxml)) {
+			primaryStage.setWidth(1024);
+			primaryStage.setHeight(768);
+			String userName = SessionManager.getInstance().getCurrentUserDisplayName();
+			primaryStage.setTitle("School Scheduler - " + userName);
+		}
+		primaryStage.centerOnScreen();
 	}
 
 	private static Parent loadFXML(String fxml) throws IOException {

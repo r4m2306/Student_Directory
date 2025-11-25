@@ -366,3 +366,114 @@
 	-fx-font-size: 12px;
 	-fx-font-weight: bold;
 }
+
+/* Login Screen Styles */
+.login-container {
+	-fx-background-color: linear-gradient(to bottom, #f9fafb, #eef2f7);
+}
+
+.login-header {
+	-fx-padding: 0 0 20 0;
+}
+
+.login-title {
+	-fx-font-size: 28px;
+	-fx-font-weight: bold;
+	-fx-text-fill: #1f2933;
+}
+
+.login-subtitle {
+	-fx-font-size: 14px;
+	-fx-text-fill: #6b7280;
+}
+
+.login-form {
+	-fx-padding: 0;
+}
+
+.login-label {
+	-fx-font-size: 13px;
+	-fx-font-weight: bold;
+	-fx-text-fill: #374151;
+}
+
+.login-input {
+	-fx-background-color: white;
+	-fx-border-color: #d1d5db;
+	-fx-border-radius: 8;
+	-fx-background-radius: 8;
+	-fx-padding: 10 12 10 12;
+	-fx-font-size: 14px;
+}
+
+.login-input:focused {
+	-fx-border-color: #3b82f6;
+	-fx-effect: dropshadow(gaussian, rgba(59, 130, 246, 0.3), 6, 0, 0, 0);
+}
+
+.login-error {
+	-fx-text-fill: #dc2626;
+	-fx-font-size: 12px;
+	-fx-padding: 8 0 0 0;
+}
+
+.login-button {
+	-fx-background-color: #3b82f6;
+	-fx-text-fill: white;
+	-fx-font-size: 14px;
+	-fx-font-weight: bold;
+	-fx-padding: 12 24 12 24;
+	-fx-background-radius: 8;
+	-fx-cursor: hand;
+}
+
+.login-button:hover {
+	-fx-background-color: #2563eb;
+}
+
+.login-button:pressed {
+	-fx-background-color: #1d4ed8;
+}
+
+.login-hint {
+	-fx-font-size: 12px;
+	-fx-text-fill: #9ca3af;
+}
+
+.login-hint-credentials {
+	-fx-font-size: 12px;
+	-fx-text-fill: #6b7280;
+	-fx-font-weight: bold;
+}
+
+/* User Info Styles */
+.user-info-box {
+	-fx-padding: 8 12 8 12;
+	-fx-background-color: rgba(255, 255, 255, 0.1);
+	-fx-background-radius: 8;
+}
+
+.user-display-name {
+	-fx-text-fill: white;
+	-fx-font-size: 13px;
+	-fx-font-weight: bold;
+}
+
+.user-role-name {
+	-fx-text-fill: rgba(255, 255, 255, 0.7);
+	-fx-font-size: 11px;
+}
+
+.logout-button {
+	-fx-background-color: transparent;
+	-fx-text-fill: rgba(255, 255, 255, 0.7);
+	-fx-font-size: 11px;
+	-fx-padding: 4 8 4 8;
+	-fx-background-radius: 4;
+	-fx-cursor: hand;
+}
+
+.logout-button:hover {
+	-fx-background-color: rgba(255, 255, 255, 0.1);
+	-fx-text-fill: white;
+}
