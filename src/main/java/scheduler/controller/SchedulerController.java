@@ -1,6 +1,7 @@
 package scheduler.controller;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +9,7 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.geometry.HPos;
 import javafx.geometry.VPos;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
@@ -40,6 +42,21 @@ public class SchedulerController {
 	private GridPane gridMonday, gridTuesday, gridWednesday, gridThursday, gridFriday;
 
 	private Tooltip activeDragTooltip;
+
+	private ClipboardItem clipboard;
+
+	private static class ClipboardItem {
+
+		final int courseId;
+		final int sectionId;
+		final int duration;
+
+		public ClipboardItem(int courseId, int sectionId, int duration) {
+			this.courseId = courseId;
+			this.sectionId = sectionId;
+			this.duration = duration;
+		}
+	}
 
 	private final ScheduleService scheduleService = new ScheduleService();
 	private final ClassroomDAO classroomDAO = new ClassroomDAO();
@@ -217,11 +234,87 @@ public class SchedulerController {
 
 					setupDropTarget(cell, classroomId, dayOfWeek, startTime);
 
+					ContextMenu contextMenu = new ContextMenu();
+					MenuItem pasteItem = new MenuItem("Paste");
+					pasteItem.setOnAction(e -> {
+						if (clipboard != null) {
+							int endTime = startTime + clipboard.duration;
+							ValidationResult result =
+								scheduleService.validatePlacement(
+									clipboard.courseId,
+									clipboard.sectionId,
+									classroomId,
+									dayOfWeek,
+									startTime,
+									endTime,
+									-1
+								);
+
+							if (result == ValidationResult.SUCCESS) {
+								try {
+									scheduleService.createSchedule(
+										clipboard.courseId,
+										clipboard.sectionId,
+										classroomId,
+										dayOfWeek,
+										startTime,
+										endTime
+									);
+									refreshSchedules();
+								} catch (SQLException ex) {
+									ex.printStackTrace();
+								}
+							} else {
+								Alert alert = new Alert(
+									Alert.AlertType.WARNING
+								);
+								alert.setTitle("Paste Failed");
+								alert.setHeaderText(null);
+								alert.setContentText(getErrorMessage(result));
+								alert.showAndWait();
+							}
+						}
+					});
+					contextMenu.getItems().add(pasteItem);
+
+					cell.setOnContextMenuRequested(e -> {
+						pasteItem.setDisable(clipboard == null);
+						contextMenu.show(cell, e.getScreenX(), e.getScreenY());
+					});
+
 					grid.add(cell, col + 1, row);
 				}
 				row++;
 			}
 		}
+	}
+
+	private List<Pane> getCells(
+		GridPane grid,
+		int col,
+		int startRow,
+		int rowSpan
+	) {
+		List<Pane> cells = new ArrayList<>();
+		for (Node node : grid.getChildren()) {
+			if (
+				node instanceof Pane &&
+				node.getStyleClass().contains("schedule-cell")
+			) {
+				Integer c = GridPane.getColumnIndex(node);
+				Integer r = GridPane.getRowIndex(node);
+				if (
+					c != null &&
+					r != null &&
+					c == col &&
+					r >= startRow &&
+					r < startRow + rowSpan
+				) {
+					cells.add((Pane) node);
+				}
+			}
+		}
+		return cells;
 	}
 
 	private String getErrorMessage(ValidationResult result) {
@@ -262,35 +355,29 @@ public class SchedulerController {
 				int courseId;
 				int excludeScheduleId = -1;
 				int sectionId = -1;
+				int duration = 60; // Default duration
 
 				// Check if a section is selected in the ComboBox
 				Section selectedSection = sectionComboBox.getValue();
 				if (selectedSection != null) {
 					sectionId = selectedSection.getId();
-				} else {
-					// Cannot schedule without a section
-					// Maybe show tooltip?
-					return;
 				}
 
 				if (dragString.startsWith("MOVE:")) {
 					String[] parts = dragString.split(":");
 					excludeScheduleId = Integer.parseInt(parts[1]);
 					courseId = Integer.parseInt(parts[2]);
-					// If moving, we should probably keep the original sectionId?
-					// Or do we re-assign to the currently selected section?
-					// Let's assume we keep the original sectionId if it's a move.
-					// But we don't have it in the drag string.
-					// Let's add it to the drag string.
 					if (parts.length > 3) {
 						sectionId = Integer.parseInt(parts[3]);
 					}
+					if (parts.length > 4) {
+						duration = Integer.parseInt(parts[4]);
+					}
 				} else {
 					courseId = Integer.parseInt(dragString);
+					if (sectionId == -1) return;
 				}
 
-				Course course = courseMap.get(courseId);
-				int duration = 60; // Default duration
 				int endTime = startTime + duration;
 
 				ValidationResult result = scheduleService.validatePlacement(
@@ -303,14 +390,32 @@ public class SchedulerController {
 					excludeScheduleId
 				);
 
-				cell.getStyleClass().removeAll("drag-valid", "drag-conflict");
+				GridPane grid = (GridPane) cell.getParent();
+				int startRow = GridPane.getRowIndex(cell);
+				int col = GridPane.getColumnIndex(cell);
+				int rowSpan = duration / INTERVAL_MINUTES;
+
+				List<Pane> cellsToHighlight = getCells(
+					grid,
+					col,
+					startRow,
+					rowSpan
+				);
+
+				for (Pane p : cellsToHighlight) {
+					p.getStyleClass().removeAll("drag-valid", "drag-conflict");
+					if (result == ValidationResult.SUCCESS) {
+						p.getStyleClass().add("drag-valid");
+					} else {
+						p.getStyleClass().add("drag-conflict");
+					}
+				}
+
 				if (result == ValidationResult.SUCCESS) {
-					cell.getStyleClass().add("drag-valid");
 					if (activeDragTooltip != null) {
 						activeDragTooltip.hide();
 					}
 				} else {
-					cell.getStyleClass().add("drag-conflict");
 					if (activeDragTooltip == null) {
 						activeDragTooltip = new Tooltip();
 					}
@@ -331,7 +436,35 @@ public class SchedulerController {
 		});
 
 		cell.setOnDragExited(event -> {
-			cell.getStyleClass().removeAll("drag-valid", "drag-conflict");
+			if (event.getDragboard().hasString()) {
+				String dragString = event.getDragboard().getString();
+				int duration = 60;
+				if (dragString.startsWith("MOVE:")) {
+					String[] parts = dragString.split(":");
+					if (parts.length > 4) duration = Integer.parseInt(parts[4]);
+				}
+
+				GridPane grid = (GridPane) cell.getParent();
+				Integer startRow = GridPane.getRowIndex(cell);
+				Integer col = GridPane.getColumnIndex(cell);
+
+				if (startRow != null && col != null) {
+					int rowSpan = duration / INTERVAL_MINUTES;
+					List<Pane> cellsToClear = getCells(
+						grid,
+						col,
+						startRow,
+						rowSpan
+					);
+					for (Pane p : cellsToClear) {
+						p
+							.getStyleClass()
+							.removeAll("drag-valid", "drag-conflict");
+					}
+				}
+			} else {
+				cell.getStyleClass().removeAll("drag-valid", "drag-conflict");
+			}
 			if (activeDragTooltip != null) {
 				activeDragTooltip.hide();
 			}
@@ -350,6 +483,7 @@ public class SchedulerController {
 				int excludeScheduleId = -1;
 				int sectionId = -1;
 				boolean isMove = false;
+				int duration = 60;
 
 				Section selectedSection = sectionComboBox.getValue();
 				if (selectedSection != null) {
@@ -363,6 +497,9 @@ public class SchedulerController {
 					if (parts.length > 3) {
 						sectionId = Integer.parseInt(parts[3]);
 					}
+					if (parts.length > 4) {
+						duration = Integer.parseInt(parts[4]);
+					}
 					isMove = true;
 				} else {
 					courseId = Integer.parseInt(dragString);
@@ -373,8 +510,6 @@ public class SchedulerController {
 					return;
 				}
 
-				Course course = courseMap.get(courseId);
-				int duration = 60; // Default duration
 				int endTime = startTime + duration;
 
 				ValidationResult result = scheduleService.validatePlacement(
@@ -538,14 +673,17 @@ public class SchedulerController {
 
 			Dragboard db = block.startDragAndDrop(TransferMode.MOVE);
 			ClipboardContent content = new ClipboardContent();
-			// Format: MOVE:scheduleId:courseId:sectionId
+			int duration = schedule.getEndTime() - schedule.getStartTime();
+			// Format: MOVE:scheduleId:courseId:sectionId:duration
 			content.putString(
 				"MOVE:" +
 				schedule.getId() +
 				":" +
 				schedule.getCourse().getId() +
 				":" +
-				schedule.getSectionId()
+				schedule.getSectionId() +
+				":" +
+				duration
 			);
 			db.setContent(content);
 			event.consume();
@@ -558,6 +696,32 @@ public class SchedulerController {
 
 		// Add delete button
 		ContextMenu contextMenu = new ContextMenu();
+		MenuItem copyItem = new MenuItem("Copy");
+		copyItem.setOnAction(e -> {
+			int duration = schedule.getEndTime() - schedule.getStartTime();
+			clipboard = new ClipboardItem(
+				schedule.getCourseId(),
+				schedule.getSectionId(),
+				duration
+			);
+		});
+
+		MenuItem cutItem = new MenuItem("Cut");
+		cutItem.setOnAction(e -> {
+			int duration = schedule.getEndTime() - schedule.getStartTime();
+			clipboard = new ClipboardItem(
+				schedule.getCourseId(),
+				schedule.getSectionId(),
+				duration
+			);
+			try {
+				scheduleService.deleteSchedule(schedule.getId());
+				refreshSchedules();
+			} catch (SQLException ex) {
+				ex.printStackTrace();
+			}
+		});
+
 		MenuItem deleteItem = new MenuItem("Delete");
 		deleteItem.setOnAction(e -> {
 			try {
@@ -567,7 +731,7 @@ public class SchedulerController {
 				ex.printStackTrace();
 			}
 		});
-		contextMenu.getItems().add(deleteItem);
+		contextMenu.getItems().addAll(copyItem, cutItem, deleteItem);
 		block.setOnContextMenuRequested(e ->
 			contextMenu.show(block, e.getScreenX(), e.getScreenY())
 		);
