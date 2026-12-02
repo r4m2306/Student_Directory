@@ -14,8 +14,8 @@
     </padding>
     <children>
         <VBox alignment="CENTER" spacing="8" styleClass="login-header">
-            <Label text="Scheduler" styleClass="login-title" />
-            <Label text="Sign in to your account" styleClass="login-subtitle" />
+            <Label text="CT Hardware Store" styleClass="login-title" />
+            <Label text="Sign in to access the system" styleClass="login-subtitle" />
         </VBox>
         
         <VBox spacing="16" styleClass="login-form">

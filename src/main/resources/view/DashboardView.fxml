@@ -2,8 +2,11 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
@@ -13,7 +16,7 @@
    </padding>
    <children>
       <Label text="Dashboard" styleClass="dashboard-title" />
-      <Label text="Quick snapshot of current scheduling activity" styleClass="dashboard-subtitle" />
+      <Label text="Quick snapshot of current inventory and sales activity" styleClass="dashboard-subtitle" />
       <GridPane hgap="16.0" vgap="16.0" styleClass="dashboard-grid">
          <columnConstraints>
             <ColumnConstraints percentWidth="33" />
@@ -22,27 +25,61 @@
          </columnConstraints>
          <rowConstraints>
             <RowConstraints vgrow="NEVER" />
+            <RowConstraints vgrow="NEVER" />
             <RowConstraints vgrow="ALWAYS" />
          </rowConstraints>
          <children>
             <VBox spacing="8.0" styleClass="stat-card" GridPane.columnIndex="0" GridPane.rowIndex="0">
-               <Label text="Active Sections" styleClass="stat-label" />
-               <Label fx:id="activeSectionsLabel" text="--" styleClass="stat-value" />
-               <Label text="Across all programs" styleClass="stat-helper" />
+               <Label text="Low Stock Alerts" styleClass="stat-label" />
+               <Label fx:id="lowStockValueLabel" text="--" styleClass="stat-value" />
+               <Label text="Items needing restock" styleClass="stat-helper" />
             </VBox>
             <VBox spacing="8.0" styleClass="stat-card" GridPane.columnIndex="1" GridPane.rowIndex="0">
-               <Label text="Courses Scheduled" styleClass="stat-label" />
-               <Label fx:id="coursesScheduledLabel" text="--" styleClass="stat-value" />
-               <Label text="Upcoming week" styleClass="stat-helper" />
+               <Label text="Today's Sales" styleClass="stat-label" />
+               <Label fx:id="todaysSalesValueLabel" text="--" styleClass="stat-value stat-value-currency" />
+               <Label text="Across 32 invoices" styleClass="stat-helper" />
             </VBox>
             <VBox spacing="8.0" styleClass="stat-card" GridPane.columnIndex="2" GridPane.rowIndex="0">
-               <Label text="Room Utilization" styleClass="stat-label" />
-               <Label fx:id="roomUtilLabel" text="--" styleClass="stat-value" />
-               <Label text="Peak hours" styleClass="stat-helper" />
+               <Label text="Suppliers" styleClass="stat-label" />
+               <Label fx:id="suppliersCountLabel" text="--" styleClass="stat-value" />
+               <Label text="Currently managed" styleClass="stat-helper" />
             </VBox>
-            <VBox spacing="12.0" styleClass="overview-card" GridPane.columnIndex="0" GridPane.columnSpan="3" GridPane.rowIndex="1">
+            <VBox spacing="8.0" styleClass="stat-card" GridPane.columnIndex="0" GridPane.rowIndex="1">
+               <Label text="Total Products" styleClass="stat-label" />
+               <Label fx:id="totalProductsLabel" text="--" styleClass="stat-value" />
+               <Label text="Active in catalog" styleClass="stat-helper" />
+            </VBox>
+            <VBox spacing="8.0" styleClass="stat-card" GridPane.columnIndex="2" GridPane.rowIndex="1">
+               <Label text="Suppliers" styleClass="stat-label" />
+               <Label fx:id="suppliersManagedLabel" text="--" styleClass="stat-value" />
+               <Label text="Currently managed" styleClass="stat-helper" />
+            </VBox>
+            <VBox spacing="12.0" styleClass="overview-card" GridPane.columnIndex="0" GridPane.columnSpan="3" GridPane.rowIndex="2">
                <Label text="What's happening" styleClass="overview-title" />
-               <Label wrapText="true" text="Use the navigation on the left to jump into scheduling, manage classrooms, or update course and student data. This overview will evolve as more analytics become available." />
+               <VBox spacing="12.0" styleClass="activity-panel">
+                  <Label text="Recent Transactions" styleClass="activity-panel-title" />
+                  <VBox spacing="10.0">
+                     <HBox spacing="8.0" styleClass="activity-row">
+                        <Label text="Inv #1234: Bolt, Washer.... (PHP 150)" styleClass="activity-text" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label text="2 mins ago" styleClass="activity-time" />
+                     </HBox>
+                     <Separator styleClass="activity-separator" />
+                     <HBox spacing="8.0" styleClass="activity-row">
+                        <Label text="Inv #1233: Hammer, Screwdriver.... (PHP 850)" styleClass="activity-text" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label text="10 mins ago" styleClass="activity-time" />
+                     </HBox>
+                     <Separator styleClass="activity-separator" />
+                     <HBox spacing="8.0" styleClass="activity-row">
+                        <Label text="Inv #1232: Paint Brush, Roller.... (PHP 1,120)" styleClass="activity-text" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Label text="18 mins ago" styleClass="activity-time" />
+                     </HBox>
+                     <Separator styleClass="activity-separator" />
+                     <Label text="...and so on..." styleClass="activity-muted" />
+                  </VBox>
+               </VBox>
             </VBox>
          </children>
       </GridPane>

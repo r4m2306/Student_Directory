@@ -20,8 +20,8 @@
               <!-- Expanded header -->
               <VBox fx:id="sidebarHeaderExpanded" styleClass="sidebar-header">
                 <children>
-                  <Label text="jikan" styleClass="sidebar-title" />
-                  <Label text="School Scheduler" styleClass="sidebar-subtitle" />
+                  <Label text="CT" styleClass="sidebar-title" />
+                  <Label text="Hardware Store" styleClass="sidebar-subtitle" />
                 </children>
               </VBox>
               <!-- Compact header (logomark) -->

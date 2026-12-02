@@ -279,16 +279,18 @@
 }
 
 .dashboard-root {
-	-fx-background-color: #f9fafb;
+	-fx-background-color: #f5f6f8;
 }
 
 .dashboard-title {
-	-fx-font-size: 24px;
+	-fx-font-size: 22px;
 	-fx-font-weight: bold;
+	-fx-text-fill: #111827;
 }
 
 .dashboard-subtitle {
 	-fx-text-fill: #6b7280;
+	-fx-font-size: 12px;
 }
 
 .dashboard-grid {
@@ -297,20 +299,33 @@
 
 .stat-card {
 	-fx-background-color: white;
-	-fx-padding: 16;
+	-fx-padding: 16 18 16 18;
 	-fx-background-radius: 12;
-	-fx-effect: dropshadow(two-pass-box, rgba(15, 23, 42, 0.08), 12, 0, 0, 4);
+	-fx-border-radius: 12;
+	-fx-border-color: #e5e7eb;
+	-fx-effect: dropshadow(two-pass-box, rgba(15, 23, 42, 0.06), 12, 0, 0, 2);
+}
+
+.stat-card-wide {
+	-fx-padding: 18 20 18 20;
 }
 
 .stat-label {
 	-fx-text-fill: #6b7280;
 	-fx-font-size: 12px;
+	-fx-font-weight: bold;
 }
 
 .stat-value {
-	-fx-font-size: 32px;
+	-fx-font-size: 28px;
 	-fx-font-weight: bold;
 	-fx-text-fill: #111827;
+}
+
+.stat-value-currency {
+	-fx-font-size: 42px;
+	-fx-font-weight: bold;
+	-fx-text-fill: #10b981;
 }
 
 .stat-helper {
@@ -320,14 +335,54 @@
 
 .overview-card {
 	-fx-background-color: white;
-	-fx-padding: 20;
+	-fx-padding: 18 20 20 20;
 	-fx-background-radius: 12;
-	-fx-effect: dropshadow(two-pass-box, rgba(15, 23, 42, 0.08), 12, 0, 0, 4);
+	-fx-border-radius: 12;
+	-fx-border-color: #e5e7eb;
+	-fx-effect: dropshadow(two-pass-box, rgba(15, 23, 42, 0.06), 12, 0, 0, 2);
 }
 
 .overview-title {
-	-fx-font-size: 16px;
+	-fx-font-size: 15px;
 	-fx-font-weight: bold;
+	-fx-text-fill: #111827;
+}
+
+.activity-panel {
+	-fx-background-color: #ffffff;
+	-fx-border-color: #e5e7eb;
+	-fx-border-radius: 10;
+	-fx-background-radius: 10;
+	-fx-padding: 14 16 14 16;
+}
+
+.activity-panel-title {
+	-fx-font-size: 13px;
+	-fx-font-weight: bold;
+	-fx-text-fill: #111827;
+}
+
+.activity-row {
+	-fx-alignment: center-left;
+}
+
+.activity-text {
+	-fx-text-fill: #111827;
+	-fx-font-size: 12px;
+}
+
+.activity-time {
+	-fx-text-fill: #6b7280;
+	-fx-font-size: 11px;
+}
+
+.activity-muted {
+	-fx-text-fill: #9ca3af;
+	-fx-font-size: 11px;
+}
+
+.activity-separator {
+	-fx-padding: 2 0 2 0;
 }
 
 .toolbar-container {

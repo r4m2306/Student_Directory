@@ -27,7 +27,7 @@ public class App extends Application {
 			.getStylesheets()
 			.add(App.class.getResource("/styles/styles.css").toExternalForm());
 
-		stage.setTitle("jikan - School Scheduler");
+		stage.setTitle("CT - Hardware Store Management System");
 		stage.setScene(scene);
 		stage.show();
 	}

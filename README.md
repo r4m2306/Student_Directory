@@ -1,53 +1,28 @@
-# Scheduler
+# Jikan · School Scheduler
 
-Role-aware scheduling application with both console and JavaFX user interfaces.
+Student directory and weekly class scheduler. It started as a JavaFX desktop app and now also ships as a web app in [`web/`](web/) that is hosted on Vercel.
 
-## Features
+## Web version (`web/`)
 
--   Role-aware login with default `admin` / `admin` credentials
--   Room catalogue management with capacity tracking
--   Booking creation, update, and cancellation with conflict detection
--   File-based persistence stored under `data/`
--   JavaFX desktop UI for viewing and managing rooms, bookings, and users (subject to permissions)
+Static HTML, CSS and JavaScript with no build step and no backend. Data is seeded from the original `default.json` and saved in the visitor's browser (localStorage), so every visitor gets their own private demo.
 
-## Requirements
+- Sign in with `admin` / `admin`, or use **Explore as read-only guest**
+- Students, sections, courses, classrooms, users and roles (full CRUD, role-based access)
+- Weekly timetable with the same conflict checks as the Java version: capacity, room type, room, section and instructor clashes
+- Student CSV import and export, light and dark theme, responsive layout
 
--   Java 21 or later
--   JavaFX 21 SDK
+Run locally: open `web/index.html`, or run `npx serve web`.
 
-## Building
+### Deploy to Vercel
 
-Use the VS Code task **Compile Scheduler** (Ctrl/Cmd + Shift + B). It looks for JavaFX automatically and produces class files in `out/`.
+1. Import the GitHub repo in Vercel.
+2. Set **Root Directory** to `web`, **Framework Preset** to `Other`, and leave the build command empty.
+3. Deploy, then add your domain or subdomain under Settings → Domains.
 
-To build manually from PowerShell:
+### Open the website when running the project
 
-```pwsh
-$sources = Get-ChildItem -Recurse -Filter *.java -Path src/main/java | ForEach-Object FullName
-$modulePath = "$env:JAVAFX_HOME/lib"
-javac --release 21 -d out --module-path $modulePath --add-modules "javafx.controls,javafx.fxml" $sources
-```
+`scheduler.app.WebLauncher` opens the hosted site in the default browser. Set `SITE_URL` in that file to your Vercel URL. The VS Code **Run (opens website)** configuration uses it.
 
-If you keep the SDK inside the project (for example at `lib/javafx`), change `$modulePath` accordingly.
+## Desktop version (JavaFX)
 
-## Running
-
-### Console interface
-
-```pwsh
-java -cp out scheduler.App.App
-```
-
-### JavaFX interface
-
-```pwsh
-$modulePath = "$env:JAVAFX_HOME/lib"
-java --module-path $modulePath --add-modules "javafx.controls,javafx.fxml" -cp out scheduler.App.App
-```
-
-Set `$modulePath` to `lib/javafx` if you copied the SDK into the repository.
-
-## Usage notes
-
--   The first run seeds a default admin account (`admin` / `admin`). Change or delete it once you create new admins.
--   Dates use the `yyyy-MM-dd HH:mm` format (24-hour clock).
--   Delete the `data/` directory to reset the application state.
+Requires Java 21 and the JavaFX SDK. Use the VS Code launch configuration **Run Desktop App (JavaFX)**, or `scripts/run-scheduler.ps1`.
