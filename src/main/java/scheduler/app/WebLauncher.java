@@ -14,7 +14,7 @@ import java.net.URI;
  */
 public class WebLauncher {
 
-	private static final String SITE_URL = "https://REPLACE-ME.vercel.app";
+	private static final String SITE_URL = "https://studentdirectory-web.vercel.app";
 
 	public static void main(String[] args) throws Exception {
 		String url = System.getenv("SCHEDULER_WEB_URL");
